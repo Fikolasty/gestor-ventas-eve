@@ -600,3 +600,46 @@ html.light #mining :is(.mn-card,.mn-price,.mn-kpi>div,.mn-price-editor,.mn-ice-s
 
 /* Product Design: editorial entry and interactive progression in Mining.
    All actions reuse the existing simulator; no duplicate calculations. */
+/* Plan Omega candidate: editorial geometry, shared theme and control tokens. */
+.omega-product{max-width:1120px;margin:0 auto;padding:12px 0 26px;color:var(--txt)}
+.omega-product-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line2);margin:18px 0}
+.omega-product-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;border-radius:0;padding:12px 5px;color:var(--txt);font-weight:700;min-width:0;overflow-wrap:anywhere}
+.omega-product-tabs button[aria-selected=true]{border-bottom-color:var(--clay);color:var(--clay)}
+.omega-product-panel{padding:0 0 20px}
+.omega-product-panel[hidden]{display:none!important}
+.omega-product-panel h3{font-size:24px;margin:24px 0 12px}
+.omega-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:12px 0;border-bottom:1px solid var(--line2)}
+.omega-product-field{min-width:0;display:grid;gap:5px;font-weight:600;font-size:14px}
+.omega-product-field input,.omega-product-field select{width:100%;min-width:0;min-height:40px;border-radius:6px;border:1px solid var(--line2);background-color:var(--surface-card);color:var(--txt);padding:8px 12px}
+.omega-product-field input[type=range]{accent-color:var(--clay);padding:0;background:none}
+.omega-product-field select{overflow:hidden;text-overflow:ellipsis}
+.omega-product-button{padding:8px 14px;margin:12px 12px 0 0;border:1px solid var(--clay);border-radius:6px;background:transparent;color:var(--txt);font-weight:700}
+.omega-product-grid>.omega-product-button{justify-self:start;margin:0}
+.omega-product-actions{display:flex;flex-wrap:wrap;gap:8px 12px;margin:12px 0 22px}
+.omega-product-actions>.omega-product-button{margin:0}
+.omega-candidate-heading .omega-candidate-accent{color:var(--clay)}
+.omega-product-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.omega-product-metric{padding:14px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;min-width:0}
+.omega-product-metric span{flex-basis:100%;color:var(--mut)}
+.omega-product-metric strong{font-size:clamp(19px,2.3vw,32px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.omega-product-metric small{font-size:12px;color:var(--txt)}
+.omega-product-table{width:100%;min-width:0!important;font-variant-numeric:tabular-nums;table-layout:fixed}
+.omega-product-table th,.omega-product-table td{padding:8px 4px;border-bottom:1px solid var(--line2);min-width:0;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
+.omega-product-plan{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;padding:12px 0;max-height:320px;overflow:auto}
+.omega-product textarea{width:100%;min-width:0;resize:vertical;border:1px solid var(--line2);border-radius:6px;background:var(--surface-card);color:var(--txt);padding:12px}
+.omega-product-chart{width:100%;max-height:250px;background:var(--surface-card);border:1px solid var(--line2);border-radius:6px}
+.omega-product-winner{color:var(--clay);font-weight:700}
+.omega-product-note{color:var(--mut)}
+@supports(appearance:base-select){
+ .omega-product select,.omega-product select::picker(select){appearance:base-select!important}
+ .omega-product select::picker-icon{display:none}
+ .omega-product select::picker(select){position-area:block-end span-inline-end;position-try-fallbacks:none;background:var(--surface-panel);color:var(--txt);border:1px solid var(--line2);border-radius:6px;max-height:320px;overflow:auto}
+ .omega-product option{padding:10px 12px;white-space:normal}
+}
+@media(max-width:630px){.omega-product-grid,.omega-product-metrics{grid-template-columns:1fr}.omega-product-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Candidate disclosures use the shared warm theme tokens, never legacy solid #151515. */
+#mining .omega-product details{background:var(--surface-card);border-color:var(--line2);color:var(--txt)}
+#mining .omega-product details[open]{background:var(--glass)}
+#mining .omega-product details>summary{color:var(--txt)}
+.omega-product .omega-product-unit{font-size:.78em;color:var(--txt);font-weight:400}

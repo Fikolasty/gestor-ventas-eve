@@ -126,11 +126,50 @@ assert(targetV>209&&targetV<217,'V se aproxima a mes 8 según datos históricos'
 assert(source.includes("28+(month-2)*30"),'mes 2 debe empezar al terminar día 28, sin hueco de días');
 assert(source.includes('S.acc'), 'ingresos escalables por cuentas');
 
-assert(!source.includes('class="mn-toolbar"'),'la barra anterior no debería montarse');
+// The approved editorial guide replaced the mining toolbar with five compact
+// controls in the shell. Exercise the real bridge, including visibility and
+// accessible selected state; do not require the deprecated toolbar markup.
+assert(!source.includes('class="mn-toolbar"'),'la barra anterior no debería montarse'); // main (unión paso 03)
+const guideNav=html.match(/<nav class="guide-tools"[^>]*>[\s\S]*?<\/nav>/);
+assert(guideNav,'falta barra permanente de navegación minera');
+const guideTabs=[...guideNav[0].matchAll(/<button type="button" data-guide-view="([^"]+)" aria-pressed="(true|false)"/g)];
+assert.deepEqual(guideTabs.map(m=>m[1]),['guide','scenario','compare','fits','omega']);
+assert.deepEqual(guideTabs.map(m=>m[2]),['true','false','false','false','false']);
+assert(html.includes('#mining .guide-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))'),
+  'las cinco secciones conservan una barra compacta');
+const guideButtons=guideTabs.map(m=>({
+  dataset:{guideView:m[1]},pressed:m[2],
+  setAttribute(name,value){assert.equal(name,'aria-pressed');this.pressed=value;}
+}));
+const guide={hidden:false},toolsRoot={hidden:true,dataset:{},querySelector:()=>null};
+let onGuideClick,viewPaints=0;
+const nav={
+  querySelectorAll(selector){assert.equal(selector,'button');return guideButtons;},
+  addEventListener(type,listener){assert.equal(type,'click');onGuideClick=listener;}
+};
+const bridge=fs.readFileSync('src/js/ui/mining-bridge.js','utf8');
+vm.runInNewContext(bridge,{
+  document:{querySelector(selector){return selector==='#mining .lunar-guide'?guide:nav;}},
+  $:id=>id==='mnRoot'?toolsRoot:{addEventListener(){}},
+  MineUI:{showView(){viewPaints++;}}
+});
+assert.equal(typeof onGuideClick,'function');
+for(const button of guideButtons){
+  onGuideClick({target:{closest(selector){assert.equal(selector,'[data-guide-view]');return button;}}});
+  assert.equal(toolsRoot.dataset.guideView,button.dataset.guideView);
+  assert.equal(toolsRoot.hidden,button.dataset.guideView==='guide');
+  assert.equal(guide.hidden,button.dataset.guideView!=='guide');
+  assert.deepEqual(guideButtons.filter(b=>b.pressed==='true'),[button]);
+}
+assert.equal(viewPaints,4,'las cuatro herramientas deben activar la vista y repintar');
 assert(source.includes('id="mnFreeSpSwitch"'),'falta checkbox SP accesible');
 assert(source.includes("bonusSwitch.addEventListener('change'"),'el switch no esta conectado al estado');
 assert(source.includes('S.freeSP=bonusSwitch.checked?1000000:0'),'toggle debe conservar exactamente los valores de SP');
-assert(source.includes("omegaOptions.append("), "SP se monta en los supuestos de Omega");
+assert(source.includes('omegaPage.append(omegaHeading,omega)')&&
+  source.includes("omegaOptions.append(localized('summary','lunar.omegaOptions'),$q('.mn-omega-tools'),setup)")&&
+  html.includes('#mining #mnRoot :is(.mn-comparison-page,.mn-fitting-page,.mn-omega-page){display:none}')&&
+  html.includes('#mining #mnRoot[data-guide-view=omega].mn-editorial .mn-omega-page'),
+  'el switch SP pertenece solo a Plan Omega; la sección es inaccesible en otras vistas');
 assert(source.includes('href="https://www.eveonline.com/recruit"'),'falta enlace al sitio oficial');
 assert(source.includes('rel="noopener noreferrer"'),'enlace externo no esta protegido');
 assert(!source.includes('plan.prepend(bonusButton)'),'sigue el antiguo boton ancho de SP');
@@ -212,7 +251,12 @@ assert(!source.includes('Autonomía: Minutos hasta Llenar la Bodega'),'gráfica 
 assert(!source.includes('function paintPivot()')&&!source.includes('function paintHold()'),'lógica visual sin uso');
 const labels=source.indexOf("['0','Sin'],['4','4%'],['5','5%']");
 assert(labels>=0,'selector de implantes no está en orden ascendente');
-assert(source.includes("S.shipClass==='exhumer'")&&source.includes('const ships=selectedShips();') && source.includes('for(const ship of ships)'),
+const paintShipStart=source.indexOf('  function paintAllShips(){');
+const paintShipEnd=source.indexOf('\n  function ',paintShipStart+1);
+assert(paintShipStart>=0&&paintShipEnd>paintShipStart,'falta montaje de tarjetas de naves');
+const paintShipCards=source.slice(paintShipStart,paintShipEnd);
+assert(paintShipCards.includes("S.shipClass==='exhumer'")&&paintShipCards.includes('const ships=selectedShips();')&&
+  paintShipCards.includes('for(const ship of ships)')&&paintShipCards.includes('card.dataset.ship=ship')&&paintShipCards.includes('host.append(card)'),
   'las tarjetas no siguen Barges / Exhumers');
 assert(source.includes('S.costShip')&&source.includes('MINE.fits[k]||[]'),
   'el presupuesto no depende de nave/material/tier/skills');
@@ -249,19 +293,34 @@ const stageStart=source.indexOf('<section class="mn-controls-unified"');
 const stageEnd=source.indexOf('<section class="mn-results-header"');
 assert(stageStart>=0&&stageEnd>stageStart,'Configuración y Resultados deben estar separados y ordenados');
 const stage=source.slice(stageStart,stageEnd);
-// The first two cards use field labels instead of the deprecated Contexto/Personaje headings.
-for(const title of ['mnScenarioTitle','Tipo de nave','Skills','Apoyo y valoración'])
+// The original bindings remain mounted once, while the editorial view uses
+// translated semantic labels for the corresponding native select fields.
+for(const title of ['mnScenarioTitle',"tx('lunar.session')",'Tipo de nave','Skills','Apoyo y valoración'])
   assert(stage.includes(title),'falta el grupo de configuración '+title);
+const ui=JSON.parse(fs.readFileSync('src/i18n/ui.json','utf8'));
+for(const key of ['lunar.session','lunar.scenarioConfigure',...['mat','shipClass','tier','lv','imp','boost','met'].map(k=>'lunar.field.'+k)]){
+  assert(ui[key]?.es?.trim()&&ui[key]?.en?.trim(),'falta texto bilingüe '+key);
+}
+assert(source.includes("for(const key of ['mat','shipClass','tier','lv','imp','boost','met'])")&&
+  source.includes('select.dataset.scenarioKey=key')&&
+  source.includes('[...original.querySelectorAll(\'button\')].find(button=>button.dataset.v===select.value)?.click();')&&
+  source.includes('field.hidden=true;')&&source.includes('groups.hidden=true;'),
+  'los selectores editoriales deben compartir los bindings y ocultar los antiguos');
 for(const binding of ["SEG('shipClass'","SEG('mat'","SEG('tier'","SEG('lv'","SEG('imp'","SEG('boost'","SEG('met'"]){
   assert.equal(stage.split(binding).length-1,1,'filtro duplicado o ausente: '+binding);
 }
 assert(source.includes('id="mnResultsTitle"'),'falta el encabezado de resultados');
 assert(source.includes('class="mn-results-recap"'),'resumen sin bloque de lectura rápida');
 assert(source.includes('class="mn-guidance"'),'estimaciones sin aviso contextual');
-// The Mining section owns the same heading component as Sales in the shell.
+// The approved guide has its own visual hierarchy and exactly one active area.
+assert(html.includes('<nav class="guide-areas"')&&html.includes('href="#mineria" aria-current="page"')&&
+  html.includes('<h1 class="lunar-guide-title">')&&html.includes('#mining .lunar-guide-header h1,#mining #mnRoot .mn-scenario-hero h2'),
+  'Minería debe conservar la cabecera editorial y la navegación entre áreas');
+// The Mining section owns the same heading component as Sales in the shell (main, unión paso 03).
 assert(html.includes('class="guide-areas"') && html.includes('class="lunar-guide"'),'Guías debe mostrar la introducción lunar');
 assert(!source.includes('class="mn-module-intro"'),'No se debe renderizar una segunda cabecera antigua dentro de Minería');
-assert(source.includes("if(root.dataset.guideView==='omega'){paintPlan();paintMonths();}"),'Plan Omega debe calcular en su pestaña');
-assert(source.includes("tools.append(max,refinery,shared)"),'no modificar Nave Maxiada');
+assert(source.includes("if(root.dataset.guideView==='omega'){paintPlan();paintMonths();omegaCandidateRefresh?.();}"),'Plan Omega debe repintar su proyección y meses en su propia vista, y actualizar la candidata si está montada');
+assert(source.includes("if(root.dataset.guideView==='compare'&&toolsOpen())paintMax();"),'Nave Maxeada solo se calcula al abrir las herramientas de comparación');
+assert(source.includes("tools.append(max,refinery,shared)"),'no modificar Nave Maxiada'); // main (unión paso 03)
 assert(source.includes("e.target.closest('.pk-fb')"),'los filtros de la guía deben conservar delegación de eventos');
 console.log('OK — guía visual sin duplicar filtros ni alterar rutas de cálculo.');

@@ -1,3 +1,20 @@
+# v1.0.236 — integración de la rama local con main (candidata, sin publicar)
+
+Integra sobre main v1.0.235 (`47204b5`) el trabajo local de `329b2db` por bloques (Pasos 00–09, ramas `Fikolasty/integracion-0N-*`). Candidata local: no es LIVE hasta que el propietario ordene publicarla y CI/Pages/HTTPS lo confirmen. ESI/SSO real: NOT_RUN/BLOCKED hasta la prueba manual del propietario con login real.
+
+Entra en el sitio publicado (build normal):
+- ESI/SSO (D3): sin el permiso de habilidades ya no se piden las skills por ESI; libro de órdenes estricto solo para la candidata (Ventas usa el libro de siempre); historial de 30 días vacío devuelve campos nulos en lugar de indefinidos; `daily` y `avg30`, los que usa Ventas, son idénticos a main para toda respuesta, incluidas filas anómalas (prueba diferencial). Las llamadas al hook de Omega quedan inertes.
+- Minería (D4/D14): el precio Jita calcula además profundidad de compra/venta y si el libro está completo, sin consumidor en el sitio publicado; compra y venta idénticas a main (prueba diferencial). Se conservan comparación de flota y tiempo de entrenamiento de main.
+- Habilidades: el botón «Copiar Fitting» vuelve a copiar el fitting (antes copiaba el plan mínimo).
+- Refinado (D2): `yieldOf` acepta un perfil opcional; sin perfil es idéntico a main.
+- Textos (D7): se conserva el texto de main; las 45 claves dudosas quedan para revisión del propietario.
+
+Solo en el build local `--omega-local` (D5), nunca publicado: candidata Plan Omega (15 módulos de dominio, navegación y vista de producto, 263 claves `omega.product.*`), con su aviso de retención ESI (D13: guardar un perfil o escenario ESI conserva ID, niveles y SP en el navegador y en el respaldo exportado). El sitio publicado no lleva su código ejecutable; solo reglas CSS `.omega-product*` inertes.
+
+También: `build.py` con dos modos y recorte verificado de `mining.js`; workflows con Playwright antes de las pruebas Python, dos artefactos, versión 1.0.236 y publicación limitada a los bytes exactos de `index.html` que pasaron QA (hash fijado hasta la verificación HTTPS); documentación unida, OQS v1.0 (D6) y `index.html` 1.0.236 compilado en LF.
+
+Queda fuera a propósito (sigue en `329b2db`, requiere decisión del propietario): propuestas «234» (apoyo de flota, formato D H M S, panel m³/h, ISK/h en tarjetas, «Días de Minado», copy costo/presiona); vista de diagnóstico `omega-local-view.js` y su prueba; adjuntos de Fuel Blocks y `FUEL_BLOCKS_INTEGRATION_PROPOSAL.md` (sin autorización de publicación). Detalle: `docs/INTEGRATION_DECISIONS.md` y `docs/INTEGRATION_PENDING.md`.
+
 # v1.0.213 — selector de sistemas en Producción
 
 Ajustes guarda el sistema predeterminado y Materiales muestra las estaciones y los presupuestos.

@@ -10,7 +10,7 @@ function colorNums(root){
     const frag=document.createDocumentFragment();let i=0,m;
     while((m=NUM_RE.exec(s))){
       const pre=s.slice(Math.max(0,m.index-14),m.index),post=s.slice(m.index+m[0].length,m.index+m[0].length+8);
-      let c='';if(/^[−-]/.test(m[0])||/Pierdes|Coste|coste|pagas|cuesta/.test(pre)||/^\s*menos/.test(post))c='neg';
+      let c='';if(/^[−-]/.test(m[0])||/Pierdes|[Cc]ost[eo]|pagas|cuesta/.test(pre)||/^\s*menos/.test(post))c='neg';
       else if(/^\+/.test(m[0])||/Ganas|gana|quedan|deja/.test(pre)||/^\s*más/.test(post))c='pos';
       frag.append(s.slice(i,m.index));const sp=el('span','nc '+c,m[0]);frag.append(sp);i=m.index+m[0].length;}
     frag.append(s.slice(i));n.replaceWith(frag);});

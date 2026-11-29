@@ -30,11 +30,12 @@
       const body=new URLSearchParams({grant_type:'refresh_token',refresh_token:v.refresh,client_id:EVE_CLIENT_ID});
       const resp=await fetch('https://login.eveonline.com/v2/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,cache:'no-store'});
       if(epoch!==sessionEpoch)return false;
-      if(!resp.ok){if(resp.status===400||resp.status===401){clearSaved();session=null;refreshUI();}throw Error('EVE token refresh HTTP '+resp.status);}
+      if(!resp.ok){if(resp.status===400||resp.status===401){clearSaved();session=null;window.mmOmegaSkills?.(null);refreshUI();}else if(resp.status===403)window.mmOmegaSkills?.(null);throw Error('EVE token refresh HTTP '+resp.status);}
       const tokens=await resp.json();
       if(!tokens.access_token)throw Error('No access token received from EVE SSO');
       if(epoch!==sessionEpoch)return false; // Logout happened during token renewal.
       session={id:v.id,name:v.name,token:tokens.access_token,scopes:scopesOf(tokens.access_token),expires:Date.now()+(tokens.expires_in||1200)*1000-30000,refresh:tokens.refresh_token||v.refresh};
+      if(!session.scopes.includes(skillScope))window.mmOmegaSkills?.(null);
       persist();refreshUI();return true;
     })().finally(()=>{refreshPending=null;});
     return refreshPending;
@@ -136,8 +137,11 @@
       if(!current())return;
     }
     const token=session.token,allowed=session.scopes;
-    const tasks=[(async()=>{
-      const data=await jsonESI('characters/'+pilotId+'/skills/',token);
+    if(!allowed.includes(skillScope))window.mmOmegaSkills?.(null);
+    const tasks=allowed.includes(skillScope)?[(async()=>{
+      let data;
+      try{data=await jsonESI('characters/'+pilotId+'/skills/',token);}
+      catch(error){if(current()&&/^ESI HTTP (401|403)$/.test(error.message))window.mmOmegaSkills?.(null);throw error;}
       if(!Array.isArray(data.skills)||data.skills.some(x=>!Number.isSafeInteger(x.skill_id)||!Number.isInteger(x.active_skill_level)||x.active_skill_level<0||x.active_skill_level>5))throw Error('Invalid ESI skills');
       const names=[...mapping.map(x=>x[0]),...processingNames];
       const idsResp=await fetch('https://esi.evetech.net/latest/universe/ids/?compatibility_date=2026-10-01',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(names)});
@@ -157,7 +161,8 @@
       }finally{applyingESI=false;}
       SkillUI.setPilot({name:session.name,skills:data.skills});
       window.mmProductionSkills?.(data.skills);
-    })()];
+      window.mmOmegaSkills?.({id:pilotId,name:session.name,skills:data.skills});
+    })()]:[];
     const missing=requestedScopes.some(scope=>!allowed.includes(scope));
     if(allowed.includes(standingsScope))tasks.push((async()=>{
       const data=await jsonESI('characters/'+pilotId+'/standings/',token);
@@ -194,7 +199,7 @@
   });
   $e('eveAuthorizeSettings').addEventListener('click',()=>{if(session)startLogin();});
   $e('eveInventoryAccess').addEventListener('click',()=>{selectAppModule('production');ProductionUI.setTab('materials');const trigger=document.querySelector('[data-import-open]');if(trigger?.getAttribute('aria-expanded')!=='true')trigger?.click();});
-  $e('eveLogout').addEventListener('click',()=>{sessionEpoch++;esiProcessingSkills=null;clearSources();readSkills(false);SkillUI.setPilot(null);window.mmProductionSkills?.(null);clearSaved();session=null;marketAlliance='';refreshMarketControls();syncNullRouteLabels();closeMenu();refreshUI();status(tx('sso.disconnected'));});
+  $e('eveLogout').addEventListener('click',()=>{sessionEpoch++;esiProcessingSkills=null;clearSources();readSkills(false);SkillUI.setPilot(null);window.mmProductionSkills?.(null);window.mmOmegaSkills?.(null);clearSaved();session=null;marketAlliance='';refreshMarketControls();syncNullRouteLabels();closeMenu();refreshUI();status(tx('sso.disconnected'));});
   refreshUI();
   (async()=>{const u=new URL(location.href),code=u.searchParams.get('code'),state=u.searchParams.get('state');
     if(!code&&!u.searchParams.has('error')){if(stored()){try{await renew();if(session){await syncAlliance();await sync();}}catch(err){console.warn('EVE session restore failed',err);}}return;}

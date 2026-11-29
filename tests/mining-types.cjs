@@ -44,7 +44,21 @@ assert(calc.includes('drone_waste_p'),'generador debe incluir residuo de drones'
 assert(generator.includes("'droneWaste'"),'generador no coincide con schema actual');
 assert(js.includes('function itemHelp(id,name)'),'tooltips de fichas ausentes');
 assert(js.includes('mn-context-aside')&&js.includes('mn-info-popup'),'falta panel de ayuda contextual');
-assert(js.includes('INFO(\'travel\')')&&js.includes('mining.grossWarning'));
+// Editorial mining removed the redundant shared info icon, preserving travel
+// help, the original field descriptions and the accessible live boost help.
+assert(!js.includes("INFO('shared')")&&js.includes("INFO('travel')"));
+assert(js.includes('mining.grossWarning'),'falta el aviso de rendimiento bruto'); // main (unión paso 03)
+assert(js.includes('id="mnUnloadSec"')&&js.includes('for="mnUnloadSec"'));
+assert(js.includes("const boostHelp=h('span','mn-scenario-boost')")&&
+  js.includes("trigger.setAttribute('aria-describedby','mnBoostTooltip')")&&
+  js.includes("tip.id='mnBoostTooltip'")&&js.includes("tip.setAttribute('role','tooltip')"));
+assert(js.includes("if(event.key==='Escape')boostHelp.classList.add('is-dismissed')"));
+const editorial=fs.readFileSync('src/styles/96-mining-guide.css','utf8');
+assert(editorial.includes('.mn-scenario-boost:not(.is-dismissed):is(:hover,:focus-within) [role=tooltip]'));
+const boostPaint=js.slice(js.indexOf('  function paintBoost(){'),js.indexOf('  function best('));
+assert(boostPaint.includes('help.hidden=!b')&&boostPaint.includes('lunar.boost.cycle')&&
+  boostPaint.includes('lunar.boost.critical')&&boostPaint.includes('lunar.boost.residue')&&
+  boostPaint.includes('lunar.boostDrones'),'falta desglose del boost seleccionado');
 for(const tag of ["shipClass","mat","tier","lv","imp","boost","met"])
  assert(js.includes("INFO('"+tag+"')"),'falta el ⓘ de '+tag);
 console.log('OK: 864 combinaciones, 5 typeIDs de drones, T1/T2/Facción, bonuses/residuos, tooltip y generador.');

@@ -55,3 +55,41 @@ test('the production refinery helpers keep recovered minerals independent of fee
  assert.equal(helpers.reproNets(ore,199).Tritanium,360);
  assert.equal(helpers.refineryFee(ore,199,minerals),144);
 });
+test('Omega explicit refinery profile shares the existing Sales formula and cannot mutate settings',()=>{
+ const source=fs.readFileSync('src/js/domain/refining.js','utf8');
+ const part=source.slice(source.indexOf('const RIG='),source.indexOf('const refName='));
+ const config={ref:{rig:'t2',sec:'null',struct:'tatara',imp:.04}};
+ const original=JSON.stringify(config);
+ const yieldOf=vm.runInNewContext(part+'\nyieldOf;', {C:config,skLv:()=>5,opLevel:()=>5});
+ const base=yieldOf(ore).y;
+ const full={R:5,Re:5,op:5,rig:'t2',sec:'null',struct:'tatara',imp:.04};
+ assert.equal(yieldOf(ore,full).y,base);
+ assert.ok(Math.abs(base-90.628)*1e3<1); // historical 90.628% display fixture
+ const noImplant=yieldOf(ore,{...full,imp:0}).y;
+ assert.ok(Math.abs(base/noImplant-1.04)<1e-12);
+ const mixed=yieldOf(ore,{...full,R:4,Re:4,op:4,imp:0}).y;
+ assert.ok(Math.abs(mixed/noImplant-(1.12/1.15)*(1.08/1.10)**2)<1e-12);
+ assert.equal(yieldOf(ore,{...full,R:6}),null);
+ assert.equal(yieldOf(ore,{...full,rig:'unknown'}),null);
+ assert.equal(yieldOf(ore,null),null);
+ assert.equal(JSON.stringify(config),original);
+});
+
+test('Omega modern moon compression preserves unit quantities and reprocessing while changing transported volume',()=>{
+ const source=fs.readFileSync('src/mining.js','utf8');
+ const start=source.indexOf('refinery:(m,compressed,profile)=>{');
+ const end=source.indexOf('\n      },',start);
+ const catalog=require('../src/js/domain/omega-material-catalog.js');
+ const refining=fs.readFileSync('src/js/domain/refining.js','utf8');
+ const resolveOre=vm.runInNewContext(fs.readFileSync('src/refine.js','utf8')+'\n'+refining.slice(0,refining.indexOf('const skLv='))+'\nresolveOre;');
+ const material={n:'Cobaltite',id:45494,cid:62474};
+ const adapter=vm.runInNewContext('({'+source.slice(start,end)+'\n}}).refinery',{
+   resolveOre,
+   yieldOf:()=>({y:80}),document:{getElementById:()=>({value:'1'})},OmegaMaterialCatalog:catalog,minPrice:()=>100,quote:()=>100});
+ const raw=adapter(material,false),compressed=adapter(material,true);
+ assert.equal(raw.ore.mult,1);assert.equal(compressed.ore.mult,1);
+ assert.deepEqual(M.recover(raw.ore,199,80),M.recover(compressed.ore,199,80));
+ assert.equal(M.recover(compressed.ore,199,80).processed,100);
+ assert.equal(M.recover(compressed.ore,199,80).unused,99);
+ assert.equal(catalog.cargoVolumes[material.id]/catalog.cargoVolumes[material.cid],100);
+});

@@ -1,5 +1,17 @@
 # Market Moves+ — instrucciones para agentes de desarrollo
 
+## TEMPORAL · integración de Plan Omega
+
+**TEMPORAL:** Durante la integración de Plan Omega y hasta que el propietario la declare cerrada: ningún push, merge ni publicación a main sin orden explícita del propietario; la 'Autorización continua de publicación' queda suspendida para ese efecto.
+
+## Omega Quality System (OQS)
+
+OQS v1.0: APPROVED_LOCAL — aprobado institucionalmente por el propietario el 2026-11-25 y vigente localmente como metodología obligatoria para todos los agentes de Market Moves+. Leer `docs/OQS/CHARTER.md` y `docs/OQS/MARKET_MOVES_IMPLEMENTATION.md` después del orden de lectura del proyecto indicado abajo. Aplicar ficha de aceptación antes de modificar, evidencia verificable, Andon acotado, revisión Braintrust independiente y cierre proporcional al riesgo. Registrar defectos nuevos en `docs/OQS/QUALITY_LEDGER.md`. No autocertificación exclusiva ni PASS sin ejecución/evidencia; preservar las decisiones y gates existentes. OQS no otorga permisos nuevos. Ejecutar `node --test tests/oqs-governance.test.cjs` para verificar los controles documentales. La aprobación institucional local no autoriza commits ni publicación de OQS; el procedimiento de publicación vigente permanece intacto. El piloto OQS-PILOT-001 conserva G09 y la revisión independiente del asesor.
+
+## Continuidad permanente de Plan Omega
+
+«Continúa» autoriza retomar todo el alcance pendiente con la autorización y el protocolo multiagente vigentes. Retomar desde el punto de reanudación en `docs/MARKET_MOVES_EXECUTION_PLAN.md`, sin repetir auditorías ni pedir aprobación de decisiones rutinarias. Integrar y verificar entregas, y adelantar bloques independientes cuando otro quede pendiente. Si se alcanza un límite técnico real, guardar allí el estado verificable, archivos, pruebas, pendientes y siguiente acción exacta. Reservar la intervención del propietario para decisiones indispensables o discrepancias estratégicas que no puedan resolverse internamente. Mantener los gates vigentes de seguridad, validación y publicación.
+
 Antes de analizar o modificar este proyecto, leer completos y en este orden:
 
 1. `docs/EVE_PRODUCT_DESIGN_PROTOCOL.md` — reglas maestras de producto, UX/UI, ingeniería, dominio EVE, localización y verificación.
@@ -399,3 +411,7 @@ Aplicar la decisión «Productividad sin reducir calidad» al final de DSS: prue
 
 
 **202 LIVE:** Compra Jita con Buy crudo común a Tasación y subtotal parcial identificado, sin beneficio completo ficticio.184Node/16Python/8legacy/150Chromium y4Actions PASS;HTTPS/local/GitHub28fbabc6 idénticos. Cierre canónico en DSS; continuidad HANDOFF_APPRAISAL_200.md reutilizada.
+
+**Preferencia permanente del propietario (2026-11-06):** paleta y superficies vigentes no negociables, especialmente Dark; respetar --glass/--surface-card y estados documentados en DSS. Favorecer el divisor fino elegante de1px cuando ordene contenido. La referencia nueva de cabecera de «La ruta más rentable» se trabaja expresamente después de implementar Fuel Blocks, sin copiar colores ajenos ni alterar semántica financiera. Decisión y referencias canónicas al final de DSS. Preview Fuel r6 pendiente de aprobación del propietario, exclusivamente local.
+
+*Nota de integración (Paso 06): el párrafo anterior se incorpora tal cual desde `329b2db`. Su parte sobre Fuel Blocks es histórica: el DSS de main registra Producción/Fuel Blocks LIVE desde v1.0.205 (la aprobación de r16 consta en el registro local incorporado al DSS) y deja la cabecera de «La ruta más rentable» como próximo alcance, sin cierre de implementación registrado.*

@@ -1,0 +1,25 @@
+ID,Internal Name,Friendly Name,Modified Value,Base Value
+6,capacitorNeed,Activation Cost,10.0,10.0
+9,hp,Structure Hitpoints,40.0,40.0
+30,power,Powergrid Usage,10.0,10.0
+47,slots,,1.0,1.0
+50,cpu,CPU usage,66.0,66.0
+54,maxRange,Optimal Range,1500.0,1500.0
+73,duration,Activation time / duration,40459.99999999999,80000.0
+77,miningAmount,Mining amount,100.0,100.0
+182,requiredSkill1,Primary Skill required,25544.0,25544.0
+277,requiredSkill1Level,,5.0,5.0
+422,techLevel,Tech Level,2.0,2.0
+633,metaLevelOld,Meta Level,0.0,0.0
+763,maxGroupActive,,0.0,0.0
+906,disallowEarlyDeactivation,,1.0,1.0
+1298,canFitShipGroup01,Can only be fitted to,543.0,543.0
+1299,canFitShipGroup02,Can be fitted to,463.0,463.0
+1768,typeColorScheme,,11346.0,11346.0
+3153,miningWastedVolumeMultiplier,Residue Volume Multiplier,1.0,1.0
+3154,miningWasteProbability,Residue Probability,34.0,34.0
+4,mass,Mass,0.0,0.0
+38,capacity,Capacity,0.0,0.0
+161,volume,Volume,5.0,5.0
+162,radius,,25.0,25.0
+5618,cloneGradeRestriction,Clone Grade Restriction,1.0,1.0

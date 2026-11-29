@@ -12,37 +12,54 @@ function segment(start,end){
 }
 const need=segment('  function needPrices(){','  function drawCharts(){');
 const state={mat:'moon',cmp:true,iceLoc:'jita',imp:0,dmat:'gas'};
-let open=false;
+// Editorial navigation replaced S.view with the mounted guide view; run the
+// actual toolsOpen predicate from production rather than duplicating its logic.
+const root={dataset:{guideView:'compare'}};
+const tools={open:false};
+const toolScope=segment('  const toolsOpen=()=>','  let plexLoading=');
 const mats={moon:{id:45511,cid:62507},ice:{id:16262,cid:28434},gas:{id:30370,cid:30370}};
 const calls=[],paintCalls=[],skillsCalls=[],prices={};
 const ctx={
   S:state, PRICE:prices,MINE:{impl:{moon:[9],ice:[10],gas:[11]},attrImpl:{'3':[12]}},
-  toolsOpen:()=>open,root:{dataset:{guideView:'compare'}},
   matPriceId:m=>state.cmp?mats[m].cid:mats[m].id,
   shipFitIds:()=>[22544,17482],planFit:m=>({items:[[m==='moon'?95:96,2]]}),
   iceProducts:()=>[16272,16274],loadMany:(ids,done)=>{calls.push(ids);done(null)},
   paint:()=>paintCalls.push(1),loadSkillBooks:()=>skillsCalls.push(1),
-  PLEX:{at:Date.now()},bulkBusy:0
+  PLEX:{at:Date.now()},bulkBusy:0,root,$q:selector=>{
+    assert.equal(selector,'.mn-comparison-tools');
+    return tools;
+  }
 };
-const needPrices=vm.runInNewContext(need+'\nneedPrices;',ctx);
-function check(tools,mat,cmp,iceLoc,expected){
-  open=tools;
+const needPrices=vm.runInNewContext(toolScope+'\nlet plexLoading=false;\n'+need+'\nneedPrices;',ctx);
+function check(view,mat,cmp,iceLoc,expected,toolsOpen=false){
+  root.dataset.guideView=view;
+  tools.open=toolsOpen;
   Object.assign(state,{mat,cmp,iceLoc,dmat:'gas',imp:0});
   needPrices();const ids=calls.at(-1);
-  assert.equal(ids[0],expected,'Priority: selected item '+tools+'/'+mat+'/'+cmp);
+  assert.equal(ids[0],expected,'Priority: selected item '+view+'/'+mat+'/'+cmp);
   assert.equal(new Set(ids).size,ids.length,'Deduplicate price queries');
   return ids;
 }
-let ids=check(false,'moon',true,'jita',62507);
+let ids=check('compare','moon',true,'jita',62507);
 assert(ids.includes(22544)&&ids.includes(17482),'Loading the mineral must not drop ship and fit');
 assert.equal(skillsCalls.length,1,'Mining training gets skillbook prices');
-assert(!ids.includes(22615),'Closed tools do not need advanced upgrade prices');
-ids=check(false,'moon',false,'jita',45511);
-ids=check(false,'ice',true,'refine',28434);
+assert(!ids.includes(22615)&&!ids.includes(22623),'Closed comparison tools must not fetch maximum-fit upgrades');
+ids=check('scenario','moon',false,'jita',45511);
+ids=check('scenario','ice',true,'refine',28434);
 assert(ids.includes(16272)&&ids.includes(16274),'Ice refine requires isotope/product market prices');
-ids=check(true,'moon',true,'jita',mats.moon.cid);
-assert(ids.includes(mats.moon.cid)&&ids.includes(mats.ice.cid),'Plan Omega needs all material valuations');
+ids=check('omega','moon',true,'jita',mats.moon.cid);
+assert(ids.includes(mats.moon.cid)&&ids.includes(mats.ice.cid)&&ids.includes(mats.gas.cid),'Plan Omega needs all material valuations');
 assert(ids.includes(12)&&ids.includes(95),'Plan Omega includes attribute implants and fittings');
+ids=check('compare','ice',false,'jita',16262,true);
+assert(ids.includes(22615)&&ids.includes(22623),'Nave Maxeada includes expensive upgrades');
+assert.equal(skillsCalls.length,2,'Skillbook loading stays scoped to the comparison view');
+// main (unión paso 03): the original cases in the comparison view, now through the real predicate.
+ids=check('compare','moon',false,'jita',45511);
+ids=check('compare','ice',true,'refine',28434);
+assert(ids.includes(16272)&&ids.includes(16274),'Ice refine requires isotope/product market prices');
+ids=check('compare','moon',true,'jita',mats.moon.cid,true);
+assert(ids.includes(mats.moon.cid)&&ids.includes(mats.ice.cid),'Open comparison tools need all material valuations');
+assert(ids.includes(12)&&ids.includes(95),'Open comparison tools include attribute implants and fittings');
 assert(ids.includes(22615)&&ids.includes(22623),'Nave Maxeada includes expensive upgrades');
 assert.equal(paintCalls.length,calls.length*2,'Show loading and finished prices');
 // Test that a manual entry overrides ESI but deleting it recovers ESI unchanged.
@@ -59,6 +76,7 @@ assert.equal(values.quote(62507,'sell'),600);
 const fetchLogic=segment('  function fetchPrice(id,force=false){','  async function loadPrice(){');
 const market={
   PRICE:{},PRICE_ERRORS:new Map(),priceInflight:new Map(),
+  omegaJitaQuotes:new Map(),omegaJitaStale:new Set(),
   quote:(id,side)=>market.PRICE[id]?.[side]??null,
   fetchPriceCore:async()=>{throw new Error('ESI 503');}
 };

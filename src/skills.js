@@ -162,7 +162,7 @@ function mountFittingLibrary(host){
   empty.hidden=Boolean(fit.min||fit.max);
  }
  select.addEventListener('change',()=>{render();describe();});
- host.querySelector('.library-guide button').onclick=async()=>{try{await navigator.clipboard.writeText(pre.textContent);status.textContent=document.documentElement.lang==='en'?'Copied':'Copiado';}catch{status.textContent=document.documentElement.lang==='en'?'Select the text to copy it.':'Selecciona el texto para copiarlo.';}};
+ host.querySelector('.library-grid>section:last-child button').onclick=async()=>{try{await navigator.clipboard.writeText(pre.textContent);status.textContent=document.documentElement.lang==='en'?'Copied':'Copiado';}catch{status.textContent=document.documentElement.lang==='en'?'Select the text to copy it.':'Selecciona el texto para copiarlo.';}};
  const translations=[
   ['h1','BIBLIOTECA DE','FITTING LIBRARY'],
   ['article>h2','Escoge un Fitting','Choose a Fitting'],

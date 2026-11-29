@@ -1,38 +1,168 @@
 #!/usr/bin/env python3
 """Arma la página única: python3 build.py 1.0.14  ->  index.html
 
+Modo diagnóstico local (D5): python3 build.py 1.0.14 --omega-local
+  -> .qa-previews/omega-local.html (carpeta ignorada por Git), con la candidata Plan Omega.
+El build normal (index.html, el que publica GitHub Pages) no contiene código de la candidata.
+
 Junta src/shell.html + src/script.js, mete el dataset de reproceso (src/refine.js),
 el diccionario de inglés (src/i18n/en.json), las imágenes en base64 (src/assets)
 y genera el tema claro (src/light.py + src/styles/themes/*.css). Sin dependencias externas; integra Comparativa Minera desde sus fuentes.
 """
-import json, os, sys
+import hashlib, json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src'))
 import light as LT
 import build_sources as BS
+
+
+class BuildError(Exception):
+    """Explicit build failure; unlike assert, it also stops `python -O build.py`."""
+
+
+def require(condition, message):
+    if not condition:
+        raise BuildError(message)
 
 R = os.path.dirname(os.path.abspath(__file__))
 S = os.path.join(R, 'src')
 rd = lambda *p: open(os.path.join(S, *p), encoding='utf-8').read()
 
-if len(sys.argv) < 2:
-    sys.exit('uso: python3 build.py <versión>   (ej. 1.0.14)')
+USAGE = 'uso: python3 build.py <versión> [--omega-local]   (ej. 1.0.14)'
+if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
+    sys.exit(USAGE)
 v = sys.argv[1]
+# D5: Plan Omega solo con --omega-local. Cualquier otra opción se rechaza para que un
+# error tipográfico no produzca, sin avisar, un build distinto del pedido.
+if any(arg != '--omega-local' for arg in sys.argv[2:]):
+    sys.exit(USAGE)
+omega_local = '--omega-local' in sys.argv[2:]
 
 js = BS.javascript_sources(rd, rd('script.js'))
 # Typed UI messages are embedded in the earliest formatter module so every
 # module (including Settings created before translator.js) can use tx(key).
 UI_MESSAGES = json.loads(rd('i18n', 'ui.json'))
-assert all(set(entry) == {'es','en'} and all(isinstance(v,str) for v in entry.values())
-           for entry in UI_MESSAGES.values()), 'Malformed bilingual UI catalog'
+require(all(set(entry) == {'es','en'} and all(isinstance(v,str) for v in entry.values())
+            for entry in UI_MESSAGES.values()), 'Malformed bilingual UI catalog')
+# omega.product.* solo lo usa omega-product-view.js (translationKey); el build normal no
+# lo necesita. lunar.omega* es el Plan Omega histórico de Minería y se conserva.
+OMEGA_UI_PREFIX = 'omega.product.'
+OMEGA_UI_KEYS = [key for key in UI_MESSAGES if key.startswith(OMEGA_UI_PREFIX)]
+if not omega_local:
+    UI_MESSAGES = {key: entry for key, entry in UI_MESSAGES.items() if not key.startswith(OMEGA_UI_PREFIX)}
 js = js.replace('/*__UI_CATALOG__*/{}', json.dumps(UI_MESSAGES, ensure_ascii=False, separators=(',', ':')))
 
 js = js.replace('/*__REFINE__*/', rd('refine.js').strip()).replace('__VER__', v)
-js = js.replace('/*__MINING__*/', rd('mining_data.js').strip() + '\n' + rd('mining.js').strip())
+# Plan Omega candidate (D5). Only --omega-local assembles it; even there
+# omega-product-view.js mounts only on file:/localhost (omegaCandidateHost()).
+omega_files = ('omega-catalog.js', 'omega-material-catalog.js', 'omega-dogma.js', 'omega-extraction.js', 'omega-fit-cycles.js',
+               'omega-training.js', 'omega-qualification.js', 'omega-economy.js', 'omega-simulation.js',
+               'omega-scaling.js', 'omega-records.js', 'omega-library.js', 'omega-persistence.js',
+               'omega-comparison.js', 'omega-planner.js')
+omega_paths = [('js', 'domain', file) for file in omega_files] + [('js', 'ui', 'omega-navigation.js'),
+                                                                  ('js', 'ui', 'omega-product-view.js')]
+omega_texts = [rd(*path) for path in omega_paths]
+
+# Code of src/mining.js that only serves the candidate: its state and market resolver, the
+# Omega Jita cache writes in fetchPrice, the refresh call and the mounts. Each block runs from
+# its start anchor through its end anchor (None = the start anchor alone). All checks run on
+# the ORIGINAL file, in both modes, before anything is cut:
+# - every anchor appears exactly once, the end follows the start, and blocks never overlap
+#   or contain another block's anchor;
+# - the SHA-256 pins the exact cut text plus the full line before and after it, so code
+#   added, moved or deleted inside a block or right next to it stops the build (review the
+#   change, then update the hash here);
+# - the remainder must not use any candidate identifier (derived below from the sources).
+# --omega-local keeps mining.js byte for byte.
+OMEGA_MINING_BLOCKS = (
+    ('  let omegaCandidateRefresh=null;\n', 'station,key:selection.key};\n  }',
+     '4e259d80f8ef827f51356ac279c742924abcd1e209126495a5b8a03ac520d7d2'),
+    ('    // D5: the Omega cache is only written where the candidate may mount', '    const cached=PRICE[id];\n',
+     'c87502a98d2df7e700873c5f2f8f240c559dd05de14fd618077388f4c40325db'),
+    ("      // Only a new network read (a new PRICE object) can clear or set Omega's stale flag",
+     '        else omegaJitaStale.add(id);\n      }\n',
+     '9828009c0ff9891c43a02c7aec377ed9496c5e7947b757af7be56214388a5c20'),
+    ('if(omegaHost)omegaJitaStale.add(id);', None,
+     '8da6da34dd39405c34c71ea1af552dfc677834556c2a6917c01de0f245fc5bb4'),
+    ('omegaCandidateRefresh?.();', None,
+     '898b5aca27cdd1b73d2f26f04f3a926b81a1f19c7baf2a9c02a4cd029ff8bdf1'),
+    ("    if(typeof OmegaLocalView!=='undefined')OmegaLocalView.mount(omegaPage,omega);\n",
+     '        },true):complete();\n      },\n    });\n',
+     'fca98ae990f9b800e6ebe34d3ea569f6d79e94c7ed3c79c6f1c04f97517d864e'),
+)
+JS_NOISE = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`(?:\\.|[^`\\])*`")
+JS_IDENTIFIER = re.compile(r'[A-Za-z_$][\w$]*')
+JS_TOP_LEVEL = re.compile(r'^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)', re.M)
+JS_DECLARED = re.compile(r'\b(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)'
+                         r'|,\s*([A-Za-z_$][\w$]*)\s*=(?!=)')
+JS_WINDOW_SET = re.compile(r'\bwindow\.([A-Za-z_$][\w$]*)\s*=(?!=)')
+
+def code_identifiers(text):
+    """Identifiers of JS code, ignoring comments and string/template literals."""
+    return set(JS_IDENTIFIER.findall(JS_NOISE.sub(' ', text)))
+
+def omega_mining_spans(source):
+    spans = []
+    for start, end, window_sha in OMEGA_MINING_BLOCKS:
+        end = end or start
+        for anchor in {start, end}:
+            require(source.count(anchor) == 1, 'Omega block anchor must appear exactly once in mining.js '
+                    f'(found {source.count(anchor)}): {anchor!r}')
+        i, k = source.index(start), source.index(end)
+        require(k >= i, 'Omega block end anchor precedes its start in mining.js: ' + repr(start))
+        j = k + len(end)
+        line = source.rfind('\n', 0, i) + 1
+        before = source.rfind('\n', 0, line - 1) + 1 if line else 0
+        last = source.find('\n', j - 1)
+        after = source.find('\n', last + 1) if last >= 0 else -1
+        require(after >= 0, 'Omega block of mining.js needs a full line after it: ' + repr(start))
+        window = source[before:after + 1]
+        require(hashlib.sha256(window.encode('utf-8')).hexdigest() == window_sha,
+                'Omega block of mining.js or its neighbouring lines changed; review the edit and update '
+                'OMEGA_MINING_BLOCKS: ' + repr(start))
+        spans.append((i, j))
+    spans.sort()
+    require(all(a[1] <= b[0] for a, b in zip(spans, spans[1:])), 'Overlapping Omega blocks in mining.js')
+    anchors = {anchor for start, end, _ in OMEGA_MINING_BLOCKS for anchor in (start, end or start)}
+    for i, j in spans:
+        inner = [anchor for anchor in anchors if anchor in source[i:j] and not (
+            source.startswith(anchor, i) or source.endswith(anchor, 0, j))]
+        require(not inner, 'Omega block of mining.js contains another block anchor: ' + repr(inner))
+    return spans
+
+def omega_candidate_names(cut):
+    """Candidate identifiers derived from its sources: top-level declarations of the candidate
+    modules, plus Omega names declared or referenced as modules in the cut blocks."""
+    names = {name for text in omega_texts for name in JS_TOP_LEVEL.findall(text)}
+    code = JS_NOISE.sub(' ', cut)
+    names |= {name for pair in JS_DECLARED.findall(code) for name in pair if 'omega' in name.lower()}
+    names |= {name for name in JS_IDENTIFIER.findall(code) if re.match(r'Omega[A-Z]', name)}
+    require(names, 'No Plan Omega candidate identifiers found')
+    return names
+
+def candidate_uses(identifiers, names):
+    """Identifiers equal to, or extending, a candidate name (e.g. omegaJitaQuotesMirror)."""
+    return sorted(identifier for identifier in identifiers if any(identifier.startswith(name) for name in names))
+
+mining_source = rd('mining.js')
+mining_spans = omega_mining_spans(mining_source)  # validated in both modes
+mining_production = mining_source
+for i, j in reversed(mining_spans):
+    mining_production = mining_production[:i] + mining_production[j:]
+OMEGA_NAMES = omega_candidate_names(''.join(mining_source[i:j] for i, j in mining_spans))
+left = candidate_uses(code_identifiers(mining_production), OMEGA_NAMES)
+require(not left, 'Omega candidate code outside the known blocks of mining.js: ' + ', '.join(left))
+if omega_local:
+    omega_sources = '\n'.join(omega_texts[:-2]) + '\n'
+    omega_sources += omega_texts[-2] + '\n'
+    omega_sources += omega_texts[-1] + '\n'
+else:
+    mining_source = mining_production
+    omega_sources = ''
+js = js.replace('/*__MINING__*/', omega_sources + rd('mining_data.js').strip() + '\n' + mining_source.strip())
 
 # Skills Library is embedded in the distributable index.html, without an extra HTTP file.
 # The standalone design runs inside a sandboxed srcdoc iframe, so its CSS cannot affect
 # the sales or mining pages. Only sanitized skill levels cross the frame boundary.
-import re
 skills_doc = rd('skills_preview.html')
 skills_doc = re.sub(r'<header\b[^>]*>.*?</header>', '', skills_doc, count=1, flags=re.S)
 skills_doc = skills_doc.replace('</style>', """
@@ -61,8 +191,8 @@ skills_doc = skills_doc.replace("const owned=(demo||pilotConnected)&&(skillLevel
 skills_doc = skills_doc.replace("planQuote((demo||pilotConnected)?skills.filter(x=>!(skillLevels()[x.name]>0)):skills)", "planQuote(pilotConnected?skills.filter(x=>!liveBooks.has(x.name)):demo?skills.filter(x=>!(skillLevels()[x.name]>0)):skills)")
 skills_doc = skills_doc.replace("return Math.max(0,(spThresholds[skill.level]-spThresholds[oldLevel])*r);", "return pilotConnected?Math.max(0,spThresholds[skill.level]*r-(liveSP[skill.name]||0)):Math.max(0,(spThresholds[skill.level]-spThresholds[oldLevel])*r);")
 
-assert 'function planState(p)' in skills_doc and 'const skillLevels=' in skills_doc
-assert 'liveBooks.has(sk.name)' in skills_doc
+require('function planState(p)' in skills_doc and 'const skillLevels=' in skills_doc, 'Skills preview substitution failed')
+require('liveBooks.has(sk.name)' in skills_doc, 'Skills preview substitution failed')
 
 # Append the safe parent/child bridge before the last script closing tag.
 skills_bridge = r"""
@@ -132,6 +262,18 @@ out = (f.replace('__ATHANOR__', rd('assets', 'background.b64').strip())
         .replace('__VG__', rd('assets', 'vanguardia.b64').strip())
         .replace('__HULK_ICON__', rd('assets', 'hulk_icon.b64').strip())
         .replace('/*__SCRIPT__*/', js))
-p = os.path.join(R, 'index.html')  # GitHub Pages sirve este archivo
+if not omega_local:
+    # Final D5 gate on the whole normal script: no candidate module, global hook or catalog key.
+    script = code_identifiers(js)
+    leaked = candidate_uses(script, {name for text in omega_texts for name in JS_TOP_LEVEL.findall(text)})
+    require(not leaked, 'Omega candidate identifiers in the normal build: ' + ', '.join(leaked))
+    hooks = sorted({name for text in omega_texts for name in JS_WINDOW_SET.findall(text)} & set(JS_WINDOW_SET.findall(js)))
+    require(not hooks, 'Omega candidate global hook assigned in the normal build: ' + ', '.join(hooks))
+    keys = [key for key in OMEGA_UI_KEYS if json.dumps(key) in js]
+    require(not keys, 'Omega candidate catalog keys in the normal build: ' + ', '.join(keys[:5]))
+# GitHub Pages sirve index.html; el build --omega-local nunca lo sobrescribe.
+p = os.path.join(R, '.qa-previews', 'omega-local.html') if omega_local else os.path.join(R, 'index.html')
+if omega_local:
+    os.makedirs(os.path.dirname(p), exist_ok=True)
 open(p, 'w', encoding='utf-8').write(out)
 print('OK', p, f'{len(out)/1e6:.2f} MB')

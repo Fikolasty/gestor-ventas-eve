@@ -3,16 +3,24 @@ from pathlib import Path
 import unittest
 
 from playwright.sync_api import sync_playwright
+from omega_build import omega_page
 
+# Normal build; the Plan Omega candidate variant uses the --omega-local build (D5, step 05).
 INDEX = Path(__file__).resolve().parents[1] / "index.html"
 
 
 class SelectChevronTests(unittest.TestCase):
     def test_shared_chevron_on_mining_production_and_settings(self):
+        self.check_shared_chevrons(INDEX, candidate_expected=False)
+
+    def test_shared_chevron_with_omega_candidate_build(self):
+        self.check_shared_chevrons(omega_page(), candidate_expected=True)
+
+    def check_shared_chevrons(self, path, candidate_expected):
         with sync_playwright() as playwright, playwright.chromium.launch() as browser:
             page = browser.new_page(viewport={"width": 1440, "height": 980})
             page.route("https://**/*", lambda route: route.abort())
-            page.goto(INDEX.as_uri(), wait_until="domcontentloaded")
+            page.goto(path.as_uri(), wait_until="domcontentloaded")
 
             def check(scope):
                 for width in (390, 630, 980, 1440):
@@ -42,6 +50,16 @@ class SelectChevronTests(unittest.TestCase):
             page.locator('[data-guide-view="compare"]').click()
             self.assertFalse(page.locator(".mn-v-plan").is_visible())
             page.locator('[data-guide-view="omega"]').click()
+            # Step 03 (from 329b2db): the file:/localhost Omega candidate keeps the historical tool behind a toggle.
+            candidate = page.locator('[data-omega-product="candidate"]')
+            # Normal build: no candidate code at all (D5); --omega-local on file: mounts it.
+            self.assertEqual(candidate.count() > 0, candidate_expected)
+            if candidate_expected:
+                self.assertTrue(candidate.is_visible())
+                check('[data-omega-product="candidate"]')
+                previous = candidate.get_by_role("button", name="Herramienta anterior")
+                previous.click()
+                self.assertEqual(previous.get_attribute("aria-expanded"), "true")
             self.assertTrue(page.locator(".mn-omega-page .mn-v-plan").is_visible())
             self.assertEqual(page.locator(".mn-omega-page .pl-vc").count(), 3)
             check(".mn-omega-page")

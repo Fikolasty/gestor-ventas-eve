@@ -1,0 +1,167 @@
+## main...origin/main
+ M .github/workflows/build-site.yml
+ M .github/workflows/rebuild-market-moves.yml
+ M AGENTS.md
+ M CHANGELOG.md
+ M README.md
+ M docs/ARCHITECTURE.md
+ M docs/DSS.md
+ M docs/EVE_PRODUCT_DESIGN_PROTOCOL.md
+ M docs/HANDOFF_CSS_187.md
+ M docs/PROGRESS.md
+ M docs/SDD.md
+ M docs/SPEC.md
+ M index.html
+ M src/build_sources.py
+ M src/i18n/en.json
+ M src/i18n/ui.json
+ M src/js/app/refresh.js
+ M src/js/auth/eve-sso.js
+ M src/js/domain/courier.js
+ M src/js/domain/planning.js
+ M src/js/i18n/translator.js
+ M src/js/services/esi.js
+ M src/js/ui/format.js
+ M src/js/ui/fulfillment.js
+ M src/js/ui/jita.js
+ M src/js/ui/ledger.js
+ M src/js/ui/mining-bridge.js
+ M src/js/ui/plan-picker.js
+ M src/js/ui/refining-view.js
+ M src/js/ui/selling-results.js
+ M src/js/ui/settings.js
+ M src/mining.css
+ M src/mining.js
+ M src/script.js
+ M src/shell.html
+ M src/skills.js
+ M src/skills_preview.html
+ M src/styles/10-components.css
+ M src/styles/30-legacy-layout.css
+ M src/styles/40-sales-ui.css
+ M src/styles/60-final-layout.css
+ M src/styles/70-typography.css
+ M src/styles/80-product-ux.css
+ M src/styles/91-settings-skills.css
+ M src/styles/92-settings-general-header.css
+ M src/styles/93-jita.css
+ M src/styles/themes/light-foundation.css
+ M src/styles/themes/zz-ledger-table.css
+ M tests/browser_appraisal171.py
+ M tests/browser_c5b.py
+ M tests/browser_c5c_plans.py
+ M tests/browser_esi_settings.py
+ M tests/browser_freight168.py
+ M tests/browser_general183.py
+ M tests/browser_jita184.py
+ M tests/browser_ledger172.py
+ M tests/browser_ledger173.py
+ M tests/browser_r8_plans.py
+ M tests/browser_settings176.py
+ M tests/browser_theme.py
+ M tests/c4a-contracts.test.cjs
+ M tests/c5c-plans.test.cjs
+ M tests/decision-stage-b5.test.cjs
+ M tests/i18n-contract.test.cjs
+ M tests/jita-purchase184.test.cjs
+ M tests/jita-resale185.test.cjs
+ M tests/ledger-chevron-stage-b.test.cjs
+ M tests/ledger-reference173.test.cjs
+ M tests/market-scenarios.cjs
+ M tests/mining-smoke.cjs
+ M tests/plan-decision.test.cjs
+ M tests/plan-drawers-b18.test.cjs
+ M tests/plan-layout-b6.test.cjs
+ M tests/plan-layout-b6c.test.cjs
+ M tests/plan-optimizer.test.cjs
+ M tests/plan-polish-b7.test.cjs
+ M tests/product-stage-b4.test.cjs
+ M tests/skills-integration.cjs
+ M tests/test_modular_sources.py
+ M tests/ui-copy-quality.test.cjs
+?? docs/CONSENT_INVENTORY_209.md
+?? docs/CSS_AUDIT_191.md
+?? docs/CSS_CONTAINERS_AUDIT_197.md
+?? docs/CSS_CONTENT_AUDIT_198.md
+?? docs/CSS_HEADINGS_AUDIT_195.md
+?? docs/CSS_HEADINGS_AUDIT_196.md
+?? docs/DISTRIBUTION_REFINEMENT_PROPOSAL.md
+?? docs/FREIGHT_ROUNDING_199.md
+?? docs/FUEL_BLOCKS_INTEGRATION_PROPOSAL.md
+?? docs/FUEL_BLOCKS_PHASE1_AUDIT.md
+?? docs/HANDOFF_APPRAISAL_200.md
+?? docs/HANDOFF_CSS_192.md
+?? docs/HANDOFF_CSS_196.md
+?? docs/HANDOFF_CSS_197.md
+?? docs/HANDOFF_CSS_198.md
+?? docs/HANDOFF_DISTRIBUTION_193.md
+?? docs/HANDOFF_FREIGHT_199.md
+?? docs/HANDOFF_LEDGER_UNITS_194.md
+?? docs/HANDOFF_MINING_234.md
+?? docs/HANDOFF_PLAN_DISCLOSURE_195.md
+?? docs/HANDOFF_PRODUCTION_PROFIT.md
+?? docs/HANDOFF_SALES_191.md
+?? docs/INVENTORY_207.md
+?? docs/INVENTORY_BASE_PROPOSAL.md
+?? docs/INVENTORY_LOCATIONS_210.md
+?? docs/LEDGER_UNITS_CLARITY_PROPOSAL.md
+?? docs/MARKET_MOVES_EXECUTION_PLAN.md
+?? docs/MARKET_MOVES_PRODUCT_BLUEPRINT.md
+?? docs/PLAN_OMEGA_FITTING_AUDIT.md
+?? docs/PRODUCTION_205.md
+?? docs/PROFILE_208.md
+?? docs/Plan_Omega_Paquete_Ejecucion.md
+?? docs/Plan_Omega_Prompt_Agente.md
+?? docs/references/
+?? src/js/domain/omega-comparison.js
+?? src/js/domain/omega-dogma.js
+?? src/js/domain/omega-economy.js
+?? src/js/domain/omega-extraction.js
+?? src/js/domain/omega-library.js
+?? src/js/domain/omega-qualification.js
+?? src/js/domain/omega-records.js
+?? src/js/domain/omega-scaling.js
+?? src/js/domain/omega-simulation.js
+?? src/js/domain/omega-training.js
+?? src/js/domain/production-data.js
+?? src/js/domain/production-materials.js
+?? src/js/domain/production.js
+?? src/js/services/production.js
+?? src/js/ui/omega-navigation.js
+?? src/js/ui/production.js
+?? src/styles/95-production.css
+?? src/styles/96-mining-guide.css
+?? tests/audit_appraisal_css.py
+?? tests/audit_containers197.py
+?? tests/audit_headings196.py
+?? tests/audit_input203.py
+?? tests/audit_plan_disclosure195.py
+?? tests/audit_steps_light194.py
+?? tests/browser_appraisal200.py
+?? tests/browser_distribution193.py
+?? tests/browser_freight199.py
+?? tests/browser_global_brand.py
+?? tests/browser_inventory207.py
+?? tests/browser_ledger194.py
+?? tests/browser_omega_navigation.py
+?? tests/browser_plan_disclosure195.py
+?? tests/browser_production205.py
+?? tests/browser_profile208.py
+?? tests/browser_select_chevrons.py
+?? tests/esi-appraisal200.test.cjs
+?? tests/freight-rounded199.test.cjs
+?? tests/omega-comparison.test.cjs
+?? tests/omega-dogma.test.cjs
+?? tests/omega-economy.test.cjs
+?? tests/omega-extraction.test.cjs
+?? tests/omega-library.test.cjs
+?? tests/omega-navigation.test.cjs
+?? tests/omega-qualification.test.cjs
+?? tests/omega-records.test.cjs
+?? tests/omega-scaling.test.cjs
+?? tests/omega-simulation.test.cjs
+?? tests/omega-training.test.cjs
+?? tests/production-inventory207.test.cjs
+?? tests/production-materials.test.cjs
+?? tests/production-services.test.cjs
+?? tests/production.test.cjs

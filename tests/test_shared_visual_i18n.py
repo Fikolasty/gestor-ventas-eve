@@ -11,15 +11,38 @@ def read(*parts):
     return SRC.joinpath(*parts).read_text(encoding="utf-8")
 
 class SharedUiTests(unittest.TestCase):
-    def test_modules_and_guide_share_sales_headings(self):
+    def test_modules_preserve_shared_and_editorial_headings(self):
         html = read("shell.html")
         for section in ("skills", "help"):
             start = html.index('id="' + section + '"')
             self.assertIn('mm-section-head mm-module-heading', html[start:start + 600], section)
-        self.assertIn('class="guide-areas"', html)
-        self.assertIn('class="lunar-guide"', html)
+        # The approved mining guide uses its own hierarchy; do not resurrect
+        # the old Sales-style duplicate heading. Skills and Mining share the
+        # two area links with exactly one current section.
+        mining = html[html.index('id="mining"'):html.index('id="skills"')]
+        skills = html[html.index('id="skills"'):]
+        for section, active in ((mining, "mineria"), (skills, "habilidades")):
+            areas = re.search(r'<nav class="guide-areas"[^>]*>.*?</nav>', section, re.S)
+            self.assertIsNotNone(areas)
+            self.assertEqual(areas[0].count('aria-current="page"'), 1)
+            self.assertIn('href="#' + active + '" aria-current="page"', areas[0])
+            self.assertIn('href="#mineria"', areas[0])
+            self.assertIn('href="#habilidades"', areas[0])
+        self.assertNotIn('mm-section-head mm-module-heading', mining)
+        self.assertEqual(mining.count('<h1 class="lunar-guide-title">'), 1)
+        self.assertIn('class="lunar-guide-header"', mining)
+        self.assertIn('data-i18n="lunar.label6"', mining)
+        self.assertIn('data-i18n="lunar.titleSecond"', mining)
+        mining_css = read("styles", "96-mining-guide.css")
+        self.assertIn('#mining .lunar-guide-header h1,#mining #mnRoot .mn-scenario-hero h2', mining_css)
+        self.assertIn('var(--f-ui)', mining_css)
+        self.assertIn('var(--clay)', mining_css)
+        ui = json.loads(read('i18n', 'ui.json'))
+        for key in ('lunar.label0', 'lunar.label1', 'lunar.label6', 'lunar.titleSecond'):
+            self.assertTrue(ui[key]['es'].strip())
+            self.assertTrue(ui[key]['en'].strip())
         self.assertNotIn('Skill Plan</span>', html)
-        self.assertIn('data-i18n="module.skills">Habilidades</a>', html)
+        self.assertEqual(html.count('data-i18n="module.skills">Habilidades</a>'), 2)
         self.assertNotIn('No pide tu contraseña de EVE ni inicio de sesión', html)
         self.assertIn('data-i18n="verdict.showSteps">Ver pasos para vender', html)
         self.assertIn('Privacidad y acceso a EVE', html)

@@ -18,8 +18,17 @@ class BuildSourceTests(unittest.TestCase):
     def test_css_is_complete_and_in_one_deterministic_order(self):
         css = BS.css_sources(read)
         self.assertGreater(len(css), 200_000)
-        self.assertEqual(len(BS.CSS_PARTS), 16)
-        self.assertEqual(BS.CSS_PARTS[-6:], ('91-settings-skills.css', '92-settings-general-header.css', '93-jita.css', '94-title-referral.css', '95-production.css', '96-mining-guide.css'))
+        self.assertEqual(BS.CSS_PARTS, (
+            "00-foundation.css", "10-components.css", "20-panels.css",
+            "30-legacy-layout.css", "40-sales-ui.css", "50-navigation.css",
+            "60-final-layout.css", "70-typography.css", "80-product-ux.css",
+            "90-settings-taxes.css", "91-settings-skills.css",
+            "92-settings-general-header.css", "93-jita.css",
+            "94-title-referral.css", "95-production.css", "96-mining-guide.css",
+        ))
+        self.assertEqual(css, "".join(read("styles", part) for part in BS.CSS_PARTS))
+        self.assertTrue(css.endswith(read("styles", "96-mining-guide.css")))
+        self.assertIn("#mining .guide-tools", css)
         self.assertEqual(len(set(BS.CSS_PARTS)), len(BS.CSS_PARTS))
         self.assertEqual(css.count("/* ================= Market Moves+"), 1)
         self.assertIn("--surface-card", css)

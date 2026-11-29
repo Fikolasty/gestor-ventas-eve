@@ -15,8 +15,12 @@ const skLv=(n,d)=>S.sk&&S.sk[n]!=null?S.sk[n]:d;
 const opLevel=r=>{const s=ORE_SKILL[r.base];return S.sk&&s&&S.sk[s]!=null?S.sk[s]:parseInt($('rSkill').value,10);};
 // Refinería configurable (por defecto HY-RWO - Metal Exchange: Tatara, rig T2, nullsec, implante 4%)
 const RIG={none:0,t1:1,t2:3},SEC={high:0,low:.06,null:.12},STRUCT={tatara:.055,athanor:.02};
-function yieldOf(r){
-  const R=skLv('Reprocessing',5),Re=skLv('Reprocessing Efficiency',5),op=opLevel(r),F=C.ref;
+function yieldOf(r,profile){
+  const explicit=profile!==undefined;
+  const R=explicit?profile?.R:skLv('Reprocessing',5),Re=explicit?profile?.Re:skLv('Reprocessing Efficiency',5),op=explicit?profile?.op:opLevel(r),F=explicit?profile:C.ref;
+  if(explicit&&(![R,Re,op].every(x=>Number.isInteger(x)&&x>=0&&x<=5)||
+    !Object.hasOwn(RIG,F?.rig)||!Object.hasOwn(SEC,F?.sec)||!Object.hasOwn(STRUCT,F?.struct)||
+    ![0,.01,.02,.04].includes(F?.imp)))return null;
   const Rm=RIG[F.rig],Sec=SEC[F.sec],Sm=STRUCT[F.struct];
   return{y:(50+Rm)*(1+Sec)*(1+Sm)*(1+.03*R)*(1+.02*Re)*(1+.02*op)*(1+F.imp),R,Re,op,Rm,Sec,Sm};
 }

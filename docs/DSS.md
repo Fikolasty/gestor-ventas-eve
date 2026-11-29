@@ -1,5 +1,35 @@
 # DSS — Design Standards & Session Handoff · Market Moves+
 
+**OQS · segunda revisión y OQ-008.** OQ-006/007/009 cerrados por autorización, OQ-008 abierto. [Informe](OQS/PYFA_AUTOMATED_REFERENCE_REPORT.md) de UI diagnóstica local, 94 casos E2E y 55 Node PASS. No certifica dirección visual; no hubo publicación.
+
+**OQS · OQ-006–009.** [Informe incremental](OQS/PYFA_AUTOMATED_REFERENCE_REPORT.md) y [reconstrucción](OQS/PYFA_REPRODUCE.md). G05 PASS comunicado por asesor, 103 escenarios EOS, 76 comparaciones PASS; certificación integral pendiente. Sin cambios visuales ni publicación.
+
+**OQS · referencia ampliada.** [Evidencia G06/G07](OQS/PYFA_AUTOMATED_REFERENCE_REPORT.md): 93 casos EOS, 66 comparaciones de extracción y 408 métricas PASS. G08 pendiente. Sin cambio funcional ni publicación.
+
+**OQS · automatización Pyfa local.** [Informe de referencia EOS](OQS/PYFA_AUTOMATED_REFERENCE_REPORT.md), 63 escenarios observados y 17 comprobaciones de calibración PASS; certificación pendiente, sin cambio de producto ni publicación.
+
+**OQS-PILOT-001 · G09 PASS independiente (2026-11-25).** Dictamen y CSV en [Quality Ledger](OQS/QUALITY_LEDGER.md). Reanudación G05–G08 según dependencias, demás certificaciones pendientes; sin cambios funcionales ni publicación.
+
+**OQS v1.0 · aprobado institucionalmente y vigente localmente 2026-11-25.** [Gobernanza obligatoria](OQS/MARKET_MOVES_IMPLEMENTATION.md) con aceptación por riesgo, Andon, Braintrust y revisión independiente. Los diseños, decisiones y gates previos siguen vigentes. Piloto Hulk Gas Tech II conserva G09, evidencia histórica y certificación pendiente. Sin autorización de publicación ni commits; no hubo cambios de producto.
+
+**Plan Omega · biblioteca local.** Esquema inicial de perfiles, fittings y escenarios enlazados. Las colisiones de importación se informan antes de guardar. Todavía fuera del build público.
+
+**Plan Omega · continuidad permanente.** «Continúa» retoma el alcance pendiente desde el checkpoint del plan de ejecución, con la autorización y coordinación vigentes.
+
+**Plan Omega · dominios integrados en local.** Simulación por períodos y comparación en desarrollo. 39 pruebas focales; build público y composición visual sin cambios.
+
+**Plan Omega · integración local.** Avances de economía por período y escalabilidad con 24 pruebas focales. Sin impacto visual o publicación. Ver `docs/MARKET_MOVES_EXECUTION_PLAN.md`.
+
+**Plan Omega · coordinación.** Protocolo de consultas directas, propiedad de archivos, revisión cruzada e integración en `docs/MARKET_MOVES_EXECUTION_PLAN.md`. Los prototipos de cálculo permanecen locales y fuera del build público.
+
+**Plan Omega · B2/B3 locales.** Cálculo por fases y cola por prerrequisitos en desarrollo. Sin cambios visuales, activación ni publicación.
+
+**Plan Omega · B2 iniciado.** Primer cálculo de extracción y cobertura en módulo aislado, con tres pruebas sintéticas. Sin cambios visuales ni activación de presets. Estado local en `docs/MARKET_MOVES_EXECUTION_PLAN.md`.
+
+**Plan Omega · fittings.** Conservar la transcripción original. Las tres correcciones autorizadas se registran como variantes separadas. La validación completa precede a la activación de presets. Evidencia y pendientes en `docs/PLAN_OMEGA_FITTING_AUDIT.md`.
+
+**Plan Omega · auditoría inicial (2026-11-24).** El diseño aprobado prevé cuatro vistas internas: Escenario, Resultados, Plan de acción y Comparar. Sigue publicada la v1.0.235. El rediseño aún no tiene capturas de implementación ni certificación visual. Ver el estado B0 en `docs/MARKET_MOVES_EXECUTION_PLAN.md`.
+
 **Cierre histórico:** 2026-11-01 · **v1.0.182 LIVE CERTIFICADA**: Skills compactos/simétricos, signos centrados, nivel único y porcentajes bold/naranja; títulos laterales con línea fina y superficies invertidas en Ajustes. Fuente09d99023/builda2c4e71f;4Actions/127Chromium PASS, HTTPS idéntico. Kit docs/HANDOFF_182.md.
 
 **Continuidad de versión:** la release anterior v1.0.126 (P0 Paladin + A+B.1) quedó verificada con fuente `205ec9fa`, build `c716f7aa`, Actions/Pages `40215891182`, blob `9601d5f8`; ver §9. La etapa B.2 se implementó inicialmente **local** sobre `dcdb6195` (§10) y posteriormente se publicó tras autorización expresa y QA (§11). El usuario concedió también **autorización continua de publicación de mejoras incrementales bien probadas**, registrada en §1.8.
@@ -2309,14 +2339,27 @@ Fuente Fiko7c3fe4b0e08b43ea8bd500128591978b5277bf8f;buildfbeffd94d9698efda32c7c5
 
 HTTPS200 independiente sin query/no-cache2026-11-06T02:57:10.939331Z (día5 en America/La_Paz): público/local canónicoLF/GitHub idénticos,2614969bytes,blob28fbabc609c2fc8aa891399857dc9921b1c735c5. Sin aprobación ni publicación pendiente. Sustituye candidata202. Datos de los tests/capturas sintéticos, no se recertifica ESI/SSO real. Continuidad HANDOFF_APPRAISAL_200.md reutilizada. CSS pendiente sin iniciar. Un cierre documental puede avanzar main sin modificar el HTML certificado.
 
+## Propuesta pendiente — Producción / Fuel Blocks, 2026-11-05
+
+El propietario aporta FuelDesk v6 y una especificación para proponer su integración futura, sin solicitar implementación inmediata. Referencias originales conservadas en docs/references/fuel-blocks y verificadas por SHA-256. Propuesta canónica: `docs/FUEL_BLOCKS_INTEGRATION_PROPOSAL.md` (fuera de la integración desde el Paso 09, pendiente de autorización del propietario; disponible en `329b2db`).
+
+Recomendación: módulo nativo Producción → Fuel Blocks, con Plan, Materiales y Resultado; reutilizar cliente ESI, ajustes de mercado, componentes y ES/EN. Auditar recetas, redondeos por trabajo, EIV/instalación, slots y comparación con insumos propios antes de trasladar fórmulas. El Markdown revisado propone un envío global repartido igualmente entre lotes seleccionados; v6 usa importes por material. Resolverlo dentro de Producción, sin modificar reparto ni facturación SIGMA de Ventas. No incorporar activación automática de precios demo.
+
+Estado: documentación local, propuesta y dirección visual pendientes de revisión; módulo no implementado y documentos no publicados. Sin cambios de versión, build, src, economía vigente o almacenamiento. Sin suites de aplicación para este incremento documental; datos industriales aún no certificados contra fuentes actuales. Última LIVE sigue v1.0.202; la auditoría CSS permanece pendiente y no se inicia automáticamente. Continuidad HANDOFF_APPRAISAL_200.md reutilizada.
+
+Confirmación del propietario sobre Fuel Blocks: acuerda la propuesta por fases y establece prioridad del Markdown aportado sobre el HTML v6. Esta prioridad resuelve discrepancias funcionales, incluido el envío global repartido entre lotes seleccionados. HTML como referencia visual/interacción; fórmulas pendientes de verificación y ejecución futura, sin inicio automático. Propuesta y continuidad actualizadas localmente; sin publicación ni cambios en LIVE202.
+
 ## v1.0.203 candidata — cierre de CSS del inventario, 2026-11-05
 
 El propietario autoriza retomar el tramo pendiente desde LIVE202. Se retiran tres reglas sin consumidores .paste-foot (una en10, dos en40, incluida #bClear). Búsqueda de fuentes, build.py y DOM ensamblado confirma que no existen ni el pie ni ese botón; no se elimina ningún control real. De la regla histórica del textarea en40 se retiran flex, min-height, margin, resize y padding:60 ya controla las cuatro primeras mediante !important y40 posterior controla padding. Se conservan display:block, max-height:none y line-height:1.5; no eliminar este último a favor de la base1.6. Copy, temas, responsive, datos, JS y cálculos intactos. Solo dos fuentesCSS modificadas,396bytes menos en HTML canónico; sin mejora de velocidad medida.
 
 Baseline202 certificado28fbabc6,2614969bytesLF; comparador tests/audit_input203.py sobre before202/after202 congelados en .qa-audit/css-input-203. Amplía el comparador existente con resize/max-height y ausencia de pie/bClear. Diferencial cerrado:232estados (192composición +40fronteras),24parejas PNG idénticas byte a byte; geometría, estilos calculados, foco y textos idénticos. Capturas finales1440ES Ventas completo y Jita texto largo, Dark/Light, inspeccionadas después del cambio. Comprobación adicional8parejas antes/después de edición/foco/scroll/texto largo/placeholder PASS. La prueba inicial asumía incorrectamente que height:400px debía imponerse al flex existente; ambos builds conservan138px en el estado vacío1440Light, con scroll operativo y resize computado vertical. No se introduce un arreglo de altura fuera de alcance.
 
-Build203 local2614573bytesLF,blob61bbc06bf849d4109239ab20bb8e6d34dcbf243e. JS idéntico antes de asignar versión; demás fuentes intactas. Capturas únicas css-input203-r1 con fixtures y red bloqueada, no precios ESI vivos. Suite integral única en CI y publicación Fiko/Actions/Pages/HTTPS pendientes. No aprobación de rediseño pendiente: limpieza sin cambio visual. Continuidad HANDOFF_APPRAISAL_200.md reutilizada;
+Build203 local2614573bytesLF,blob61bbc06bf849d4109239ab20bb8e6d34dcbf243e. JS idéntico antes de asignar versión; demás fuentes intactas. Capturas únicas css-input203-r1 con fixtures y red bloqueada, no precios ESI vivos. Suite integral única en CI y publicación Fiko/Actions/Pages/HTTPS pendientes. No aprobación de rediseño pendiente: limpieza sin cambio visual. Continuidad HANDOFF_APPRAISAL_200.md reutilizada; Fuel Blocks permanece propuesta futura con prioridad Markdown, sin implementación.
 
+Fuente203 publicada por Fiko041d07cb43ec3a0b9251a980c66684ca9e0fc63b sobre main76dc5d31; árbol45fc5a8319a7ec0a65591357e2811fb9ba8dd844, siete archivos explícitos. Actions/Pages/HTTPS pendientes. La revisión automática rechazó publicar los adjuntos Fuel Blocks por ausencia de autorización para exponerlos; se excluyeron del árbol junto con su propuesta. Los documentos remotos DSS/continuidad se ensamblaron sobre su base remota con solo la notaCSS203, preservando la propuesta y adjuntos exclusivamente locales. No reintentar su publicación sin autorización del propietario. Las dos fuentesCSS coinciden exactamente con el diferencial esperado desde main remoto; no se publican index local ni cambios ajenos.
+
+Primer CI203 bloqueado antes de Chromium por una aserción de versión202 en tests/c5c-plans.test.cjs (183/184Node;16Python PASS). Corregida a203 y sincronizado el flujo secundario build-site.yml: su único cambio es el argumento202→203, sin alterar permisos/dependencias/credenciales. Revisión automática inicialmente rechazó ese workflow por sus pasos preexistentes; tras contrastar el archivo remoto y demostrar el cambio único se aceptó. Focal local3/3PASS. Recuperación Fikoe10d5f333e4ee7f5db077b522b81e00e2704c96c sobre commit de evidenciaCI7cd7fd72. FuentesCSS y build local203 intactos. Gate integral y Pages/HTTPS pendientes. Los adjuntos Fuel Blocks siguen excluidos de publicación.
 ## Cierre LIVE v1.0.203 — 2026-11-06
 
 Cerrado el tramo histórico autorizado de textarea/paste-foot: tres reglas sin DOM y cinco declaraciones sobrescritas retiradas; display:block, max-height:none y line-height:1.5 conservados.396bytes menos; sin rendimiento medido ni cambios de aspecto, copy, JS, interacción, cálculos, ESI/SSO, permisos o almacenamiento. Solo dos fuentes de src difieren de202, comprobadas contra el árbol remoto completo.
@@ -2328,7 +2371,6 @@ Cuatro Actions SUCCESS: Build42159849202, Versiones42159849195, Minería42159849
 HTTPS200 independiente sin query/no-cache2026-11-06T04:20:22.180327Z: público/local canónicoLF/GitHub idénticos,2614573bytes,blob61bbc06bf849d4109239ab20bb8e6d34dcbf243e. Árbol remoto final verificado: nueve archivos fuente/documentales explícitos y tres artefactosCI (index,QA_STATUS,CI_FAILURE); ningún adjunto o propuesta Fuel Blocks forma parte de este árbol.
 
 Revisión automática rechazó subir los adjuntos Fuel Blocks por ausencia de autorización para exponerlos; permanecen locales y no se reintenta su publicación. El rechazo inicial del workflow secundario se resolvió contrastando el original remoto y demostrando que solo se actualizaba la versión. Sin bloqueo pendiente para203, sin aprobación de rediseño ni publicación pendiente. Esta certificación sustituye candidata203, fallo inicial y referencias a CSS pendiente de textarea/paste-foot; no iniciar otra familia automáticamente. Continuidad HANDOFF_APPRAISAL_200.md reutilizada. El cierre documental posterior puede avanzar main sin alterar el HTML certificado.
-
 ## v1.0.204 candidata — estilos de controles retirados, 2026-11-06
 
 Autorización del propietario: continuar el plan CSS sin nuevas consultas rutinarias y comunicar avances por etapas. Corte agrupado de Tasación/Inventario: retirar estilos del antiguo .mm-sales-mode-picker, su trigger/chevron y descendientes que ya no se crean. La búsqueda en shell/JS/build y la regresión de navegación confirman ausencia del menú; #businessSwitch e #importControls sí existen en .mm-retired-trade-controls y conservan estado/listeners. No se elimina DOM ni lógica. Retiradas también las reglas sin consumidor de #bClear, .paste-home e icono del título y una regla min-height redundante del textarea, cuyo owner60 permanece. Cuatro fuentesCSS40/70/80/93,34bloques retirados; de grupos compartidos solo sale el selector muerto, preservando las declaraciones y las familias activas.
@@ -2339,6 +2381,7 @@ Diferencial con tests/audit_input203.py sin modificar:232estados/24parejas PNG i
 
 Baseline20361bbc06b; scripts idénticos antes de versionar. Build204 local2608658bytesLF,blob76fa3bb3a9503a4bebf86c0dc85b69b5fd8fef4b. Última LIVE203; Fiko/CI integral único/Pages/HTTP pendientes. Sin aprobación de rediseño pendiente. Continuidad HANDOFF_APPRAISAL_200.md reutilizada; propuesta y adjuntos Fuel Blocks exclusivamente locales. No extender la limpieza a otros módulos por inercia.
 
+
 ## Cierre LIVE v1.0.204 — 2026-11-06
 
 Publicado el corte agrupado autorizado: estilos del menú de negocio retirado de Inventario, botones sin DOM y una regla redundante de altura.34bloques de CSS eliminados en40/70/80/93;5915bytes menos, sin rendimiento medido. Los selectores activos de las reglas compartidas permanecen. #businessSwitch/#importControls conservan sus nodos, listeners y estado; no cambia JS, copy, economía, ESI/SSO, permisos o almacenamiento. Esta certificación cierra el bloque de controles retirados y sustituye candidata204 y sus pendientes, sin afirmar una auditoría total del CSS restante.
@@ -2347,12 +2390,88 @@ Fuente Fiko6b9cf0ed4d65268b2f8c8a585db98535e445cd60, build bot2cb96d17772db3255a
 
 HTTPS200 independiente sin query/no-cache2026-11-06T04:52:46.055392Z: público/local canónicoLF/GitHub idénticos,2608658bytes,blob76fa3bb3a9503a4bebf86c0dc85b69b5fd8fef4b. Sin aprobación de rediseño ni publicación pendiente. Propuesta/adjuntos Fuel Blocks exclusivamente locales y no implementados. Continuidad HANDOFF_APPRAISAL_200.md reutilizada; conservar la autorización de continuar saneamiento incremental con informes por etapas, sin convertirla en permiso para rediseñar o modificar reglas económicas. El cierre documental puede avanzar main sin alterar el HTML certificado.
 
-
 ## v1.0.205 — Producción nativa, candidata autorizada (2026-11-06)
-
 Integración solicitada y autorizada por el propietario: Plan/Materiales/Resultado de Fuel Blocks con composición compacta acordada. Recetas SDE públicas, stock/faltantes, dominio industrial puro y adaptadores sobre ESI/tasas/caché existentes. Perfiles y rigs contrastados con atributos oficiales; diferencia entre caja y coste de oportunidad, envío manual repartido por lote sin doble cargo. No hay precios demo, nuevos scopes o persistencia de planes/stock. [Contrato, fuentes y límites](PRODUCTION_205.md).
-
 QA local205Node/16Python/8legacy PASS;152Chromium generales y cuatro focales finales del módulo PASS. Matriz ES/EN y Dark/Light a390/630/980/1440, perfil abierto, vacíos/importes largos, copia, edición, menú, navegación y respuestas ESI simuladas. CI definitivo154Chromium, cuatro Actions, Pages y HTTPS pendientes. Sin prueba con personaje real ni factura industrial real. Última LIVE204 hasta cierre certificado.
+
+## Fuel Blocks — primera fase local y revisión visual, 2026-11-06
+
+El propietario solicita proceder con el siguiente plan tras LIVE204. Se inicia Producción/Fuel Blocks con prioridad del Markdown, auditoría inicial y propuesta visual aislada. SDE oficial3670638 (2026-11-04) contrastado mediante rangos HTTP: cuatro blueprints, recetas/IDs coincidentes,40bloques/run,900s base,5m³/bloque e Industry I. Snapshot local en docs/references/fuel-blocks/ccp-sde-fuel-3670638.json. Mapa de reutilización, fuentes, verificaciones y límites en [FUEL_BLOCKS_PHASE1_AUDIT.md](FUEL_BLOCKS_PHASE1_AUDIT.md).
+
+Propuesta interactiva local .qa-previews/fuel-phase1-r4.html sobre copia del build204; Plan/Materiales/Resultado, misma navegación y temas.48renders ES/EN×390/630/980/1440×Dark/Light,10capturas desktop r4, geometría equivalente y sin overflow/erroresJS. Casos de redondeo por trabajo, BPC, reparto igual de envío, no doble cargo, logística pendiente, stock/precio manual, copia123.45 y navegación PASS. Revisión de píxeles resolvió fondos/sombras de copia antes de capturas finales. Presupuesto parcial visible e identificado; beneficio completo desconocido si falta cotización.
+
+Esto no certifica un motor industrial: instalación/precios son ejemplos manuales, sin ESI real. Perfil de estructura/rigs, detalle de redondeo y cálculo exacto EIV/cargos requieren contraste adicional antes del código definitivo. Dirección general acordada; nueva navegación y composición concreta pendientes de revisión del propietario conforme al protocolo§8. No se implementó ni publicó el módulo, no se subieron adjuntos ni documentos Fuel a GitHub, no se ejecutó gate integral de producción para una propuesta aislada. HTML204 intacto76fa3bb3. Este estado inicia la fase y sustituye la nota anterior de Fuel Blocks «sin iniciar»; no altera el cierre LIVE204. Continuidad vigente reutilizada, sin nuevo kit.
+
+## Fuel Blocks — preview de stock/copia y preferencias futuras, 2026-11-06
+
+El propietario aclara que «Tienes» es la cantidad propia editable y pide preview antes de aprobar. Revisión local r6: input en la columna con recálculo al escribir, foco conservado, sin abrir involuntariamente el detalle. Required/Buy/Sell permanecen; cambian faltante, compras, stock consumido, coste de oportunidad y resultados. El exceso de stock no aumenta lo consumido. Ejemplo sintético7200necesarias,7000propias→200faltantes y2200000ISK de compra a11000/u.; el precio no cambia al editar cantidad.
+
+Los resultados numéricos de Plan/Materiales/Resultado, incluidas cabeceras, cantidades, volumen, duración e importes positivos/negativos, reutilizan la copia con clic/teclado. Inputs siguen editables y seleccionables mediante copia nativa. No se introducen marcos, sombras ni color financiero en cantidades.48renders ES/EN×390/630/980/1440×Dark/Light PASS; diez capturas del runner y dos ejemplos stock7000; píxeles finales r6 revisados en ambos temas. Pruebas de foco, excedente, presupuesto/oportunidad/beneficio, cotización invariable y copias80000/400000/123.45/−16000/cabecera negativa con Enter PASS.
+
+Preview vigente .qa-previews/fuel-phase1-r6.html, aún pendiente de aprobación visual explícita; no src ni publicación. HTML LIVE20476fa3bb3 intacto. Detalle en docs/FUEL_BLOCKS_PHASE1_AUDIT.md y continuidad habitual, documentos solo locales.
+
+**Preferencia visual permanente del propietario:** conservar estrictamente la paleta y los propietarios de superficies vigentes, especialmente Dark. Respetar grafitos cálidos, --glass y --surface-card según componente/estado ya documentados; no reinterpretar una referencia como permiso para recolorear. Importes positivos --gain, negativos/cargos --loss, cero/ausentes neutrales; cantidades y unidades neutrales. Favorecer la línea fina elegante de1px como divisor cuando aclare agrupaciones, usando los tokens/acentos cálidos aprobados y su contraste correspondiente en Light.
+
+**Pendiente expresamente para después de implementar Fuel Blocks:** rediseñar solo la cabecera de «La ruta más rentable» siguiendo la estructura de la captura: franja superior con ruta y neto, franja inferior con envío/impuestos/suma de deducciones. Revisar el rótulo «Costo total» para no confundir deducciones con inversión o beneficio; no cambiar contratos económicos por una maqueta. Referencias locales preservadas: docs/references/future-route-header/route-header-layout.png y fine-divider.png. Es una dirección para trabajar posteriormente, no implementación actual ni autorización para copiar sus colores. Mantener Fuel Blocks como prioridad.
+
+## Fuel Blocks — propuesta compacta de Materiales r9, 2026-11-06
+
+El propietario aporta una imagen y después mockup_materiales.html/Market_Moves_UI_Materiales_Brief.md como guía de composición y distancias; su instrucción expresa prevalece: cifras a la izquierda, columnas según contenido/título y estilo propio con paleta aprobada, filo elegante y divisores sutiles. Los adjuntos son referencias, no aprobación de esta adaptación ni mandato de copiar sus colores, Arial, porcentajes fijos o números centrados. Copias locales en docs/references/fuel-material-layout/; sin publicación.
+
+Preview vigente .qa-previews/fuel-phase1-r9.html. Materiales usa una tarjeta continua: cabecera50/50 título/conteos y compra estimada; franja50/50 adquisición/envío; tabla nativa de siete columnas con table-layout:auto y alineación izquierda; pie de envío y contexto ISK. Encabezado90px, filas44px, bloque cerrado645,28px en1440; cero hueco entre controles y tabla. Tipografía del producto, contenedor --glass, campos --surface-card, bordes cálidos finos de1px con --clay/--line2. Importes conservan --gain/--loss y cero/cantidades neutrales. Unidad ISK contextual en tabla, céntimos y copia exacta conservados.
+
+Se retira Ver resultado de Materiales por duplicar la pestaña Resultado; navegación entre tabs conservada. Tienes permanece editable también en móvil. Precios/envío y demás columnas que no caben siguen accesibles en el detalle. No se reduce texto a8–10px ni se fuerza scroll lateral. Detalle por material mediante botón nativo con aria-expanded/aria-controls, tabla semántica y filas de detalle de ancho completo; abiertos conservados y columnas estables al abrir. Precio manual, unidades enviadas, reparto y copia siguen operativos.
+
+80renders ES/EN×390/630/980/1440×Dark/Light, incluyendo uno/todos abiertos y composición cerrada, PASS sin erroresJS/overflow; doce capturas del runner y dos tarjetas completas finales.16estados de importes largos adicionales PASS cerrados/abiertos. Alineación izquierda de todas las celdas/inputs, siete columnas visibles y estabilidad de anchuras al desplegar verificadas. Se corrigieron hueco heredado de tabla, campos del detalle y doble flecha de selector antes de capturas finales r9, revisadas en Dark/Light. Casos previos de stock, presupuesto, logística y copia conservados. calculate() idéntico byte a byte a r6: solo cambia presentación del prototipo.
+
+Todo local y pendiente de revisión visual del propietario. No se modifica src ni index: LIVE20476fa3bb3 intacto. Sin nueva versión, CI integral ni publicación de referencias/documentación Fuel. Plan/Resultado conservan su propuesta previa. Costes industriales definitivos y rigs aún pendientes del contraste documentado; las cifras del preview son ejemplos, no cotizaciones ESI. Cabecera de La ruta más rentable sigue expresamente para después de implementar Fuel Blocks. Continuidad habitual reutilizada.
+
+## Fuel Blocks — corrección de jerarquía y simetría r12, 2026-11-06
+
+El propietario considera r9 menos elegante que su referencia por simetría, potencia tipográfica y espacios. R9 no se considera aprobada. Se emula más fielmente la composición en el preview local r12: dos bloques de cabecera centrados50/50, título21px/700, total38px/700, unidad15px y subtítulos10,5px/700 en mayúsculas; cuerpo13px/600, nombres700, filas39px y panel cerrado595,30px. Se mantiene alineación izquierda de columnas/campos conforme a la preferencia expresa previa. Controles de cabecera igualados a36px de alto y densidad más próxima a la referencia.
+
+Paleta existente: exterior --glass; cabecera --surface-panel y materiales --surface-card para controlar el ruido del fondo; encabezado de tabla --void. No hay nuevos grises azulados ni cambios de tema global. Filito cálido/divisores1px conservados. Inputs Tienes más discretos y editables, con altura mayor en móvil. Enteros monetarios se muestran sin .00 redundante en tabla/cabecera; decimales reales, signos, valores internos y copia canónica se conservan. Cero/cantidades neutrales y positivos/negativos monetarios mantienen la semántica del producto.
+
+Preview vigente .qa-previews/fuel-phase1-r12.html, pendiente de aprobación visual del propietario.80renders y16estados de importes largos PASS; sin desbordamiento ni recorte de cabecera, paridad geométrica Dark/Light, columnas estables al desplegar y siete visibles en desktop. Doce capturas del runner y dos tarjetas completas r12; revisión de píxeles final en ambos temas con detalle cerrado/uno abierto. Copia, foco, edición, presupuesto/envío y navegación mantienen sus regresiones. calculate() idéntico a r9/r6; cambian formato/presentación del prototipo. No src, nueva versión, CI ni publicación. HTML LIVE20476fa3bb3 intacto. R10–r11 son iteraciones internas; r12 sustituye r9 como propuesta vigente. Evidencia en auditoría Fuel y continuidad habitual, exclusivamente local.
+
+
+## Fuel Blocks — maqueta final r13 y primer dominio local, 2026-11-06
+
+El propietario acepta la dirección de r12 y pide resolver el divisor para continuar con el resto. R13 reutiliza el trazo real de Ventas: degradado horizontal transparente → --sales-seam (#ab775a Dark / #a56d4b Light) → transparente, de 1 px; el brillo central da presencia sin convertir la retícula en un marco dorado. En Materiales separa cabecera/controles y tabla/resumen; en Plan/Resultado separa títulos de cuerpos. Celdas, controles, columnas y detalle mantienen líneas neutras. No se añade un glow global ni se cambian colores de contenedores o cálculos. Maqueta local final: .qa-previews/fuel-phase1-r13.html.80 renders ES/EN,390/630/980/1440,Dark/Light y estados cerrado/uno/todos PASS;16 estados largos PASS. Geometría de Materiales idéntica a r12:595,30 px, filas39px, título21/total38, siete columnas izquierdas. Capturas nuevas de ambos temas revisadas; sin aprobación adicional solicitada para seguir con la dirección acordada.
+
+Comienza el siguiente incremento autorizado: src/js/domain/production-materials.js y tests/production-materials.test.cjs. Funciones puras de stock consumido/faltante/excedente y reparto del envío manual en céntimos entre lotes seleccionados con unidades reales positivas. Residuos de un céntimo repartidos por typeID estable, conservación exacta del total, sin mutación; envío positivo sin participantes permanece pendiente. Entradas ausentes, no finitas, negativas, fraccionarias o fuera de rango se rechazan. Seis casos nuevos y tres regresiones courier PASS (9/9). El módulo todavía no está ensamblado ni conectado a UI: no sustituye SIGMA ni calcula fabricación, instalación, cotizaciones o beneficio. Próximo incremento: cerrar contratos industriales pendientes y conectar datos/estado nativos por fases, sin importar precios demo.
+
+Estado: archivos locales, sin commit/publicación ni nueva versión. HTML canónico LIVE204 intacto (blob76fa3bb3a9503a4bebf86c0dc85b69b5fd8fef4b). Documentación y adjuntos Fuel siguen exclusivamente locales. La cabecera de La ruta más rentable se mantiene para después de Bloques.
+
+
+## Fuel Blocks — verificación de ejes, selectores y copia r14, 2026-11-06
+
+El propietario aprobó la maqueta r13 («hermoso») y pidió verificar divisores verticales, menús fuera del contenedor, nombres claros y copia de todos los números; solicitó un nombre más profesional para Tienes. R14 usa Requerido / Disponible / Por comprar (Required / Available / To buy). Adquisición: Compra inmediata (Sell) / Orden de compra (Buy); venta: Orden de venta (Sell) / Venta inmediata (Buy). Blueprint Original (BPO) / Copia (BPC). No cambia la semántica económica ni el cálculo.
+
+Select nativo con appearance:base-select y ::picker(select) en navegadores compatibles: popup en top layer, conserva teclado y semántica nativa. Otros conservan el select del sistema, cuyo popup tampoco se limita al overflow del contenedor. No añade un cliente/selector JS paralelo. Campo de adquisición240px para evitar abreviaciones; responsive adapta al ancho.80 renders y16 estados largos PASS, geometría Light/Dark idéntica; Materiales mantiene595,30px de altura y filas39px. Verificación focal r14:48 estados de ejes (cada celda con su encabezado; mitades de cabecera y controles en el mismo eje),20 aperturas de selectores con hit-test real sobre opciones, incluyendo recorte forzado de la tarjeta, y navegación por teclado PASS.416 controles de copia comprobados acumulados entre estados; las regresiones previas prueban valores exactos decimales/negativos/cabeceras. Dos inputs verificados por Ctrl+C y lectura del clipboard real de Chromium. Los inputs editables se copian mediante selección nativa; las cifras calculadas con el helper existente. Gate copy-quality7/7 PASS. Capturas nuevas de menú abierto y tarjetas, revisión Dark/Light realizada.
+
+Maqueta vigente .qa-previews/fuel-phase1-r14.html. Solo local, con datos de ejemplo; módulo real todavía no conectado. Primer dominio production-materials.js conserva su estado previo. Sin publicación ni nueva versión; HTML LIVE204 intacto. Pendientes industriales y siguientes incrementos no cambian.
+
+
+## Fuel Blocks — propuesta de detalle simétrico r15, 2026-11-06
+
+El propietario solicita una mejor opción para el detalle abierto del material: etiquetas de tamaños dispares y checkbox flotante. R15 propone dos filas de cuatro columnas iguales en desktop. Todas las etiquetas tienen13px/600 y los valores14px/600, con zona de valor/control40px; ejes verticales compartidos y divisores neutros de1px. Primera fila: Stock utilizado / Precio manual / Unidades enviadas / Envío (checkbox Incluir material). Segunda: Jita Buy / Jita Sell / Envío por unidad / Origen del precio. Labels nativos de edición conservados, importes y cantidades copiables, sin cambios en fórmulas, stock o reparto. Dos columnas responsive; campos condicionales anteriores conservados. Se retiran las dos reglas de label anteriores sustituidas por la nueva composición, sin parchear el producto global.
+
+Propuesta local .qa-previews/fuel-phase1-r15.html, detalle pendiente de opinión visual del propietario.80renders ES/EN,390/630/980/1440,Light/Dark,composición cerrada/uno/todos PASS;16estados largos PASS. Cuatro mediciones específicas ES/EN×temas: posiciones/ancho de columnas iguales entre filas, etiquetas13px/600, zonas40px y valores/inputs sobre el mismo eje horizontal PASS. Capturas nuevas del detalle y sección completa en ambos temas revisadas. Tabla cerrada conserva595,30px/filas39px y siete columnas, copias y edición PASS. No nueva versión ni publicación, LIVE204 intacto. El dominio inicial y pendientes industriales no cambian; esta petición es propuesta visual del detalle, no un nuevo alcance económico.
+
+
+## Fuel Blocks — detalle horizontal compacto r16, 2026-11-06
+
+El propietario aprueba la dirección r15 pero solicita menos espacio vertical y etiquetas/valores sobre una misma línea. R16 dispone Cantidad: valor / Precio: input / Unidades: input / Envío: checkbox, con referencias Jita Buy/Jita Sell/Envío por unidad/Origen igualmente en línea. Etiquetas13px/600 y valores14px/600, separación8px, controles34px. Nombres accesibles completos en inputs (Precio manual/Unidades enviadas + material); sin cambiar su significado, valores, copia o eventos. Cuatro columnas compartidas y divisores neutros; responsive permite envolver dentro de cada celda cuando hace falta. Altura desktop122px frente a unos220px de r15 (aprox.45% menos). contain:inline-size en el cuerpo impide que su ancho intrínseco cambie las columnas de la tabla al abrirlo; el primer gate detectó ese desplazamiento y se corrigió antes de la entrega.
+
+80renders ES/EN×390/630/980/1440×Light/Dark, cerrado/uno/todos PASS,16estados de importes largos PASS; anchos de columnas estables al expandir. Cuatro mediciones ES/EN×temas: filas/columnas/ejes y zonas34px uniformes, altura122px PASS. Capturas finales regeneradas tras el último ajuste y revisadas en ambos temas. Maqueta vigente .qa-previews/fuel-phase1-r16.html, propuesta local solicitada, sin publicación ni cambio de LIVE204. Continúa pendiente la integración industrial real; el dominio inicial de stock/envío no se altera.
+
+
+## v1.0.205 — Producción nativa autorizada, candidata local,2026-11-06
+
+El propietario aprobó r16 y ordenó continuar e implementar en LIVE sin detenerse salvo informar brevemente. Se integra Producción real en fuentes modulares: recetas SDE públicas verificadas, dominio puro y adaptadores sobre ESI/tasas/caché del proyecto. Plan/stock de sesión, sin precios demo, nueva persistencia ni permisos. Semántica caja/económico, faltantes desconocidos, coste por trabajo y envío equitativo conservados. Perfil Raitaru/Azbel/Sotiyo y rigs M/L/XL contrastados con atributos ESI; L/XL combinado. Se preserva la maqueta compacta y se incorporan controles avanzados funcionales. Contrato público y límites en docs/PRODUCTION_205.md.
+
+QA local205Node/16Python/8legacy PASS;152Chromium generales PASS (378,305s) sobre el incremento inicial; cuatro focales finales incluyen los últimos ajustes de prerequisitos/rigs/campos y la matriz completa. CI definitivo154Chromium todavía pendiente. No declarar LIVE antes de Fiko/4Actions/Pages/HTTPS exacto. Última LIVE204. Las referencias/maquetas/adjuntos originales Fuel permanecen locales y no se publican; la publicación solo contiene código integrado, tests y documentación técnica derivada de fuentes públicas. Header de La ruta más rentable continúa después de cerrar Bloques, como alcance separado.
 
 
 ### Recuperación del gate205 — cinco pestañas móviles
@@ -2381,6 +2500,9 @@ LIVE incluye Plan/Materiales/Resultado de los cuatro Fuel Blocks, cálculo indus
 Límites: resultados estimados al mejor nivel de Jita; no se certifica profundidad ni ejecución de órdenes. Sin sesión SSO/ESI con personaje real ni cotejo de factura industrial en cliente; impuestos especiales/recargos y total manual de instalación son explícitos. Contrato y fuentes en docs/PRODUCTION_205.md. No hay aprobación ni publicación pendiente para205. Las notas anteriores de candidata/no integrado/quórum pendientes son históricas y quedan sustituidas por este cierre. Próximo alcance acordado: cabecera de La ruta más rentable según la referencia del propietario, con coste de venta separado de inversión y sin alterar el motor; aún no implementada con205.
 
 
+Cierre documental205 publicado mediante Fiko en ac8553737a62a0aa62e893cf11f8a924a74f088e: siete archivos documentales, sin cambios de fuente/HTML. PRODUCTION_205 visible remoto como LIVE y blob de index8fa354a5 conservado, verificados después de avanzar main. Esta precisión del SHA del cierre es continuidad local; los adjuntos originales siguen sin publicarse.
+
+
 ## v1.0.206 — conservar el perfil industrial abierto, candidata2026-11-06
 
 Corrección prioritaria solicitada por el propietario antes de rediseñar la cabecera de ruta. Reproducido en205: editar Industry cerraba Perfil industrial y logística porque render() sustituía su details sin conservar open. Ahora se lee la propiedad nativa antes del repintado y se reproduce en #fp-industry-profile. Conserva tanto abierto como cerrado, incluido cambiar campos/selectores, volver de otra pestaña, conmutar idioma y finalizar consultas. Estado de sesión, sin almacenamiento nuevo, fórmulas ni cambios visuales. Regresión real falló antes de la corrección en el primer campo; matriz ES/EN×Dark/Light×390/630/980/1440 y consultas simuladas después del cambio. Seis focales del módulo y pruebas pertinentes antes de publicar; CI156Chromium/4Actions/Pages/HTTPS pendientes. Última LIVE205, cabecera de ruta en espera hasta cerrar este arreglo.
@@ -2393,9 +2515,35 @@ Corrección publicada mediante Fiko/Fikolasty. Fuente0623c9720f22b656dff1fb56448
 HTTPS independiente2026-11-06T21:04:35.404186Z confirmó v206 y coincidencia exacta del HTML público/canónico/GitHub:2.671.465bytesLF,blobb1b8ac0ab865d6828d73d93c4f117326e7bb62e7. Perfil industrial y logística mantiene la elección nativa abierto/cerrado al editar, consultar, conmutar pestaña o idioma; inicia cerrado en sesión nueva. No se modifica economía, datos, permisos, almacenamiento ni geometría. El cierre posterior de documentación puede avanzar main sin modificar este HTML. Quedan sustituidos los pendientes de candidata206. Cabecera de ruta sigue fuera de este arreglo, todavía pendiente.
 
 
+## Propuesta local — edición de Disponible y Completar,2026-11-06
+
+El propietario detecta expansión involuntaria al editar Disponible y dificultad para pegar en el input incremental. Pide opinión y después foto/preview antes de implementar. Se propone abrir detalles únicamente desde el nombre del material, Requerido conserva copia y Disponible solo edición. Campo text/inputmode numeric sin spinner; admite enteros con comas/espacios. El nodo del input activo se conserva durante el recálculo para no perder foco/selección. Acción discreta Completar asigna requerido a disponible solo tras clic explícito; no lee el clipboard, queda desactivada si el stock ya cubre lo requerido, y no reduce excedentes por defecto. No se introduce doble clic ni permisos de portapapeles.
+
+Maqueta aislada .qa-previews/production-stock-preview-r1.html construida desde el build206 sin modificar src/index. Datos de ejemplo claramente identificados, sin considerarlos ESI real. Mismos colores/divisores; columna ajustada al contenido.16estados ES/EN×Dark/Light×390/630/980/1440 PASS; click en celda/input no despliega, nombre sí; input mantiene identidad/foco al escribir cantidades agrupadas, Completar7200 recalcula faltante0 PASS. Capturas finales desktop1440 de ambos temas, cerradas/una abierta, inspeccionadas. Solo propuesta local pendiente de revisión del propietario; no implementación ni publicación de estos cambios. Última LIVE206 intacta. La cabecera de ruta sigue pospuesta por esta prioridad.
+
+
+## Disponible — preview r2 con icono,2026-11-06
+
+El propietario pide sustituir el texto Completar por un icono. Maqueta local r2: flecha fina hacia un tope, SVG17px en área28px desktop/34px móvil, color neutro y hover cálido existentes. Mantiene title explicativo y aria-label por material; no se muestra el texto Completar. Misma acción explícita de igualar requerido/disponible, deshabilitada cuando el stock ya cubre el requerido. Edición estable y detalles solo por nombre intactos.16estados y controles de icono/etiqueta accesible/acción PASS; capturas1440Dark/Light nuevas e inspeccionadas. Preview .qa-previews/production-stock-preview-r2.html. Solo propuesta local, pendiente de revisión; src/index/LIVE206 sin cambios.
+
+
+## Propuesta visual local — importar inventario ESI,2026-11-06
+
+Tras preguntar por lectura de assets y recibir una propuesta conceptual, el propietario pide una imagen. Se prepara maqueta aislada .qa-previews/production-inventory-esi-r1.html: acción Importar inventario ESI, gaveta de revisión, ubicación de stock, personaje de ejemplo y tabla Material/Disponible actual/Inventario encontrado/Aplicar con selección por material. Cancelar no cambia stock; Aplicar actualiza únicamente los seleccionados y recalcula faltantes, conservando excesos reales. Cantidades neutrales, botón primario cálido y divisores/paleta existentes. Incluye la corrección anterior del propietario: icono de transferencia junto a Requerido, no en Disponible.
+
+Personaje/ubicaciones/cantidades son simulados y se identifican como tal; no se consulta inventario privado, no se amplían scopes ni se implementa ESI de assets. La ayuda explica la autorización de lectura necesaria para una integración futura. Funciones de consulta del mockup no solicitan precios/sistemas reales.16estados ES/EN×Light/Dark×390/630/980/1440 PASS; revisión previa/cancelación sin sobrescribir, selección, excedentes y recálculo verificados. Capturas finales desktop1440 de ambos temas inspeccionadas. Solo propuesta local pendiente de revisión; LIVE206 y fuentes de producción sin cambios. La cabecera de ruta sigue pospuesta.
+
+
+## Inventario ESI — estado posterior a Aplicar en la maqueta,2026-11-06
+
+A petición del propietario se capturó la acción real del preview r1, aplicando los9materiales simulados de HY-RWO. La revisión se cierra y la tabla muestra la ubicación importada; Disponible recibe las cantidades seleccionadas, incluyendo excedentes, y Por comprar/presupuesto se recalculan. Ejemplo Uranium requerido7200/disponible3000/faltante4200; compra estimada846.900.000→202.990.000ISK con precios de ejemplo. Capturas nuevas esi-import-applied-r1-es-1440-dark/light.png inspeccionadas. No se consultó ESI real ni se modificó LIVE206. La integración continúa siendo propuesta pendiente de revisión.
+
+
 ## v1.0.207 — inventario personal ESI autorizado, candidata
 
 El propietario aprobó implementar la revisión por ubicación y aplicar a Disponible. Lectura opcional de assets con SSO existente, paginación completa, selección explícita, conservación de excedentes y recálculo canónico. Hangar y contenedor separados; cargo/entregas/locked/seguridad de activos excluidos. Tokens en cierre privado, assets solo en memoria; borrador temporal de plan durante redirect con caducidad10min. Disponible sin spinner acepta miles y conserva nodo/foco; solo nombre abre detalle; icono junto a Requerido. ES/EN, paleta y divisores existentes. Ver docs/INVENTORY_207.md. No cambia economía ni tasador. ESI/SSO real y habilitación de assets en registro CCP no verificados; requiere consentimiento del personaje. Candidata local; LIVE206 hasta cierre remoto completo.
+
+QA local207:210 Node,16 Python y cuatro pruebas focales nuevas de Chromium PASS; seis pruebas del módulo previo PASS en ejecución local. Matriz ES/EN Light/Dark390/630/980/1440 sin desbordes/paridad de geometría; capturas finales de revisión y Aplicar con detalle cerrado/uno/todos abiertos. Ajuste posterior: Last-Modified por página no se compara entre páginas distintas; se revalida la página1 para detectar rotación de caché. Fuente inicial09d347cd y corrección67eb820e; tres Actions success, Chromium/Pages/HTTPS pendientes. Última LIVE206.
 
 
 ## v1.0.207 LIVE certificada — inventario personal ESI y stock,2026-11-06
@@ -2408,12 +2556,16 @@ HTTPS independiente2026-11-06T23:11:31.389343Z confirmó v207 y coincidencia exa
 
 Límites: no se verificó ESI/SSO con personaje real ni se modificó la aplicación privada en CCP; el scope debe estar habilitado en su registro y concedido explícitamente por el personaje. Nombres de estructuras sin permiso adicional se muestran como ID. Snapshots solo en memoria; plan temporal durante redirect expira10min; caché ESI con fecha visible. No se importan assets de corporación ni se mueven materiales. No hay aprobación de diseño pendiente para207. Cabecera de La ruta más rentable sigue pospuesta. Contrato público: docs/INVENTORY_207.md.
 
+Cierre documental público Fiko d32dd96583c74e0cf8a85748b1ea8b5846e001e4; blob del HTML certificado conservado a2c68bd51a438ca625ef9dac3512738e20b2508f. DSS/arquitectura/SDD/SPEC/contrato207/changelog publicados; continuidad local actualizada.
+
 
 ## v1.0.208 — Perfil ESI y callback canónico, candidata autorizada
 
 El propietario solicita menú solo Perfil/Desconectar con sesión y Conectar sin sesión. Se trasladan #eveSync/#eveLoginStatus al Perfil de Ajustes, con cuatro grupos de datos y estado real del permiso, explicación simple ES/EN, paleta/divisores existentes y acciones de consulta/autorizar separadas. Menú top layer, límites/hit-test/foco/teclado comprobados; no párrafos en dropdown.
 
 El propietario aportó además invalid_request de CCP: callback con index.html no coincide con registro. El código fija el callback raíz de producción para ambos alias; login básico solo skills y PKCE conservados. El registro CCP debe coincidir exactamente; no se modifica desde código ni se afirma ESI/SSO real probado. Local210Node/16Python y pruebas focales Perfil, sincronización firmada e inventario PASS; capturas desktop1440 Dark/Light inspeccionadas y matriz390/630/980/1440 ES/EN. Ver docs/PROFILE_208.md. Candidata local, sin rediseño amplio ni cambios económicos; última LIVE207 hasta Actions/Pages/HTTPS.
+
+Fuente candidata208 Fiko f103043e6c97e7e4905aee3f6cdc481e98abd6da, run42312645470. Local210Node/16Python y pruebas de Perfil/ESI/inventario PASS. Prueba adicional de los cuatro permisos, nombre largo y ausencia de consulta automática de assets PASS, matriz ES/EN390/630/980/1440 y capturas1440Dark/Light inspeccionadas. Actions generales3/3SUCCESS; el gate de publicación sigue preparando Chromium. No LIVE208 aún.
 
 
 ## v1.0.208 LIVE certificada — Perfil ESI, menú y callback canónico
@@ -2426,12 +2578,16 @@ Fuente Fiko f103043e6c97e7e4905aee3f6cdc481e98abd6da; build bot50c7d0371cf74fd8b
 
 HTTPS independiente2026-11-06T23:49:09.536150Z confirmó v208; público/local canónico/GitHub idénticos:2.706.603bytesLF,blob13b36b980d0e1edcb13aadf4120c0ce79b80b6ad. https://fikolasty.github.io/gestor-ventas-eve/. Este cierre sustituye candidata208; documentación posterior puede avanzar main sin alterar el HTML certificado. Sin cambios económicos ni permisos/persistencia. No hay aprobación de diseño pendiente208. Contrato docs/PROFILE_208.md; SSO/ESI con personaje real y registro CCP siguen pendientes de validación. Cabecera de ruta continúa pospuesta.
 
+Cierre documental público Fiko f67d3755cc21ffca90d075077811b3c9e83aa318; HTML certificado13b36b980d0e1edcb13aadf4120c0ce79b80b6ad conservado. DSS/arquitectura/SDD/SPEC/contrato208/changelog publicados; continuidad local actualizada.
+
 
 ## v1.0.209 candidata — consentimiento único y contenedores personales
 
 El propietario pide los permisos usados en un único acceso y confirma contenedor en hangar personal de estructura nullsec. Se solicitan juntos skills/standings/implants/assets: sustituye la regla histórica de login solo skills, sin solicitar extras PI/jobs/minería. Autorizar acceso completa sesiones antiguas. Se admite raíz Hangar location_type=item, y Cargo de padres verificados como contenedor mediante ESI público (grupos12/340/448/649); carga de naves/Locked/entregas/safety excluidos. Regreso del consentimiento reanuda la consulta de inventario solicitada y conserva borrador hasta Aplicar. No suma ubicaciones ni aplica cantidades en segundo plano.
 
 Local212Node/16Python y21 focales Chromium PASS, con caso realista de estructura→contenedor→material, faltante7200−3000=4200 y nave excluida. Solicitud pública sin credenciales de los cuatro scopes aceptada por CCP HTTP200 hacia account/logon; no se certifica autorización ni assets privados del personaje. Contrato docs/CONSENT_INVENTORY_209.md. Candidata local; Actions/Pages/HTTPS pendientes, última LIVE208. Fórmulas/tasas/envío intactos.
+
+Fuente candidata209 Fiko110f30911d9c2122a6182053571933ff1a8f6d30, run42317199666. Tres Actions generales SUCCESS; gate Chromium en curso. Build local2707924bytesLF,blobfeb05f2866060ff62cf19baa215efeb357742e9b. Última LIVE208 hasta cierre HTTPS.
 
 
 ## v1.0.209 LIVE certificada — consentimiento único e inventario nullsec
@@ -2446,12 +2602,16 @@ HTTPS independiente2026-11-07T00:28:18.323164Z (6nov,LaPaz) confirmó v209 y coi
 
 Petición pública sin credenciales de los cuatro scopes aceptada por CCP HTTP200 hacia account/logon; no certifica consentimiento ni datos reales del personaje. La sesión Chrome real no pudo inspeccionarse por bloqueo de verificación de URL; no se eludió ese bloqueo. Stock Locked continúa excluido; se preguntó por candados al propietario y no hay respuesta al cierre. No hay aprobación pendiente de implementación209. Fórmulas/tasas/envío/persistencia y corporación intactos. Contrato docs/CONSENT_INVENTORY_209.md. Cabecera de ruta y PI siguen pospuestas.
 
+Cierre documental público Fiko 07f021d875fa5e5aebda124a7f4b41199ee4631c; HTML certificadofeb05f2866060ff62cf19baa215efeb357742e9b conservado. DSS/arquitectura/SDD/SPEC/contrato209/changelog publicados; continuidad local actualizada.
+
 
 ## v1.0.210 candidata — catálogo de hangares y nombres de estructuras
 
 Captura real209: selector omitía ubicaciones sin coincidencias de receta y mostraba IDs privados; se construye catálogo desde el árbol de assets personales completo, con grupos por estación/estructura y elección explícita entre varias. Nombres/sistemas públicos de estaciones; lectura opcional esi-universe.read_structures.v1 para estructura con ACL, acción Autorizar nombres de estructuras y borrador conservado. Acceso normal mantiene cuatro permisos; no se agrega un scope a todos los logins sin confirmar registro. Al faltar metadata se conserva opción por ID. Locked visible separado y excluido de Disponible; ninguna ubicación vacía puede reemplazar cantidades.
 
 Local214Node/16Python/23Chromium focales PASS; selector agrupado hit-test, estructura nombrada y ACL403, estación sin coincidencias, 3000 disponibles/9000 bloqueados, ES/EN390/630/980/1440 ambos temas y capturas finales inspeccionadas. CCP exige scope registrado y consentimiento; formulario de login sin cookies no prueba habilitación (control negativo confirma). No se consultó personaje real. Ver docs/INVENTORY_LOCATIONS_210.md. Candidata local, última LIVE209 hasta cierre Actions/Pages/HTTPS; economía intacta.
+
+Fuente candidata210 Fiko b3894f31596704578f6e30f96c4e95b95d47356f, run42342692110. Build local2.714.080bytesLF,blob528bc96068824cb64d08d011b0c8330e6bbbc65c. Tres Actions generales SUCCESS; Chromium completo en curso. Capturas finales del desplegable top layer abierto en1440ES Dark/Light inspeccionadas; ambas opciones y rótulos sin recorte. Última LIVE209 hasta cierre.
 
 
 ## v1.0.210 LIVE certificada — ubicaciones de inventario
@@ -2463,56 +2623,723 @@ Fuente Fiko b3894f31596704578f6e30f96c4e95b95d47356f; build bot f45addb2f71d1733
 HTTPS independiente2026-11-07T05:39:43.013111Z confirmó v210 y coincidencia público/local canónico/GitHub:2.714.080bytesLF,blob528bc96068824cb64d08d011b0c8330e6bbbc65c. https://fikolasty.github.io/gestor-ventas-eve/. Sustituye estado candidato. Scope de estructuras requiere registro CCP y consentimiento; llegada al login sin credenciales no certifica habilitación. No se verificaron datos privados del personaje ni se cambió registro CCP. No hay aprobación de implementación pendiente. Contrato docs/INVENTORY_LOCATIONS_210.md. Economía, PI y cabecera de ruta intactas.
 
 ## v1.0.211 — consentimiento EVE y actualización de perfil
-
 Conectar solicita en una sola pantalla de EVE los cinco permisos de lectura ya utilizados. Perfil refleja los permisos del token y ofrece Autorizar acceso a sesiones anteriores incompletas. Producción usa el mismo consentimiento y conserva el borrador. Actualizar perfil muestra progreso y resultado. Los nombres y sistemas dependen de la respuesta de ESI y del acceso del personaje a la estructura.
-
 QA local con datos simulados: 214 Node, 16 Python y 24 Chromium focales. Build local LF de 2.714.085 bytes, blob `8abb8601f499a81c7c23e5baa4413615ee5f3a9f`. El propietario confirmó la habilitación del permiso en CCP. Candidata hasta verificar Actions, Pages y HTTPS. Consentimiento y ubicaciones de un personaje real pendientes de comprobación.
+
+Cierre documental público Fiko b9d9c46d077e0c204ff0e2e257dfb5c2ee384f96; HTML certificado conservado. Continuidad local actualizada.
+
+
+## v1.0.211 candidata — consentimiento EVE y actualización de perfil
+
+Conectar y Autorizar acceso solicitan en un mismo consentimiento habilidades, relaciones, implantes, inventario y nombres de estructuras. Las sesiones con cuatro permisos ven Autorizar acceso si falta el de estructuras. Actualizar perfil muestra la consulta y conserva visible el resultado de éxito, permisos pendientes o fallo. El botón se desactiva mientras trabaja y las consultas conservan la protección de ediciones manuales.
+
+Producción usa la misma autorización y restaura el borrador al volver de EVE. Abrir inventario desde Perfil lleva a Producción. Se completaron los rótulos en español al abrir la aplicación por primera vez.
+
+QA local: 214 Node, 16 Python y 24 Chromium focales PASS con datos simulados. Matriz ES/EN y Dark/Light del perfil revisada, incluidas capturas 1440. Build local de 2.714.085 bytes LF, blob 8abb8601f499a81c7c23e5baa4413615ee5f3a9f.
+
+El propietario confirmó la habilitación del permiso de estructuras en CCP. Falta comprobar el consentimiento y los nombres con un personaje real.
 
 ### v1.0.211 LIVE verificada
 
 Fuente Fiko `5e7a1bf33d6db1310bc20318d3a7d6b4c5ccd59c`, build `a237bc6ac4f433fdfa11c1e7f11f1878138f9cac`. Cuatro Actions SUCCESS (42352023128, 42352023199, 42352023080 y Rebuild/Pages 42352023095). CI 214 Node, 16 Python, ocho pruebas heredadas y 168 Chromium PASS. HTTPS 200 y coincidencia pública, local y GitHub del HTML LF de 2.714.085 bytes (blob `8abb8601f499a81c7c23e5baa4413615ee5f3a9f`). El consentimiento y el inventario del personaje real quedan por verificar. Los nombres y sistemas se muestran cuando ESI devuelve esos datos.
-
-
 ## v1.0.212 candidata — Producción
-
 La importación pide el sistema solar antes de consultar ESI. Disponible se aplica automáticamente con el stock confirmado. Los precios de Jita se actualizan y el costo se calcula sobre el faltante. Resultado compara el desembolso por bloque y el beneficio de Orden de venta y Venta inmediata. La cobertura incompleta queda pendiente cuando puede afectar el cálculo.
-
 QA previo del incremento local con ESI y SSO simulados. 216 Node, 16 Python y 13 Chromium de Producción e Inventario. El cierre LIVE requiere Actions, Pages y HTTPS.
-
 ### v1.0.214 — Estaciones y cabecera compacta de Materiales
-
 El selector de estación aparece tras elegir el sistema y empieza en Todas las Estaciones. El filtro actualiza las cantidades y ambos presupuestos. El origen se consulta dentro del detalle plegable del material. La cabecera omite la lista repetida y alinea Orden e Inmediato con la tabla en escritorio. QA local: 216 Node, 16 Python y 6 Chromium con ESI simulado. Publicación pendiente de Actions y comprobación HTTPS.
-
 ### v1.0.215 — Materiales y cabecera principal
-
 Los selectores rotulados aplican el inventario automáticamente. Los nombres largos se abrevian en el campo cerrado. Actualizar Precios pasa a la cabecera. Los dos presupuestos copiables usan cifras adaptables, con el verde semántico en el importe positivo de Orden. Divisores del presupuesto y del detalle alineados con la tabla. La cabecera principal usa divisores finos, iconos reducidos e interruptor centrado. Los relojes pasan al pie. Publicación pendiente de Actions y comprobación HTTPS.
-
 ### v1.0.216 — Edición de Disponible y costo de instalación
-
 Disponible formatea cantidades y recalcula al escribir. Al abrir Resultado, se consultan los datos para estimar instalación cuando falta ese costo. Se conserva el costo manual y se ofrece reintentar si falta información. Publicación pendiente de Actions y comprobación HTTPS.
-
 ### v1.0.217 — Enlaces directos a pestañas
-
 Las vistas principales y las tres pestañas de Producción tienen enlaces estables con fragmentos. Atrás, Adelante y Recargar restauran la vista. EVE SSO conserva el callback y restaura la pestaña de origen tras validar el retorno. Publicación pendiente de Actions y comprobación HTTPS.
-
 v1.0.218 candidata. Guías integra la operación lunar, el fitting VRD y las herramientas originales. Pendiente de Actions y HTTPS.
-
 v1.0.219 candidata. Escenario con encabezado editorial, pestañas centradas y nave ganadora con render oficial. Minería Lunar renombrada. Seis escenarios en Chromium coincidieron en cifras y ganadora con v1.0.218. Pendiente de Pages.
-
 v1.0.220 candidata. Escenario completo con diseño editorial, controles reales, resultado destacado y herramientas originales. Pendiente Actions y verificación pública.
-
 v1.0.221 candidata. Guías restaura el fondo de estación. Minería Lunar y Escenario comparten tipografía principal y panel. Se iguala la numeración, se retiran los iconos de información de los campos básicos y el detalle se abre en Comparar Naves. Pendiente Actions y verificación pública.
+
+## Propuesta de base visual · Inventario primero
+
+El propietario pidió definir la estructura visual antes de refactorizar. Se propone validar un espacio de trabajo centrado en la tabla y un lote que pase de Inventario a Ventas o Producción, con temas de geometría compartida y ayudas por tarea. Ver [propuesta y criterios de aceptación](INVENTORY_BASE_PROPOSAL.md). Maqueta aislada con datos simulados y aprobación visual pendiente. Última LIVE v1.0.211.
+
+## Corrección de alcance · base de todo Market Moves+
+
+El propietario aclaró que la revisión comprende el producto completo. El [esquema global](MARKET_MOVES_PRODUCT_BLUEPRINT.md) reúne navegación, plantillas, lenguaje visual, política de retiro y secuencia de migración. Inventario es el primer piloto después de aprobar la base común. La maqueta anterior queda como estudio y no constituye aprobación del sistema. Propuesta local pendiente de revisión. Última LIVE v1.0.211.
+
+## Ejecución del rediseño · primera revisión
+
+El [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md) ordena las entregas y registra sus criterios de salida. Primera decisión pendiente: navegación por áreas o acceso directo. Comparación visual en escritorio con Ventas activo en ambos temas. Solo planificación y previsualización local. Última LIVE v1.0.211.
+
+### Navegación por áreas aprobada
+
+El propietario eligió A para la arquitectura de navegación. Los elementos visuales del esquema siguen abiertos para la revisión de pantallas completas. Próxima decisión en el [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md): primera visita en Inventario o en un Inicio compacto. Comparación local Dark y Light a 1440 px, sin conexión EVE. Última LIVE v1.0.211.
+
+### Primera visita en Inventario aprobada
+
+El propietario eligió abrir directamente en Inventario y mantuvo abierta su revisión del aspecto visual. Primera comparación transversal `mm-product-review-r2`: Inventario, Ventas, Producción y Ajustes a 1440 px en ES Dark/Light, más primera visita sin sesión. Incluye eje de títulos compartido, navegación de área junto al título y uso común de filete, tablas y acciones. Datos de ejemplo conciliados, sin ESI real ni cambios publicados. La referencia visual sigue pendiente de aprobación. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Revisión de textos, Perfil y Ajustes
+
+Se mantiene la navegación aprobada. La revisión `mm-product-review-r4` reduce subtítulos, usa caja de frase y presenta ayudas breves en un desplegable neutro. Ajustes pasa de navegación lateral a pestañas horizontales. Perfil abre dos acciones bajo el nombre del piloto. Capturas Dark y Light inspeccionadas, menú anclado y cerrable con Escape a 390/630/980/1440 px en Chromium. Maqueta local pendiente de revisión. Última LIVE v1.0.211. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Prueba tipográfica con DM Sans
+
+La revisión `mm-product-review-r5` compara el tratamiento anterior de Ventas con DM Sans, titulares de peso medio y mayor separación entre bloques. Inventario, Ventas, Producción y Ajustes usan la misma escala en Dark y Light. Verificada la carga de la fuente y el menú de Perfil en Chromium en los cuatro anchos, además del estado de ayuda con movimiento reducido. Propuesta tipográfica pendiente de aprobación. Última LIVE v1.0.211. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Dirección tipográfica aprobada y revisión de nombres
+
+El propietario prefirió la variante B con DM Sans. La revisión `mm-naming-review-r2` explora Preparar lote, mayúsculas selectivas en el título principal y una primera visita más directa. EVE Reactions Calculator sirve como referencia de sencillez y densidad. Nombres y capitalización pendientes de revisión. Maqueta local Dark y Light, sin cambios en LIVE. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Preparar un Lote y capitalización de interfaz
+
+El propietario aprobó la dirección de EVE Reactions Calculator y precisó el nombre exacto de la pestaña. La revisión `mm-product-review-r6` muestra Preparar un Lote tanto en la navegación como en el título. Aplica mayúsculas selectivas a etiquetas de interfaz y conserva caja de frase para las opciones desplegables y el texto corrido. Capturas ES Dark y Light inspeccionadas a 1440 px. Revisión local, con el nombre de la pestaña Ventas aún abierto. Última LIVE v1.0.211.
+
+### Retícula de tres columnas y acceso de cabecera
+
+El propietario destacó el aprovechamiento del ancho y los títulos descriptivos de EVE Reactions Calculator. La maqueta `mm-sales-grid-r1` prueba Comparar Rutas de Venta y el resumen bruto, deducciones y neto en tres columnas. Capturas ES Dark y Light a 1440 px, cifras de ejemplo conciliadas. Pendiente de revisión. La primera visita `mm-product-review-r7` muestra Conectar y la etiqueta inglesa acordada es Login. Cambios de maqueta y documentación local. Última LIVE v1.0.211.
+
+La variante local `mm-sales-heading-r1` presenta COMPARAR RUTAS DE VENTA centrado en DM Sans 700. Capturas Dark y Light verificadas a 1440 px, con comprobación de centrado y separación de las pestañas a cuatro anchos. Pendiente de elección visual.
+
+### Revisión de Lotes y Mercado
+
+El propietario aprobó el título centrado de Vender y pidió Lotes, Vender y Comprar como etiquetas de navegación. La revisión `mm-sales-polish-r1` muestra los nuevos nombres, los tres encabezados secundarios en mayúsculas, el botón Ver Pasos y una fila compacta para el escenario. Las acciones ocupan el encabezado del plan y el desglose de deducciones queda plegado. Capturas Dark y Light con datos simulados, sin cambios en LIVE. Pendiente de revisión. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+La variante local `mm-sales-scenarios-r2` acorta el encabezado a ESCENARIOS y la ayuda a Cálculo del Ingreso Neto. El título de la fila mide 30 px y comparte el eje vertical de los selectores en escritorio. Dark y Light inspeccionados a 1440 px y alineación comprobada en cuatro anchos. Pendiente de revisión.
+
+La revisión `mm-sales-scenarios-r3` incorpora **Después de Deducciones** como etiqueta del tercer importe. Dark y Light inspeccionados, alcance de maqueta local. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+Comparación local de tipografía para Vender. Segoe UI aproxima la apariencia de Codex en Windows. La variante de cifras alargadas aplica Barlow Condensed solo a los tres importes del resumen y conserva DM Sans en los textos. Fuentes y ajuste verificados en Chromium. Pendiente de elección. Última LIVE v1.0.211.
+
+### Cifras condensadas y primera maqueta de Comprar
+
+El propietario prefirió B. La referencia usa DM Sans para interfaz y Barlow Condensed en importes grandes. `mm-market-buy-r1` aplica el patrón de Mercado al presupuesto de una compra inmediata para uso personal con envío, en Dark y Light. Compra y gastos concilian con el costo total, y el importe de fórmula queda en el desglose. Reventa y cotizaciones parciales pendientes de maqueta. Revisión local, última LIVE v1.0.211. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+El propietario propuso separar comisión y envío para aprovechar el color semántico de los débitos. `mm-market-buy-four-columns-r1` muestra las cuatro columnas y añade estados de reventa y cotización parcial. Capturas Dark y Light inspeccionadas, importes de ejemplo conciliados y geometría comprobada en Chromium. Variante de maqueta pendiente de elección. Última LIVE v1.0.211.
+
+### Comprar aprobado y revisión transversal
+
+El propietario aprobó la base visual de Comprar en cuatro columnas. `mm-product-remaining-r2` reúne Lotes, Producción, Minería, Habilidades, Ajustes y Guías. Se aplican foco visual, proximidad, alineación y revelación progresiva a partir de las referencias aportadas. Capturas ES a 1440 px en ambos temas inspeccionadas. Verificación de geometría en cuatro anchos y tres iconos de nave de EVE cargados. Estados locales de maqueta pendientes de aprobación. Última LIVE v1.0.211. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Producción · cantidades automáticas por sistema
+
+El propietario propuso llenar Disponible automáticamente desde EVE según el sistema configurado y señaló la mezcla de idiomas en la maqueta anterior. `mm-production-stock-r1` muestra el escenario con trabajos y ejecuciones por trabajo, procedencia ESI, detalle por ubicación y una edición manual. Capturas locales ES Dark y Light con cantidades simuladas, paridad en cuatro anchos. Consulta automática, validación del caso real y revisión EN pendientes. Última LIVE v1.0.211. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Producción · Orden e Inmediato
+
+`mm-production-compare-r1` presenta ambos presupuestos en la cabecera de sus columnas, con importes en Barlow Condensed y cotización unitaria en texto secundario junto al débito de cada fila. Se retiran el selector de adquisición, la banda de origen de inventario y el pie de cantidad fabricada. Las ubicaciones se muestran en el detalle del material. El traslado del perfil a Ajustes de Industria y de la cantidad fabricada a Resultado queda como propuesta. Maqueta ES con cifras simuladas, estados cerrado y abierto revisados a 1440 px Dark/Light, paridad y contención verificadas en cuatro anchos. Pendiente de aprobación visual. Última LIVE v1.0.211. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+`mm-production-compare-r2` divide cada modalidad en **Costo** y **Precio Unitario**, con encabezados agrupados, cifras alineadas a la izquierda y divisores internos sutiles. Chromium verificó la alineación y paridad Dark/Light a 390, 630, 980 y 1440 px. Abrir el detalle de Coolant conserva los anchos de las columnas a 1440 px. El propietario aprobó esta base visual. Maqueta local con datos simulados.
+
+### Producción · Resultado
+
+`mm-production-result-r1` mantiene el encabezado de la herramienta y muestra tres columnas de igual ancho con la cantidad fabricada y el desembolso por bloque para Orden e Inmediato. El desglose empieza cerrado y separa los pagos del valor del inventario consumido. Una cotización ausente se señala junto a la modalidad afectada. Maqueta local ES pendiente de revisión visual. Chromium verificó navegación, foco, aritmética, estado parcial y geometría del desglose abierto en cuatro anchos en Dark/Light. Sin publicación. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+El propietario aceptó la composición y pidió ocultar la explicación final. `mm-production-result-r2` la sitúa en **Qué Incluye el Costo**, un desplegable cerrado por defecto al pie de la tabla. Maqueta local ES revisada en Dark y Light, con apertura y cierre por teclado comprobados en Chromium. El propietario aprobó el ajuste y la maqueta queda como referencia visual de Resultado.
+
+### Producción · integración local de Materiales y Resultado
+
+La composición aprobada se integra en las pestañas nativas con la tipografía y el fondo actuales de la aplicación. Materiales muestra **Costo** y **Precio Unitario** bajo cada modalidad. Resultado muestra el desembolso por bloque y deja cerrados el desglose y la ayuda. El análisis de venta conserva sus controles en un desplegable propio. La tabla mantiene las ocho columnas y contiene el desplazamiento horizontal en pantallas estrechas.
+
+Capturas de la aplicación compilada con datos simulados revisadas a 1440 px Dark/Light. Chromium comprobó ES/EN, alineación a 390/630/980/1440 px, edición, navegación, teclado y copia. Integración local verificada. Publicación pendiente de integración con el `main` remoto y certificación de Actions, Pages y HTTPS. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Producción · rentabilidad en Jita
+
+El propietario pidió ver los dos precios del bloque terminado y destacar el beneficio. La integración local muestra Orden de venta y Venta inmediata en dos columnas, con precio por bloque y beneficio neto grande. La compra de materiales elegida se aplica a ambas comparaciones. Verde para ganancia, rojo para pérdida y neutro para pendiente. Capturas de la integración ES en ambos temas revisadas a 1440 px con cotizaciones simuladas. Ocho pruebas Chromium de Producción pasaron, incluida la matriz ES/EN y cuatro anchos. Vista local disponible para revisión. Pages conserva v1.0.211. Ver [continuidad de Producción](HANDOFF_PRODUCTION_PROFIT.md).
+
+### Producción · importar por sistema y cotizar faltantes
+
+El propietario pidió elegir el sistema antes de consultar y cargar Disponible en un solo paso. El importador acepta nombre o ID, suma los hangares personales y contenedores elegibles del sistema confirmado y muestra las ubicaciones en el detalle de cada material. Al terminar, actualiza las cotizaciones de Jita y los presupuestos de Orden e Inmediato. Una ubicación sin sistema confirmado marca como incompleto el stock del material afectado. La vista deja pendiente su costo si aún necesita unidades y permite introducir una cantidad manual. La integración usa la tabla nativa de Producción y está disponible localmente para revisión. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### Producción · composición de Inventario y Precios
+
+El propietario señaló que la web pública seguía mostrando el importador anterior y pidió reducir texto, nombres repetidos y controles dispersos. Se verificó por HTTPS que Pages seguía sirviendo el blob certificado de v1.0.211 y que el campo de sistema estaba solo en el build local. La revisión local centra el título, aplica a Plan, Materiales y Resultado el patrón segmentado de Ajustes y muestra dos mitades alineadas bajo Materiales y Presupuesto. El sistema se ve al entrar a Materiales. A la derecha queda Actualizar precios. El nombre del piloto aparece en la cabecera global. Los estados se anuncian en el panel al que corresponden. Capturas ES en ambos temas con datos simulados, pendientes de revisión del propietario. Ver [plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md).
+
+### v1.0.212 LIVE verificada
+
+Fuente Fiko `5d2618c3425bd8468a73be03b0a720f235f90ac7`, ajuste de ancho `769e6e96ac1c18db3af4df4d6130fb92e76460cc`, build bot `8f2c7d937854fda7a05b0157a1dcfd53736f90ac`. Cuatro Actions completadas con éxito (43293978354, 43293978312, 43293978475 y Rebuild/Pages 43293978484). HTML de GitHub, Pages HTTPS y build local LF idénticos, 2,720,408 bytes y blob `5342e27c1d66bc42c1aa5f69d554b3e60288e9f9`. Chromium abrió el sitio público y confirmó el campo de sistema visible en Materiales y los dos paneles. Los casos de inventario y cotizaciones se verificaron con datos simulados. [Rebuild y Pages](https://github.com/Fikolasty/gestor-ventas-eve/actions/runs/43293978484)
+
+### Producción · selector de sistemas y presupuesto
+
+La revisión local agrega Sistema de Producción en Ajustes y un selector basado en los hangares del personaje. El panel izquierdo reúne el selector, Importar inventario ESI, Actualizar Precios y la procedencia por estación. El derecho reúne los dos presupuestos de compra en color neutro. La tabla conserva los costos por material y la pestaña Resultado reemplaza la acción redundante de la cabecera. Estado local pendiente de revisión y publicación. [Plan de ejecución](MARKET_MOVES_EXECUTION_PLAN.md)
+
+### v1.0.213 LIVE
+
+Fuente Fiko 6efabbb31046bdaa7f6ddbd5786af5d105f43d97, build 318ec982ac279a97ff10ae72cf2dd9cf7f1a92ac. Cuatro Actions aprobadas. HTML público, local y GitHub idénticos, 2,724,347 bytes y blob 7b850ce53086d636087be47460d8b6ec0fe8d133. Chromium confirmó el selector y ambos presupuestos en la web pública. ESI y SSO se probaron con datos simulados. [Rebuild y Pages](https://github.com/Fikolasty/gestor-ventas-eve/actions/runs/43303768606)
+
+### Filtro de estación en Materiales
+
+Después de elegir el sistema de inventario se ofrece un selector de estaciones y estructuras confirmadas de ese sistema. Todas las Estaciones es el estado inicial. Elegir una actualiza Disponible, Por Comprar, el origen del stock y los presupuestos de Orden e Inmediato. Cambiar de sistema restablece el filtro. La estación seleccionada dura la sesión y utiliza el catálogo ESI de la consulta existente.
+
+Candidata local sobre v1.0.213 LIVE. Pasaron 18 pruebas Node y 6 Chromium, con ESI simulado. Se verificó el recálculo por estación, el retorno a todas las estaciones y la composición en ambos temas a 390, 630, 980 y 1440 px. Capturas ES de escritorio revisadas. Publicación y verificación con un personaje real pendientes.
+
+### Cabecera compacta de Materiales
+
+La cabecera conserva los selectores y las acciones. El estado de éxito se anuncia a tecnologías de asistencia y los avisos de inventario incompleto o fallido siguen visibles. El origen del stock queda plegado en el detalle de cada material. En escritorio, Orden e Inmediato comparten ejes con sus columnas. Revisión local sobre v1.0.213. Pasaron 18 Node y 6 Chromium con ESI simulado. Capturas ES revisadas en Dark y Light a 1440 px. Publicación pendiente.
+
+**v1.0.214 LIVE.** Fuente Fiko `7e9aa9d`, build `25b0b145`. Chromium y Pages aprobados en el run 43307340682. HTML público, GitHub y build local idénticos, blob `198f06418ffe0ccf5af781aeddaa757c32e21813`. QA local en la copia de publicación: 216 Node, 16 Python y 14 Chromium de Inventario y Producción con ESI simulado. Pendiente verificación con personaje real.
+
+### Candidata local — Selectores de Materiales y cabecera principal
+
+Materiales aplica el inventario al seleccionar sistema o estación. La acción manual queda disponible para autorizar o reintentar una consulta fallida. Ambos selectores tienen rótulo ES/EN. El nombre de estación se abrevia con puntos suspensivos en el control cerrado y se conserva completo en la lista. Compra inmediata tiene la cifra principal y Orden de compra queda debajo, con ambos totales copiables y su unidad en la misma línea.
+
+La cabecera usa divisores finos entre pestañas, iconos de 18 px con área de 44 px y un interruptor de tema con márgenes simétricos. Los relojes pasan al pie. QA local: 18 Node y 12 Chromium, con datos simulados y revisión ES/EN en Dark/Light a 390, 630, 980 y 1440 px. Capturas de escritorio revisadas. Aprobación de publicación pendiente. Sigue LIVE v1.0.214.
+
+### Ajuste de revisión — Totales y acción de precios
+
+Actualizar Precios pasa al extremo derecho de la cabecera. Orden e Inmediato vuelven a dos columnas en escritorio y se apilan en pantallas estrechas. Solo el importe de Orden usa verde tenue. Los totales conservan la copia y ajustan la tipografía para mantener el importe y la unidad juntos. Verificado en 6 pruebas Chromium, con totales superiores a 9 billones de ISK en ES/EN y Dark/Light a 390, 630, 980 y 1440 px. También pasaron 18 pruebas Node. Candidata local pendiente de autorización para publicar.
+
+### Alineación de Materiales y Presupuesto
+
+Los cuatro rótulos comparten 15 px, peso y eje superior. Las cifras se centran verticalmente con los selectores. Los divisores de Orden e Inmediato coinciden con las columnas de la tabla desde 901 px, con tolerancia de 2 px comprobada a 980 y 1440 px. Pasaron 18 Node y 6 Chromium con ESI simulado. Capturas Dark/Light revisadas con totales superiores a 9 billones de ISK. Ajuste local pendiente de publicación.
+
+### Continuidad de divisores en Materiales
+
+Los divisores del presupuesto recorren toda la banda. El detalle expandido usa los ejes de Disponible, Orden e Inmediato en escritorio. Solo la cifra positiva de Orden usa el verde semántico del tema. Pasaron 18 Node y 6 Chromium con ESI simulado. Capturas de escritorio Dark y Light revisadas. Ajuste local pendiente de autorización para publicar.
+
+Los totales de Orden e Inmediato crecen hasta 40 px y se ajustan al ancho disponible. Seis pruebas Chromium verificaron que importes de más de 9 billones y su unidad caben en ambos temas. Capturas revisadas. Ajuste local pendiente de publicación.
+
+**v1.0.215 LIVE.** Fuente Fiko fab8cdff49a184742584c9c6a863b3c81b7b58bb, build 0ebb52420e5760a923261ca200e58d02c8cccde2. Cuatro Actions aprobadas, incluido Chromium y Pages (43315749751). HTML público, GitHub y build local idénticos, blob 03c77381996b51c87f528a923b850271bd3b9b63. Primera ejecución detectó desborde a 980 px y dos aserciones de tamaño anterior. Se corrigió la escala de totales a ese ancho y se verificaron los iconos de 18 px con blancos de clic de 44 px. ESI simulado.
+
+### Corrección local — Cantidades y costo de instalación
+
+Disponible agrega separadores de miles durante la edición y recalcula con cada cantidad válida. Al salir de un valor inválido se recupera el último valor aceptado. Resultado consulta el índice industrial del sistema y los precios ajustados de CCP cuando falta el costo de instalación. Si siguen faltando datos, conserva Pendiente y permite reintentar. Se preserva el costo manual y la fórmula existente. Pasaron 18 Node, 15 Chromium de Producción e Inventario y una repetición focal de 8 Chromium tras verificar que el stock ESI persiste al salir del campo. Datos simulados. Pendiente de publicación sobre v1.0.215 LIVE.
+
+**v1.0.216 LIVE.** Fuente Fiko 8e0aa12d1e185ae94342afe3d8f59a5de2452c8d, build c0070f58cbc6400429af61e1c61da23171da76fb. Cuatro Actions aprobadas, incluido Chromium y Pages (43322544504). HTML público, GitHub y build local idénticos, blob 98e5dff83473f37c4412b028d60008c774eeeb16. ESI simulado.
+
+### Enlaces directos a pestañas
+
+Rutas estables en el fragmento para Ventas, Jita, Minería, Habilidades y Plan, Materiales y Resultado de Producción. Se conserva la página estática y el cambio de pestaña funciona con Atrás y Adelante. EVE SSO conserva el callback registrado y restaura la vista después de verificar el retorno. QA local: 18 Node y 17 Chromium, incluido callback firmado simulado. Pendiente de publicación sobre v1.0.216 LIVE.
+
+**v1.0.217 LIVE.** Fuente Fiko d318f4d4ae1fc022b5e44b0ffc67a3b46a0bf195, build a6ac4cc96e8457e0b5888566241331d1f0961f66. Cuatro Actions aprobadas, incluido Chromium y Pages (43329687733). HTML público, GitHub y build local idénticos, blob 4be3c8ace8e7414c7b7accdcbf25c82fa3297e1a. El primer gate detectó dos aserciones estáticas heredadas de la firma previa, corregidas. Retorno EVE SSO probado con callback firmado simulado.
+
+### Guías y Minería desde Cero
+
+Propuesta en revisión. Índice horizontal, pasos con capturas de EVE y calculadora dentro de la guía. Primera maqueta Dark/Light de escritorio. Ver el alcance en MARKET_MOVES_EXECUTION_PLAN.md. Habilidades queda pendiente.
+
+### Referencia visual de Guías — iFixit
+
+Usar iFixit como referencia principal para la composición del artículo: título e introducción breves, acceso al primer paso, encabezados numerados y una imagen o herramienta junto al texto cuando ayude a completar la acción. Mantener el índice horizontal para la primera maqueta y usar los temas, la tipografía y los divisores de Market Moves+. EVE University orienta el contenido y la progresión desde cero. Propuesta pendiente de revisión visual.
+
+Guías tomará como primer recorrido la operación lunar de SIGMA en Nullsec, desde confirmar la luna hasta valorar la carga en HY-RWO. El escenario R64 debe validar el residuo del fitting completo. Ver plan de ejecución. Propuesta pendiente de maqueta.
+
+Maqueta local de Minería Lunar en Nullsec en .qa-audit/mining-guide-r1. Cuatro pasos, render oficial de Retriever y ejemplo editable de neto de venta con datos de muestra. Capturas ES revisadas a 1440 px en Dark y Light. Chromium verificó el recálculo y ausencia de desbordamiento a 390, 630, 980 y 1440 px. Dirección visual pendiente de revisión. Sin integración ni publicación.
+
+Segunda maqueta local de Minería Lunar en Nullsec en .qa-audit/mining-guide-r2. Columna editorial con pasos numerados, divisores horizontales y apoyos visuales debajo del texto. Capturas ES Dark/Light a 1440 px revisadas. Chromium verificó índice, cálculo de muestra y anchos 390, 630, 980 y 1440 px en ambos temas. Propuesta pendiente de revisión e integración.
+
+Maqueta local mining-guide-r3. Títulos editoriales breves compartidos por los pasos y el índice. Capturas Dark y Light a 1440 px y comprobación de ancho en Chromium a 390, 630, 980 y 1440 px. Pendiente de revisión e integración.
+
+La guía editorial de Minería incorporará un acceso directo al comparador de escenarios existente y conservará sus resultados, detalle por nave, Plan Omega y naves avanzadas. Ver plan de ejecución. Pendiente de maqueta con el comparador real.
+
+Maqueta local mining-guide-r4. Paso 4 enlaza a Ventas mediante #ventas y sustituye el cálculo de muestra de la carga. La futura comparativa de escenarios sigue en Minería. Pendiente de integración.
+
+Maqueta local mining-guide-r5 construida sobre el HTML de v1.0.217. La introducción editorial precede al módulo real MineUI y enlaza a su comparador y a Ventas. Conserva el módulo, sus datos y su presentación original debajo de la guía. Chromium verificó carga del escenario, ambos accesos y ancho de la guía. Pendiente de integrar y rediseñar la presentación interna del comparador.
+
+Maqueta mining-guide-r6. Guía de hasta 1120 px con párrafos de ancho de lectura, NULLSEC en el ámbar del tema y divisor dorado bajo el encabezado. Capturas Dark/Light revisadas a 1440 px. Chromium comprobó el ancho de la guía a 390, 630, 980 y 1440 px. Pendiente de integración y publicación.
+
+Maqueta funcional mining-guide-r7 sobre v1.0.217. Guías agrupa Minería con accesos a Guía Lunar, Escenario, Comparar Naves y Fittings. Los tres accesos técnicos usan MineUI real, conservando Plan Omega y Naves Avanzadas. Chromium comprobó las cuatro vistas y el enlace a Ventas en Dark/Light. Pendiente integración modular, traducción de la guía y publicación.
+
+Maqueta mining-guide-r8 incorpora el fitting estándar Covetor aportado por el propietario y el Paso 1 con Omega, Expert System de siete días, entrenamiento permanente y enlace de referido. Verificar el fitting completo en el simulador antes de prometer operación inmediata. Sin integración ni publicación.
+
+Maqueta local mining-guide-r9. Paso 1 en dos columnas con render oficial de Covetor y fitting desplegable debajo. En móvil se apilan. Chromium comprobó ambos temas, anchos 390–1440 y el texto enviado al portapapeles simulado. Pendiente de integración.
+
+Maqueta mining-guide-r10. Paso 1 enlaza a SIGMA Auth y paso 2 a Servicios de SIGMA, donde se obtiene la invitación a Discord. Pendiente de integración.
+
+Guías → Minería integrada localmente en fuentes y compilada sobre v1.0.217. Incluye la Covetor y el fitting VRD, los enlaces a SIGMA y Ventas y accesos al motor original. Pasaron 8 pruebas de copy y Chromium verificó ES/EN, temas, anchos 390–1440, copia simulada y navegación. Pendiente publicación.
+
+Guías → Minería. Rótulo a 22 px en mayúsculas y pestañas planas con indicador recto. Chromium verificó ambos temas y anchos de 390 a 1440 px. Ajuste local pendiente de publicación.
+
+**v1.0.218 LIVE.** Fuente Fiko fecc1219c17c08d2703e373577935cf4427b1672, build 8424bbe6a58fa54ce66f9d5c23dbab3cd9b050a2. Cuatro Actions aprobadas, incluido Chromium y Pages (43367313531). HTML público, GitHub y build local idénticos, blob fd9100945e692b4e8830113ff770399428ac7824. Guías → Minería conserva las herramientas originales. No se verificó ESI con un personaje real.
+
+Propuesta local mining-scenario-editorial-r1. Minería Lunar como nuevo rótulo en la maqueta. Escenario en lectura vertical, con comparación compacta y cálculo ilustrativo de descarga. Chromium verificó el cambio de ganadora y anchos 390–1440 en ambos temas. Pendiente de revisión e integración con MineUI.
+
+Revisión local mining-scenario-editorial-r2. Títulos centrados y descripción de Escenario a ancho disponible. Capturas Dark/Light. Chromium verificó el ancho de la maqueta de Escenario y del título lunar a 390–1440. La comprobación global de la vista Minería detectó desborde a un ancho estrecho, pendiente de revisión antes de publicar.
+
+Maqueta mining-scenario-editorial-r3. Subtítulo de Escenario centrado y a todo el ancho. Verificado en Chromium en ambos temas a 390, 630, 980 y 1440 px. Pendiente de integración.
+
+Maqueta mining-scenario-editorial-r4. Navegación horizontal centrada, cuatro pestañas del mismo ancho con divisores sutiles y distribución 2×2 a 440 px o menos. Capturas Dark/Light y anchos 390–1440 comprobados. Pendiente de revisión e integración.
+
+Maqueta mining-scenario-editorial-r5. Resultado destaca la ganadora con render oficial, primer lugar, borde ámbar y m³/h en grande. Tabla con iconos oficiales. Chromium verificó cambio de ganadora y render, ambos temas y anchos 390–1440. Cifras ilustrativas, pendiente integración con MineUI.
+
+**v1.0.219 LIVE.** Fuente Fiko ea3ef4adce29ee95076edee100850f35f046c52f, build 2971a427c23c105af8f3821740d32c5fc8494399. Cuatro Actions aprobadas, incluido Chromium y Pages (43374376037). HTML público, GitHub y build local idénticos, blob 91cd7fd92b10c0db0ec9833a27553e23c1e48c68. Seis escenarios en Chromium conservaron cifras y nave ganadora. El motor y los controles originales siguen presentes.
+
+Corrección local tras v1.0.219. La publicación trasladó el destacado, pero conservó la composición anterior. La revisión local mueve el encabezado antes de los controles, quita la introducción duplicada de Escenario y presenta la ganadora junto a la tabla calculada por MineUI. Chromium confirmó la coincidencia con la ganadora del detalle y el acceso a Plan Omega y Naves Avanzadas. Pendiente de revisión visual completa y publicación.
+
+Corrección local mining-scenario-complete-r2. Reproduce la composición completa aprobada: encabezado, cuatro controles básicos en una fila, opciones avanzadas plegadas y tarjeta junto a tabla real. El detalle conserva las herramientas existentes. Chromium comprobó los renders, cambio de material, coincidencia de ganadora, Plan Omega, Naves Avanzadas y Fittings. Capturas Dark/Light y ancho de controles y resultados a 390–1440. Pendiente suite de publicación.
+
+Revisión mining-scenario-complete-r3. Escenario y Minería Lunar comparten la regla tipográfica del título. Vista de Escenario sin marco exterior, campos alineados y desplegables de texto. Capturas Dark/Light y prueba del eje de los campos a 980 y 1440 px. Pendiente de publicación.
+
+**v1.0.220 LIVE.** Fuente Fiko 317408b4573a56ec39bfaf8693f9ed70e5482847, build 6e20890b7642d439663f0d1fa496d588216bd1d7. Cuatro Actions aprobadas, incluido Chromium y Pages (43377138885). HTML público, GitHub y build local idénticos, blob 664ca19e6fa12be551fafcf6803110ebf7efeddd. Chromium abrió el enlace normal y verificó los controles y la tabla en la composición publicada. Capturas en .qa-audit/mining-scenario-live-220.
+
+Revisión local mining-background-r2. Minería Lunar y Escenario vuelven a compartir fondo de estación, panel y tipografía principal. Escenario usa numeración editorial y retira el icono de ayuda de los campos básicos; la explicación de descarga queda en el método y el detalle se abre en Comparar Naves. Verificado en Chromium en ambos temas a 390–1440 px. Pendiente de publicación.
+
+**v1.0.221 LIVE.** Fuente Fiko 624656ee58401655f35392b2cd380d3dfb6e658e, build 0861118db8ee61d1f8af13ef33511fdb1fd9915f. Cuatro Actions aprobadas, incluido Chromium y Pages (43385828812). HTML público, GitHub y build local idénticos, blob 19ffd23866794a7eabafcb699c47fab0ee047001. Chromium comprobó el fondo y tipografía de ambas pestañas desde la URL pública, en Dark y Light.
+
+Revisión local sobre v1.0.221. Escenario y Minería Lunar comparten separación vertical y filo. Desplegables con picker temático de Chromium y selector nativo en navegadores sin soporte. Apartados editoriales con superficie de la ficha lunar y detalle en Comparar Naves. Chromium verificó selección real, alineación y apartados abiertos a 390/630/980/1440 en ES/EN y Dark/Light. Capturas finales mining-editorial-disclosures-r3. Pendiente de publicación.
+
+Revisión local mining-advanced-r1. El apartado abierto usa cuatro selectores alineados y reutiliza los eventos originales. Retira los paneles anidados y Vista actual. Conserva avisos de estimación y datos del boost. Chromium verificó ES/EN, Dark/Light, anchos 390–1440 y restricciones de implantes en nivel III. Pendiente de publicación.
+
+Comparar Naves integrado localmente sobre v1.0.221. Cabecera editorial, fichas compactas con rendimiento efectivo y detalle desplegable de bodega, viajes, ciclos, bonos y avisos. Mantiene escenario y herramientas originales. Chromium comprobó las fichas abiertas/cerradas y Fittings, en ES/EN, Dark/Light y 390–1440 px. Capturas mining-compare-editorial-r1. Pendiente de publicación.
+
+### Comparar Naves y Fittings como vistas propias
+
+Revisión local sobre v1.0.221. Comparar Naves adopta la cabecera editorial de Minería Lunar, abre con la lista de naves y alinea los nombres, el rendimiento y los indicadores de despliegue. El detalle abierto usa una retícula de métricas con divisores sutiles y sin los botones de información heredados. Fittings muestra el presupuesto y equipamiento directamente. Las pestañas mantienen el mismo escenario y reutilizan el motor y los controles existentes.
+
+Build local completado y 8 pruebas de copy aprobadas. Chromium comprobó 48 combinaciones a 390, 630, 980 y 1440 px en ES/EN y Dark/Light, con fichas cerradas, una abierta y todas abiertas. También comprobó navegación y conservación del escenario. Capturas en `.qa-audit/mining-compare-independent-r3` con red desactivada. El smoke histórico falla en la aserción que exige el encabezado anterior «Configura tu escenario». Pendiente de revisión y publicación.
+
+### Comparar Naves en formato de guía
+
+Revisión local sobre v1.0.221. Dos pasos editoriales explican cómo elegir una nave y cómo comparar fittings. Las fichas muestran renders oficiales de EVE, y la comparativa usa una tabla de rendimiento efectivo con líneas de escala común en cobre y dorado. Conserva los datos de los tres escalones, las fichas desplegables y el escenario compartido. El tiempo se redondea antes de dividirlo en minutos y segundos para evitar etiquetas como «3 min 60 s».
+
+Build y 8 pruebas de copy aprobados. Chromium verificó ambas clases, navegación y 48 combinaciones de ancho, tema, idioma y fichas abiertas. Capturas con renders oficiales en `.qa-audit/mining-compare-guide-r2`. Pendiente de revisión visual y publicación.
+
+### Guía Comparar Naves v1.0.222
+
+Selector de fichas cuadradas y un panel de detalle fijo. La estrella identifica la nave de mayor rendimiento y el borde cobre identifica la selección. Tres apartados plegados presentan bodega y viajes, rendimiento por fitting y comparación de apoyo con Porpoise, Orca y Rorqual, usando el motor actual. Herramientas de Minería permanece plegada con sus controles existentes. Chromium verificó 48 combinaciones a 390, 630, 980 y 1440 px, ES/EN y Dark/Light. Fuente Fiko 6ea66f4, corrección del gate de versión d37c333. Capturas locales mining-222-dark y mining-222-light. Certificación de Pages pendiente.
+
+**v1.0.222 LIVE.** Fuente Fiko 6ea66f4 y gates d37c333/d9cf1a4. Pages 43459397739, suite Chromium aprobada y HTML HTTPS idéntico al build local (blob 11ac69f20db71dc964ec256fda67d6f6b599187f).
+
+Ajuste local posterior a v1.0.222. Las pestañas de Minería cambian de vista sin desplazar la página. Chromium verificó 20 cambios a 390, 630, 980 y 1440 px. Se retiraron el enlace duplicado Comparar Naves de Escenario y el encabezado heredado de comparación. Build local actualizado. Publicación pendiente.
+
+Escenario de Minería, ajuste local sobre v1.0.222. Escoge Material, Precio en Jita 4-4 y Formato del Material comparten el selector temático. Chromium verificó 24 aperturas a cuatro anchos en ambos temas y el cambio de material. Build y ocho pruebas de copy aprobados. Pendiente de publicación.
+
+Escenario en tres pasos integrado localmente sobre v1.0.222 con la retícula compacta aprobada. Guía inicial, configuración unificada con valoración condicional, resumen de selecciones y ayuda de apoyo, seguida por la nave ganadora y la tabla visible. Acento cobre. Build y ocho pruebas de copy aprobados. Chromium verificó 32 estados (390/630/980/1440, ES/EN, ambos temas y ayuda abierta/cerrada), cálculo de la vista y navegación entre pestañas. Pendiente de publicación.
+
+### Acciones de navegación
+
+Patrón aprobado por el propietario. «Abrir Ventas →» de Minería Lunar es la referencia para las nuevas acciones que llevan a otra vista. Usar fondo transparente, borde cobre fino con `--clay`, texto seminegrita con `--txt` y radio de 6 px. Mantener un foco visible y usar la flecha cuando indique navegación. Aplicar el patrón al incorporar o revisar acciones de navegación, con contraste comprobado en Light y Dark.
 
 Escenario v1.0.223 aprobado por el propietario. Cotización Buy/Sell al lado de la guía, once campos al valorar en ISK/h, selectores opacos, reinicio de sesión, ayuda inline y render con degradado. Build y pruebas focales de Chromium, copy y Minería aprobados. Certificación remota pendiente.
 
 Limpieza incremental v1.0.224. Retira reglas sin referencias y evita crear un contenedor temporal de campos. Comparación píxel a píxel contra v1.0.223 en m³/h e ISK/h, cuatro anchos y ambos temas. Build y pruebas focales aprobados. Certificación de Pages pendiente.
 
+**v1.0.223 LIVE.** Fuente Fiko a216ee2 y corrección del catálogo cef0db6. Cuatro Actions aprobadas, incluido Chromium y Pages 43478355756. El HTML público HTTPS coincide con el build local, blob 7c9ffe699502589ba981794a8c56365dce52a804.
+
+Limpieza incremental local sobre v1.0.223. Retirados selectores sin referencias de la gráfica anterior, metadatos de cotización y ayuda de apoyo heredada. Se eliminó el contenedor temporal de los campos avanzados durante el montaje. Build, 8 pruebas de copy, 3 de catálogo y comparación píxel a píxel del formulario en m³/h contra el HTML público a 390/630/980/1440 en ambos temas aprobados. Pendiente la comprobación visual de ISK/h y publicación.
+
+**v1.0.224 LIVE.** Limpieza incremental de Minería, fuente Fiko bb8eef5. Cuatro Actions aprobadas, incluido Chromium y Pages 43492369475. HTML público HTTPS idéntico al build local (blob 3619191c44ac2bab86890e2334e8e90c3309d00e). Paridad píxel a píxel del formulario en m³/h e ISK/h a 390/630/980/1440, ambos temas. Este cierre sustituye la nota local pendiente anterior.
+
+Fittings integrado localmente sobre v1.0.224. Guía en dos pasos, buscador por nombre entre las naves del escenario, foto por Type ID, desplegables alineados y texto seleccionable. El coste y su desglose proceden del cálculo existente. Chromium comprobó ES/EN, ambos temas, 390/630/980/1440 y desplegables abiertos/cerrados. Capturas mining-fittings-integrated. Pendiente de revisión y publicación. El texto del fitting puede copiarse manualmente; la importación en el cliente EVE no se verificó.
+
 Fittings v1.0.225 autorizado para publicar. Guía de dos pasos, buscador, foto por Type ID, selector y fitting alineados, texto seleccionable y desglose de Jita Sell. Build y pruebas focales aprobados. Chromium local verificado a cuatro anchos, ES/EN y Dark/Light. Importación en EVE sin verificar. Certificación de Pages pendiente.
 
+**v1.0.225 LIVE.** Guía editorial Fittings, fuente Fiko f81815d. Cuatro Actions aprobadas, incluido Chromium y Pages 43506165589. HTML público HTTPS idéntico al build local (blob 9c22888d3663dbd2e1b4866e31a5dd687b796946). Selección, foto por Type ID, desplegables y texto seleccionable verificados localmente. Importación en el cliente EVE sin verificar.
+
+Corrección local de Escenario sobre v1.0.225. El marcador 1 heredaba display:grid y quedaba en una fila propia. Cabecera en flex con línea base y separación de 10 px. Chromium verificó 16 configuraciones a 390/630/980/1440, ES/EN y ambos temas. Pendiente de publicación.
+
+**v1.0.226 LIVE.** Alineación del paso 1 de Escenario, fuente Fiko 480628a. Cuatro Actions aprobadas, incluido Chromium y Pages 43516578716. HTML público HTTPS idéntico al build local, blob 348bff7a0c5b2dd8669716f3362a087f98e69ec7. La comprobación local cubrió 16 configuraciones a cuatro anchos en ES/EN y ambos temas.
+
 Biblioteca de Fittings v1.0.227 autorizada. Incluye Covetor, cuatro QRF y cuatro bombarderos BLOPS. Los mínimos QRF/BLOPS se derivaron del SDE CCP 3698585 con dependencias transitivas. Max es una recomendación, no una simulación de CPU/PG. Chromium local verificó nueve entradas, ES/EN, 390/630/980/1440 y ambos temas. Pages pendiente.
+
+Fittings & Inversión, revisión local. Introducción antes del paso 1, fitting expandible en el flujo y Hulk estándar ORE Strip conservado como texto seleccionable. El coste sigue asociado al fitting del escenario. Chromium verificó el Hulk y composición en ambos temas a 390/630/980/1440 px. Pendiente de publicación.
+
+**v1.0.227 LIVE.** Biblioteca con Covetor, cuatro QRF y cuatro BLOPS. La introducción cambia según el fitting. Fuente Fiko 0e090ad, Pages 43540227230 con Chromium, HTML HTTPS idéntico al build local (blob b36a0ac4edb5a0188cbc2d5d7f9fbda00c6af89d). No se verificó importación ni CPU/PG en el cliente de EVE.
+
+Fittings & Inversión local incluye Hulk T1 Strip (Iniciante) y Hulk ORE Strip (Intermedio). El fitting de iniciante conserva módulos, drones y carga del texto aportado. Chromium verificó la selección de Hulk y la apertura de su texto. Publicación pendiente.
+
+Biblioteca: su selector comparte el picker temático de Escenario. Chromium verificó ocho aperturas, fondo opaco igual al campo, y elección del último fitting. Pendiente de publicación. En navegadores sin base-select se usa el menú nativo.
+
+Biblioteca: el selector temático abre debajo del campo, sin invertir la dirección. Regresión Chromium ampliada para comprobar posición real y ocho combinaciones de ancho y tema. El fallback nativo depende del navegador. Pendiente de publicación.
+
+**v1.0.228 LIVE.** Fittings & Inversión con ambos Hulk y selector de biblioteca hacia abajo en Chromium. Fuente Fiko d80550b/dc0fd3d, Pages 43562772363, HTML HTTPS idéntico al local, blob 4dfbe7a832e895b4acf8f97d11e0f43fcba86c02. Importación en EVE sin comprobar.
+
+Fittings & Inversión, ajuste local sobre v1.0.228. Selector encima de la foto; retirado Ver Fitting y conservadas las dos variantes Hulk debajo. Chromium verificó orden a cuatro anchos en ambos temas y apertura del fitting. Publicación pendiente.
+
+Fittings & Inversión, revisión local sobre v1.0.228. Los dos fittings de Hulk se muestran en columnas iguales a partir de 761 px, con apertura independiente. Chromium comprobó ambos estados y ambos temas en 390/630/980/1440. Pendiente de publicación.
+
+Fittings & Inversión, revisión local sobre v1.0.228. Se conserva la flecha compartida; anclaje al extremo derecho y centro vertical, con giro alrededor de su centro. Regresión Chromium de los cuatro desplegables a cuatro anchos, dos temas y tres estados de apertura. Pendiente de publicación.
+
+Fittings & Inversión, ajuste local sobre v1.0.228. Introducción e instrucciones reunidas en el paso 1. Chromium verificó los ejes del selector y la foto a cuatro anchos y en ambos temas. Pendiente de publicación.
+
+**v1.0.229 LIVE.** Fittings & Inversión: introducción dentro del paso 1, selector sobre la foto, variantes Hulk en columnas independientes y prueba de anclaje de flechas. Fuente Fiko 714a239, Pages 43566472425. HTML público idéntico al build local (blob 69de1f15a3f06b0cfbdff93318b65ca96ed95f46).
+
+Escenario, ajuste local sobre v1.0.229. Restablecer conserva el borde cobre con ancho según su texto y alineación inferior derecha. Chromium verificó tamaño a cuatro anchos y reinicio funcional. Pendiente de publicación.
+
+Guías local sobre v1.0.229. Minería y Habilidades comparten navegación interna; Guías permanece activo en ambos destinos y conserva #mineria/#habilidades. Títulos destacados de Minería usan cobre. Chromium verificó navegación directa, Atrás y color a cuatro anchos en ambos temas. Pendiente de publicación.
+
+**v1.0.230 LIVE.** Guías reúne Minería y Habilidades. Los títulos de Minería usan el cobre de la paleta y Restablecer queda compacto. El primer despliegue se bloqueó por una prueba de navegación desactualizada. La corrección comprueba la geometría de las cuatro pestañas principales en ambos temas. Fuente Fiko `d44979f`, corrección `22b9cc3`, build `6494fe49`, Pages `43570165346`, cuatro controles de GitHub aprobados. HTML público idéntico al local (`967307771a79541f4f25bc0416959a49c835f986`). No se probó SSO real.
+
+Minería sobre v1.0.230, propuesta pendiente de aprobación. Herramientas de Minería reutiliza la barra anterior y al activar Omega o Max cambia S.view, pierde el modo editorial y devuelve controles a su composición anterior. Propuesta: mantener fija la guía, integrar Omega y máximo rendimiento como contenidos locales y reconstruir Entrenamiento con selector de atributos temático, etapas en 2×2 cuando apliquen y Coste de los Libros al pie. Conservar cálculos, cotizaciones, overrides y estado guardado. Auditoría de código local; reproducción en navegador, pruebas de equivalencia y publicación pendientes.
+
+v1.0.231 candidata autorizada. Comparar Naves conserva el motor original, integra Omega y máximo en la guía y reemplaza la barra anterior. Entrenamiento 2×2 con tiempos D/h/m, planes Básico/Max copiables y libros Jita Sell. Pruebas focales Chromium, cuatro anchos, ambos temas, ES/EN y ESI simulado para libros, Jita y PLEX. Consulta pública PLEX exitosa. La importación en EVE queda sin verificar. Publicación pendiente de la suite GitHub y Pages.
+
+Siguiente corte de auditoría CSS iniciado sobre la candidata 231. Chromium comprobó que seis reglas de botones retirados (restablecimiento individual, encabezado de Omega y botones segmentados de precios) no tienen nodos consumidores. En una copia local del HTML se retiraron y la geometría de Escenario, Comparar Naves y Fittings coincidió en 24 estados, cuatro anchos y ambos temas. Las reglas de este corte se revisaron en un artefacto aislado.
+
+**v1.0.231 LIVE.** Fuente Fiko b83e964, build ea0ffdd, Pages 43638760033. Cuatro Actions aprobadas y HTML HTTPS idéntico al build local (e33470fefb464a743be3deadd521721eddf28bc3). Cálculo de rendimiento, Omega y proyección sin diferencias de código respecto a v1.0.230. ESI público respondió para Jita, PLEX e identidad de libros. Chromium verificó flujo con fixtures, copias y geometría. Importación en el cliente de EVE sin probar.
+
+Siguiente incremento CSS local. Se retiraron seis reglas sin consumidor de los botones que salieron de Minería. Candidata sin publicar. La compilación index.html verificada de 231 queda como referencia.
+
+Guía Lunar, ajuste local sobre v1.0.231. El título editorial se acorta a MINERÍA LUNAR con LUNAR en cobre. En inglés, MOON MINING con MOON en cobre. Chromium verificó texto, contraste entre palabras y ancho en 16 estados ES/EN, Dark/Light y 390/630/980/1440. Tres pruebas de catálogo aprobadas. El título queda pendiente de publicación.
+
+Minería, ajuste local sobre v1.0.231. Escenario muestra 0 s y desactiva Tiempo Muerto al aplicar compresión; recupera el valor al minar sin ella. La guía explica traslado y reproceso, y documenta el 25% dominical exclusivo de mineral lunar de alianza según el propietario. Este impuesto queda fuera del cálculo horario. Chromium comprobó el cambio a Rorqual, recuperación de 97 s, cuatro anchos, Dark/Light y textos ES/EN. Build y catálogo aprobados. Pendiente de publicación.
+
+**v1.0.232 LIVE.** Fuente Fiko 03d7e05, Pages 43640605225. HTML público idéntico al local, blob d011f0963bc2927312c2a87e548de23b67a2e140. MINERÍA LUNAR con LUNAR en naranja, 0 s con compresión, texto del cargo lunar y seis reglas CSS obsoletas retiradas. Pruebas locales ES/EN, ambos temas y cuatro anchos aprobadas.
 
 v1.0.233 candidata. Cuatro cabeceras de Minería centradas sin subtítulo, con filete y acento cobre comunes. Fittings & Inversión usa caja de título en el tab. Los párrafos de los pasos conservan la explicación. 64 comprobaciones Chromium, ocho capturas y 16 pruebas Python en la copia de publicación.
 
 **v1.0.233 LIVE.** Fuente Fiko 4d38bd9, build d449a78, Pages 43642337134. Cuatro controles aprobados; HTML HTTPS idéntico a la compilación verificada (25b8c029729841746ea5e6a3ef1afc66399e9dfe).
 
 Auditoría siguiente en curso. Chromium detectó fondo translúcido en el campo cerrado de los selectores de Herramientas aunque el menú era opaco. Candidata local de CSS con 112 comprobaciones de igualdad entre campo y menú a cuatro anchos en Dark/Light. Pendientes apertura, texto largo y teclado antes de publicar ese corte.
+
+Escenario de Minería, ajuste local sobre v1.0.233. La unidad del resultado es independiente de la ficha de cotización: m³/h e ISK/h comparten material, precio, formato y panel Buy/Sell. Chromium con ESI simulado verificó 16 estados en cuatro anchos y ambos temas, el cambio de unidad, material y formato. Publicación pendiente.
+
+Corrección de alcance del preview 234. El panel lateral conserva la composición y alterna su contenido: en m³/h muestra rendimiento efectivo y la nave con mayor volumen, en ISK/h muestra la cotización de Jita. Los controles siguen visibles en ambas unidades. Chromium verificó la coincidencia del volumen con el resultado y capturó ambos temas. Pendiente de publicación.
+
+Resumen de volumen, ajuste local 234. Se retira el nombre de la nave, se conserva el espacio para alinear el formulario con ISK/h y se usa m³/h en tamaño secundario. Chromium verificó ambos temas y 390/630/980/1440, con diferencia de alineación de hasta 3 px. Pendiente de publicación.
+
+Escenario 234 local. Se elimina el segundo montaje de Tiempo Muerto que lo empujaba al final del formulario. Chromium verificó su posición después de Fitting, 0 s con Rorqual, las dos unidades, cuatro anchos y ambos temas. Publicación pendiente.
+
+Resumen Escenario 234 local. ISK y m³/h comparten tamaño secundario y línea base tras la cifra principal. Chromium confirmó igualdad del tamaño en ambos temas y cuatro anchos. Preview ISK con cotizaciones simuladas verificadas antes de capturar. Publicación pendiente.
+
+Comparar Naves, ajuste local 234. Detalle del Apoyo distingue rendimiento con la nave de apoyo seleccionada, referencia de la nave minera sin boost y variación con signo. Chromium verificó coincidencia con la tarjeta para Porpoise, Orca y Rorqual en ES/EN. Publicación pendiente.
+
+Minería 234 local. Rendimiento sustituye a Escenario en la pestaña. El detalle del apoyo queda siempre visible con nombres en cobre. Plan Omega centra los campos, acorta Días de Minado al Mes y deja una sola flecha en Nave. Chromium verificó cuatro anchos y ambos temas. Propuesta pendiente de revisión: Nueva Cuenta para Plan Omega, PLEX y escalado, con Rendimiento Máximo en Comparar Naves y cotizaciones reutilizadas por cada vista. Publicación pendiente.
+
+Apoyo de flota 234 local. Reutiliza las tarjetas de la nave minera con tamaño coincidente a 1440 px. Cada opción muestra volumen, cambio frente a minar sin boost y reducción del ciclo. La selección actualiza el resultado visible y usa unidad secundaria. Chromium comprobó tres selecciones a cuatro anchos y ambos temas. Publicación pendiente.
+
+Duraciones, propuesta local 234. Formato compartido D H M S aplicado a los tiempos calculados de Comparar Naves, Fittings y entrenamiento de la comparativa. Para entrenamiento se usa precisión de minutos. Chromium verificó conversiones y capturó Comparar Naves completo con detalles cerrados y abiertos en ambos temas. Migración al resto de módulos y publicación pendientes de revisión. Relojes del footer fuera del alcance.
+
+Guías 234 local. Tabs de hasta dos palabras: Minería Lunar, Rendimiento, Comparar Naves y Fittings. Fittings conserva Inversión en el título interior. Market Moves+ se muestra en la cabecera global de Guías; el título grande queda reservado para la vista. Chromium verificó las cuatro pestañas, Habilidades y regreso a Ventas en ES/EN. Pendiente de publicación.
+
+Propuesta de Guías pendiente de aprobación. Maqueta interactiva mining-flow-r2 con Primera Operación, Rendimiento, Comparar Naves y Cubrir Omega. Cotizador usa MaterialEconomy.recover, tarifa de estación 1% con valor Jita Sell de ejemplo como base, Buy/Sell por unidad y lote, y envío manual de ejemplo. Integración con ESI, courier, fitting real y Plan Omega vigente pendiente. Chromium verificó 16 capturas, 64 estados de ancho y tema, conciliación y escalado hasta 500 cuentas o naves. El cotizador manual no cambia el volumen de sesión usado para Omega. Sin cambios en fuentes del producto ni publicación.
+
+Criterio editorial vigente: español latinoamericano en la app y las maquetas. Auditoría de las fuentes visibles: se corrigieron «vais», «coste», «pulsa» y los nombres traducidos de Missile Guidance Computer y Tracking Computers. Se preservó el reconocimiento de «coste» en estilos de importes para texto anterior. Build, 15 pruebas de copy/localización y 64 estados de la maqueta r6 aprobados. Cambios locales; publicación pendiente.
+
+Primera Operación r7. Se distinguen Mining Foreman Bursts y compresión con Industrial Core y compresor activo en alcance. Capacidades verificadas en CCP 20.03 y retornos R64 por stargates o bridge de Rorqual (CCP 20.04 y flujo local del propietario). Se actualiza el regreso en la guía modular ES/EN. La composición de Rendimiento queda aprobada visualmente por el propietario; integración y publicación pendientes. 7 pruebas i18n y 64 estados del preview aprobados.
+
+Comprar Naves r9, maqueta local. Operación personal separa cuenta de apoyo propia cuando aplica; corporación o alianza usa todas las cuentas propias como mineras con apoyo externo. Comparación con filas del dataset para IV/V y T1/Facción; acceso a Exhumers simulado manualmente. Chromium verificó escenarios, cambio de habilidades, bloqueo de Hulk y composición a cuatro anchos en ambos temas. Sin ESI de personaje ni publicación.
+
+Comprar Naves r10, maqueta local. Elige la nave arriba, configura operación, habilidades, fitting, descarga, apoyo y escala en el segundo paso; inversión y acceso a Cubrir Omega en el tercero. Se muestran mayor rendimiento efectivo y mayor bodega entre las naves disponibles. Chromium verificó ambos modos, acceso a Exhumers, 500 cuentas/naves, cuatro anchos y dos temas. Precios y habilidades del piloto de ejemplo; integración con ESI y publicación pendientes.
+
+Cubrir Omega r11 local. Comprar Naves ya aportaba la inversión como referencia; ahora puede descontarse una vez en el saldo del primer mes con un control opcional visible. Chromium verificó conmutación, actualización del presupuesto al cambiar cantidad de naves y saldo mensual recurrente independiente, en ambos temas y cuatro anchos. Datos ilustrativos; integración y publicación pendientes.
+
+Primera Operación r12 local. Foto oficial de Covetor con encuadre horizontal que llena el marco; título y párrafo alineados como bloque. Chromium verificó la imagen cargada y cuatro anchos en ambos temas. Vista previa pendiente de aprobación; sin publicación.
+
+### Minería — cotizador de reproceso, preview r14
+
+El cotizador agrupa los niveles de Reprocessing, Reprocessing Efficiency, habilidad del material e implante, y agrega estructura, seguridad y rig como selecciones. Escenario inicial Sotiyo en Nullsec con rig T1. Cantidad recuperada por rendimiento y tarifa de estación estimada del 1% en ISK. El selector Buy/Sell lleva la etiqueta visible «Precios:». El apoyo de flota queda visible en el formulario de Rendimiento. Maqueta local, pendiente de aprobación e integración.
+Preview r15 de Comprar Naves: Mayor Bodega compara dentro de la clase seleccionada (Barge o Exhumer). La ganadora por rendimiento conserva la estrella y usa el naranja de la paleta para el nombre. Vista local con presupuestos ilustrativos.
+
+Preview r16 de Minería. La unidad ISK usa tipografía menor y el color neutral de texto del tema, incluida la cifra del primer mes y las tablas. El importe conserva su color semántico. Revisión estática del HTML local.
+
+Preview r17 de Primera Operación. El encabezado y el párrafo siguen el flujo normal de la guía. La foto de Covetor se alinea arriba y muestra el encuadre completo en un marco más compacto. Revisión estática local.
+
+Preview r18 de Primera Operación. Se amplió el párrafo inicial con la preparación en solitario y en flota, la minería lunar R64 y el regreso a HY-RWO. Capturas revisadas en Chrome a 1440 px en ambos temas. Maqueta local.
+
+### Minería — integración incremental autorizada
+
+El preview r18 reúne Primera Operación (introducción nullsec, encuadre completo y guía de flota/R64), Rendimiento (apoyo explícito, sesión y cotizador de reproceso), Comprar Naves (seis cascos, bodega dentro de su clase y ganador en cobre) y Cubrir Omega (inversión descontable una vez e ISK secundario). En fuentes modulares se integraron la cabecera y la introducción bilingüe de Primera Operación, la foto sin recorte, el color de ganador y las unidades secundarias en el resumen vigente. El fitting de Covetor y la guía de SIGMA siguen accesibles. Build 234 local, 15 pruebas de texto y localización y Chrome focal para Primera Operación a cuatro anchos. El smoke de Minería falla en una aserción que exige el contenedor mn-toolbar. Sin publicación.
+
+Build local 1.0.234: Chrome a 1440 px confirmó que Market Moves+ sigue visible en la cabecera global al navegar por Primera Operación, Rendimiento, Comparar Naves, Fittings y Habilidades.
+
+Cabecera global 1.0.234 local. Market Moves+ completo y sin recorte en Ventas, Jita, las cuatro vistas de Minería, Habilidades, las tres vistas de Producción, Ajustes, Ayuda y conexión EVE sin sesión. Chrome verificó 224 combinaciones a 390/630/980/1440 px en ES/EN y Dark/Light. Perfil conectado pasó la matriz con ESI simulado. Regresiones en tests/browser_global_brand.py y tests/browser_profile208.py. PI está deshabilitada en el producto. Publicación pendiente.
+
+Continuidad Minería 234. Main remoto verificado 14db52e8; Pages sigue en v1.0.233, blob público 25b8c029. Candidata local 234 pendiente de reconciliación y QA. Ver HANDOFF_MINING_234.md.
+
+**v1.0.234 LIVE.** Fuente Fiko 49518f66, build 221dcc48, cuatro workflows correctos y Pages 43676801739. HTML HTTPS idéntico al build certificado 45a8c8db869aa43545dd2988e6a85796f77a4021. Primera Operación, foto Covetor, resaltado del ganador, unidad secundaria y prueba de marca global. Cotizador, Comprar Naves y Cubrir Omega siguen pendientes de integración.
+
+Preview Configura tu Sesión r3 sobre v1.0.234. Once campos compactos en cuatro filas de tres con Restablecer en la última celda, sin divisores entre campos. Cotizaciones por unidad y lote al costado con ISK secundario y neutral. Capturas equivalentes a 1440 px en ES Dark/Light y verificación de desborde a 390/630/980/1440 px. Cotizaciones y cantidad ilustrativas. Pendiente de aprobación, integración y publicación.
+
+Preview Configura tu Sesión r4. Los once controles conservan su panel. Las cotizaciones por unidad y lote quedan fuera del recuadro, sobre el fondo de la sección y separadas por un filete fino. Capturas ES Dark/Light a 1440 px y prueba de desborde a 390/630/980/1440. Cifras ilustrativas. Pendiente de aprobación y publicación.
+
+Preview r5 de Configura tu Sesión. Se retiró el divisor vertical entre controles y cotizaciones. La distancia entre ambos grupos y el separador horizontal entre precios se conservan. Capturas ES Dark/Light a 1440 px y control de desborde a cuatro anchos.
+
+### Selectores y Plan Omega · candidata local v1.0.235
+
+Usar un chevron abierto hacia abajo, centrado verticalmente junto al borde derecho, con contraste por tema. Los selectores nativos comparten el icono y ocultan el indicador propio del picker. Los controles personalizados y el buscador de Fittings usan el mismo tipo de chevron abierto. Las superficies de selectores con icono usan background-color para preservar ese indicador. Conservar teclado, estado, elipsis y picker opaco. Revisar las flechas nuevas en ambos temas y evitar el indicador nativo y personalizado simultáneos. Rendimiento omite «Compresión en el sitio» bajo el campo de Tiempo Muerto y conserva el valor calculado.
+
+El Plan Omega y el escalador de cuentas se montan en su propia pestaña. Comparar Naves conserva la comparativa de rendimiento máximo. Chrome comprobó tres tarjetas de Omega, conservación de 100 cuentas al navegar y la flecha en Producción, Rendimiento, Plan Omega y Habilidades a cuatro anchos y en ambos temas. Build local y 15 pruebas ES/EN aprobados. Rediseño de supuestos y resultado pendiente de revisión. Sin publicación.
+
+Rendimiento 235 aprobado para publicar. Once campos compactos en una retícula de tres; cotizaciones fuera del recuadro, sin divisor vertical. Lote estimado de una hora según el mejor rendimiento efectivo de la clase seleccionada, pues el formulario vigente no tiene duración de sesión. Plan Omega se publica como pestaña separada con sus controles actuales. Rediseño visual de Omega pendiente. Base de release 221dcc48, HTML local 30eb22b064c336baa65813acfec9cae97c364e08. Node, smoke minero y Chrome focal aprobados.
+
+**v1.0.235 LIVE.** Fuente Fiko 8cd3eb00, Pages 43748024967, cuatro workflows correctos. HTML HTTPS idéntico al build verificado 0690cbdcb38608b1152a50e2fbc33c148bee7f1d. Rendimiento compacto, cotización por lote de una hora, chevron único y tab Plan Omega. Rediseño visual de Omega pendiente.
+
+## Continuidad G08 condicionada — 2026-11-25
+
+OQ-008 abierto. Se separó perfil de minero y apoyo con requisitos derivados de SDE, se normalizó el hash de comparación sin redondear cálculos, se añadió acceso a herramienta previa en diagnóstico y negativos. 57 Node focales, 273 Node globales, 76 PASS/27 N/A, 544 métricas, 103 elegibilidad; Chromium 94 escenarios + negativos PASS. Dos regresiones heredadas FAIL (mn-toolbar y VM toolsOpen), sin modificar el producto para ocultarlas. Build canónico aislado no contiene el motor diagnóstico ni se sobrescribió index.html raíz. No repetir EOS. Punto de reanudación: ejecutar ruta de integración descrita en docs/OQS/PYFA_AUTOMATED_REFERENCE_REPORT.md, empezando por B2 fases y drones, contrato B3–B6 y montaje B7–B11, reparar regresiones heredadas con pruebas funcionales y solicitar revisión independiente final B12/G08. No hay commit/publicación ni certificación nueva. OQ-006/007/009 conservan cierre aprobado. Recordatorio: G05/G09 conservan PASS previo.
+
+**Incremento posterior B2, misma fecha:** se resolvieron las tres fases con el evaluador único (solo, boost sin core, boost con core); `fleet` admite cobertura, uptime, core uptime y cantidad de mineros con los límites existentes del dominio. Prueba de mezcla sintética PASS; no se atribuye a EOS una verificación de la mezcla. Los drones desplegados quedan limitados explícitamente al perfil All V validado (sin overrides inferiores); los demás perfiles devuelven unsupported-drone-profile hasta derivar sus habilidades. Resultado actualizado 58 Node focales / 274 globales PASS. Hash proyectado del comparador permanece idéntico. Próximo punto: conectar estos ciclos resueltos a entrenamiento/economía bajo el contrato B3–B6, sin activar el nuevo motor como vigente.
+
+## Integración canónica candidata G08 — 2026-11-25 (continuidad activa)
+
+Se mantiene OQ-008 OPEN. Agentes especializados trabajaron en propiedad de archivos separada: regresiones (Node heredados/Python y revisión de UI), persistencia (`omega-persistence.js`), integración (`omega-planner.js`). El Director integró las cuatro pestañas bajo `omega-product-view.js` en el build normal **solo montada en file/localhost**; `--omega-local` sigue siendo diagnóstico distinto. El `index.html` raíz no se sobrescribe y no hay commits ni publicación. Los perfiles independientes y el catálogo SDE se ampliaron con 60 skills/rangos/atributos, cantidades EFT de las nueve variantes ya documentadas (EE-601 incluido para inversión), volúmenes de carga y los efectos de drones derivados del SDE. Los escenarios de perfiles distintos del lote EOS conservan distinción entre evidencia SDE/sintética y certificación independiente. No se ejecutó de nuevo Pyfa.
+
+Integración local: `OmegaPlanner.run` conecta extracción, colas, producción por ventanas, economía, reproceso, Courier, escalado y cronología; `OmegaPersistence` conserva biblioteca y borrador separados del almacenamiento legado; escenario y resultados usan los mismos datos. La candidata admite grupos heterogéneos, perfil manual individual, perfil ESI actual en memoria, comparación de guardados, guardado de proyección, dos rutas comerciales, horarios/cobertura/core, elección manual/automática de vendedor con tasas explícitas, historial regional, Buyback y mercados no Jita mediante estación exacta resuelta por ESI público; sin inventar cotización para mercado no resuelto. No guarda credenciales ni amplía scopes. Las modificaciones del motor de referencia mantienen los resultados 76 PASS / 27 N/A, 544 métricas, 103 elegibilidad y el hash canónico previo (revalidar después de cada último ajuste). Se corrigieron aserciones heredadas obsoletas conservando contratos reales: mining-smoke, mining-price-flow, mining-types, ice-settings, test_modular_sources, test_shared_visual_i18n. Pruebas nuevas: planner, persistence, market y browser_omega_product_eos. Gate reproducible `tools/mining/omega_candidate_gate.py --browser`; suite Chromium heredada en copia aislada `tools/mining/omega_browser_regression.py --full`.
+
+Estado por bloque: B0 baseline y migración todavía deben cerrar inventario; B1 nueve capacidades y datos de referencia preservados, no certificar fit arbitrario ni Ore independiente inexistente; B2 gas/hielo y fases integrados; B3 cola SDE de perfiles hipotéticos y hitos integrada, pendientes SP parcial real de ESI y evolución de barcazas; B4 ruta comercial integrada local, cotización real no E2E, falta cerrar filtros y rutas de mercados/estructuras privados; B5 biblioteca/draft/respaldo/colisiones integrados, verificar importación y guardado de proyección E2E; B6 perfil actual ESI en memoria con degradación manual, no multipersonaje certificado; B7 cuatro tabs montadas en fuente canónica local; B8 métricas y comparación de rutas, pendiente ranking completo y desglose de cada grupo; B9 pasos y gráfico de flujo, pendiente evolución Barge→Exhumer certificada; B10 comparación A/B y sin booster, pendiente preservar snapshot histórico íntegro; B11 escala simple/avanzada y guardado de proyección, pendiente benchmark integrado y modalidad de nuevos personajes realista; B12 QA en progreso, revisión independiente de producto, sin publicar. No enviar paquete de certificación final hasta resolver gates obligatorios.
+
+Punto exacto de reanudación: finalizar suite Chromium heredada (logs .qa-previews/oqs-candidate-gate/browser-full.log), resolver cualquier fallo con evidencia y distinguir regresiones anteriores; después ejecutar gate final sobre últimas fuentes. Capturas deben ser revisadas en ambos temas e idiomas y mismas condiciones. Pendientes restantes enumerados arriba. No repetir los gates G05/G09 ni las observaciones históricas certificadas. El asesor conserva certificación final y OQ-008 abierto.
+
+### Checkpoint de ejecución por límite técnico — 2026-11-25
+
+Matriz canónica: [PLAN_OMEGA_PRODUCT_GATE_MATRIX.md](OQS/PLAN_OMEGA_PRODUCT_GATE_MATRIX.md) (en documentos OQS: ruta relativa local `PLAN_OMEGA_PRODUCT_GATE_MATRIX.md`). OQ-008 OPEN. La fuente canónica candidata integra perfiles manuales individuales y SP parciales, perfiles ESI guardados sin credenciales, biblioteca EFT de referencia, grupos heterogéneos, selección de vendedor y empates, cotizaciones públicas Jita/mercados por estación y región, historial 7D/30D, Buyback, recompra, Courier con colateral Jita Sell bruto, recuperación, ranking de venta directa, comparación A/B con recálculo histórico o snapshot de A compatible, proyección simple/avanzada y nueva desde perfil explícito, guardado separado y gráfica. No certifica ni activa fit personalizado no validado ni Ore convencional ausente; se conserva herramienta anterior. Revisión independiente detectó y se corrigió el selector de copia Skills y el nowrap de tabla móvil, sin desactivar pruebas. Último gate sin browser: 293/293 Node, 16/16 Python, 5/5 legacy, EOS 76 PASS/27 N/A, hash inalterado, benchmark 100 cuentas. Chromium previo candidato+diagnóstico PASS; suite global inicial 168/176, 7 focales reparadas PASS y ajuste C5c corroborado independientemente; suite global final pendiente. La revisión automática de autorización rechazó el lanzamiento final de Chromium por límite de cuota, no por seguridad y la acción no fue ejecutada. Se preservó el trabajo y se ejecutó el gate sin navegador, sin intentar eludir la revisión. Siguiente acción exacta: reanudar con los dos comandos de la matriz tras restablecimiento de cuota; no repetir Pyfa. No preparar paquete final hasta satisfacer gates y resolver bloqueos M01/M04/T03/A01. No commit, publicación o modificación LIVE.
+
+### Continuidad ampliada — 2026-11-25
+
+Matriz canónica y evidencias: [OQS/PLAN_OMEGA_PRODUCT_GATE_MATRIX.md](OQS/PLAN_OMEGA_PRODUCT_GATE_MATRIX.md), último bloque. T03/E03 E2E local PASS, 54 variantes mineras y tres apoyos derivados de 3724492 con 23/23 T1 + 54/54 Moon + 40/40 restantes gas/ice, matriz original 76 PASS/27 N/A conservada. 88 materiales y 72 recetas comprobados con SDE oficial vigente 3744011, versión independiente visible. OQ-012/013 nuevos defectos de ruta histórica, aislados, sin alterar Ventas por cuenta propia. OQ-008 OPEN, gate actual en curso; no publicar ni dar por aprobada nueva evidencia hasta revisión independiente. Punto exacto en MARKET_MOVES_EXECUTION_PLAN.md. No repetir EOS previamente aprobado.
+
+## Integración origin/main ↔ docs-handoff · Paso 06, documentación (2026-11-27, local, sin publicar)
+
+Rama `Fikolasty/integracion-06-docs` sobre `d7d2277` (Paso 05e). Solo documentación: `build.py`, `src/`, `tests/` y workflows sin cambios. `index.html` no se edita ni se incluye en ningún commit. Última LIVE sigue siendo **v1.0.235** (`47204b5`); no hubo push ni publicación.
+
+- **Unión de documentos (fila del Paso 06 del plan).** El texto de main se conserva entero y se añade el registro local de `329b2db` en este DSS, `SDD.md`, `HANDOFF_CSS_187.md`, `MARKET_MOVES_EXECUTION_PLAN.md` y `HANDOFF_APPRAISAL_200.md`; en estos dos últimos va como bloque etiquetado. También entran los docs solo locales no OQS y `HANDOFF.md`, y en `AGENTS.md` solo la preferencia del 2026-11-06. Los párrafos y secciones OQS quedan para el Paso 08 (D6). `CHANGELOG.md`, `CI_FAILURE.md` y `QA_STATUS.md` ganan main.
+- **D5, D14, D13 y D7, y mantenimiento del recorte de `build.py`:** [INTEGRATION_DECISIONS.md](INTEGRATION_DECISIONS.md).
+  - El build normal no lleva la candidata Plan Omega. `--omega-local` es idéntico al build de `38463aa` (comprobado con `cmp`).
+  - Las reglas `.omega-product*` y las 7 llamadas `window.mmOmegaSkills?.()` (en 6 líneas de `eve-sso.js`) quedan inertes; se quedan por decisión por defecto.
+  - El procesamiento de libros de `fetchPriceCore` se conserva, con su prueba diferencial frente a main.
+- **Pendientes de los Pasos 07–09 y trabajo posterior:** [INTEGRATION_PENDING.md](INTEGRATION_PENDING.md). Incluye un riesgo antes de publicar: los adjuntos Fuel Blocks no tienen autorización registrada para exponerse.
+- **Verificación en copias LF** (`git -c core.autocrlf=false archive`; `.qa-deps` y las referencias EOS del checkout original, solo lectura):
+  - T-syntax 5/5, T-py 33 OK sin omitidas, T-node 338/338, T-mining 8/8;
+  - T-build normal y `--omega-local` OK, con los greps de rebuild y el gate Python de build-site OK;
+  - Chromium focal 2/2 y completo 197/197 (834,975 s), sin omitidas.
+  - Mismas cifras que `d7d2277`. Con un `git archive` CRLF aparecen 6 fallos falsos, también en `d7d2277`.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+## Integración origin/main ↔ docs-handoff · Paso 07, workflows (2026-11-27, local, sin publicar)
+
+Rama `Fikolasty/integracion-07-workflows` sobre `e1d424b` (Paso 06d). Solo `.github/workflows/` y documentación de integración; `build.py`, `src/` y `tests/` sin cambios. `index.html` no se edita ni se commitea. Última LIVE sigue siendo **v1.0.235**; no hubo push, merge ni ejecución de Actions.
+
+- **CI (hallazgo 1 de la revisión del Paso 05):** `rebuild-market-moves.yml` construye el build normal y `--omega-local` e instala Playwright 1.56.0 / Chromium 141 antes de cualquier prueba. `candidate-plan.yml` queda sin tocar y dormido por decisión del propietario (Paso 07f): idéntico a `e1d424b`, solo se dispara en su rama de feature; su benchmark contra v1.0.165 está desfasado (pendiente ajeno a la integración). Referencias EOS/pyfa no versionadas: omitidas en CI (no PASS) y ejecutadas en local en el gate final del Paso 09. Pages recibe solo `index.html` normal y `.nojekyll`; el preview queda en `.qa-previews/` (ignorado). Las pruebas con referencias EOS/pyfa no versionadas se omiten en CI con su motivo (no PASS); un build ausente falla. Disparadores, `permissions` y secretos sin cambios. Detalle: [INTEGRATION_PENDING.md §2](INTEGRATION_PENDING.md).
+- **D8 provisional:** workflows alineados a 1.0.235 por decisión del propietario; número final en el Paso 09 ([INTEGRATION_DECISIONS.md §8](INTEGRATION_DECISIONS.md)).
+- **Emulación en copias LF** (`git -c core.autocrlf=false archive`, sin `.qa-previews` ni referencias; `.qa-deps`/`.qa-browsers` del checkout original sustituyen la instalación de Playwright, solo lectura):
+  - build-site y mining-check: todos los pasos `run` PASS (T-syntax 5/5, gate Python de build-site, T-mining).
+  - rebuild: builds normal (`a80dce15…` LF) y `--omega-local` (`b888e325…` LF, invariante con `38463aa`), T-py 33 (1 omitida por referencias), T-node 338/338, T-mining 8/8, Chromium focal 2/2 y completo 197 (193 PASS, 4 omitidas por referencias), `_site` correcto. Con referencias locales: T-py 33/33 y las 4 omitidas PASS (5/5 `browser_omega_product_eos`).
+  - candidate-plan: no se emula; restaurado sin cambios (Paso 07f).
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+## Integración origin/main ↔ docs-handoff · Paso 08, gobernanza OQS (2026-11-28, local, en staged, SIN commit)
+
+Rama `Fikolasty/integracion-08-oqs` sobre `c1a4fb8` (Paso 07f). Solo documentación y `tests/oqs-governance.test.cjs`; `build.py`, `src/`, el resto de `tests/` y los workflows no cambian. `index.html` no se edita ni se incluye. **D6:** los cambios quedan en staged, pendientes de la revisión previa del propietario; no hay commit, push, merge ni publicación. Última LIVE sigue siendo **v1.0.235**.
+
+- **Incorporado desde `329b2db`:** `docs/OQS/*`, `CLAUDE.md`, `oqs-governance`, las secciones OQS y «Continuidad permanente de Plan Omega» de `AGENTS.md`, y los párrafos OQS de este DSS, de `SDD.md`, del plan de ejecución y de `EVE_PRODUCT_DESIGN_PROTOCOL.md`. Sin eliminar líneas de main. Detalle, enlaces y escaneo de datos privados: [INTEGRATION_PENDING.md §3](INTEGRATION_PENDING.md).
+- **Verificación en copias LF** (`git -c core.autocrlf=false archive`; `.qa-deps`, `.qa-browsers` y las referencias EOS del checkout original, solo lectura):
+  - T-syntax 5/5, T-py 33 OK sin omitidas, T-node 342/342 (338 + 4 de `oqs-governance`), T-mining 8/8;
+  - T-build normal y `--omega-local` con los greps de rebuild y el gate Python de build-site OK. SHA-256 LF idéntico a `c1a4fb8`: `a80dce15…` y `b888e325…`;
+  - Chromium focal 2/2 y completo 197/197 (862,236 s), sin omitidas.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+## Integración origin/main ↔ docs-handoff · Paso 09, preparación final y gate local (2026-11-28, local, sin publicar)
+
+Rama `Fikolasty/integracion-09-gate-final` sobre `202024b` (Paso 08, commiteado tras la aprobación de D6 por el propietario). Este paso solo prepara: no hay push, merge ni ejecución de Actions. Última LIVE sigue siendo **v1.0.235** (`47204b5`).
+
+- **Versión final (D8, decisión del propietario): 1.0.236.** Alineada en `build-site.yml`, `mining-check.yml` y `rebuild-market-moves.yml` (13 apariciones), en la entrada `# v1.0.236` de `CHANGELOG.md` y en `index.html`. `candidate-plan.yml` sin tocar. Detalle: [INTEGRATION_DECISIONS.md §8](INTEGRATION_DECISIONS.md).
+- **Fuel Blocks:** `docs/FUEL_BLOCKS_INTEGRATION_PROPOSAL.md` retirada con `git rm` hasta que el propietario autorice su publicación (sigue en `329b2db`); se conserva `docs/FUEL_BLOCKS_PHASE1_AUDIT.md`. Adjuntos sin autorización, como en el Paso 06d. Detalle: [INTEGRATION_PENDING.md §4](INTEGRATION_PENDING.md).
+- **`index.html` 1.0.236 (D9):** `python build.py 1.0.236` en copia `git -c core.autocrlf=false archive`, normalizado a LF y commiteado: blob `fffa27742cf160733e600bcad0530261c6f10418`, 2.851.424 bytes, SHA-256 `c34888e7…`. Sin código Omega ejecutable (0 identificadores, hook, catálogo `omega.product.*` ni libro estricto de la candidata; quedan inertes 7 llamadas `window.mmOmegaSkills?.()` y 48 selectores `.omega-product*`). Frente al build normal 1.0.235 de la misma fuente (`a80dce15…`) solo cambian las 3 cadenas de versión; igual en `--omega-local`. Invariante: `--omega-local` 1.0.235 idéntico al build de `38463aa` (`b888e325…`).
+- **Gate local** en copia LF de `7e60a7d` (`.qa-deps`, `.qa-browsers` y las tres referencias EOS/pyfa del checkout original copiadas en solo lectura, SHA-256 iguales al original): T-syntax 5/5, T-py 33/33 sin omitidas (incluida `test_omega_library_groups`), T-node 342/342, T-mining 8/8, T-build normal y `--omega-local` con los `grep` de rebuild, `_site` y el gate Python de build-site OK (el build reconstruido coincide con el blob commiteado), Chromium focal 2/2 y completo 197/197 (964,074 s), sin omitidas (incluida `browser_omega_product_eos`). El primer T-node dio 341/342: la aserción de versión de `tests/c5c-plans.test.cjs` seguía en 1.0.235; corregida en `7e60a7d` y repetido el gate completo.
+- **Diferencias globales** frente a `329b2db`: 69 archivos en `d83becc` (incluido `INTEGRATION_PUBLISH_PLAN.md`); el recuento vigente está en la subsección de la revisión final, más abajo, cada uno justificado en el informe del Paso 09 (bloques de la integración, decisiones D2–D14 y exclusiones deliberadas). `origin/main` sigue en `47204b5` y es ancestro de la rama.
+- **Plan de publicación (solo documento):** [INTEGRATION_PUBLISH_PLAN.md](INTEGRATION_PUBLISH_PLAN.md). **Bloqueante:** el historial de la rama contiene los adjuntos y la propuesta de Fuel Blocks (añadidos en `8d99b30`, retirados después); subir la rama los publicaría. **Decisión del propietario: opción B.** Rama local `Fikolasty/publicar-1.0.236` con un solo commit, padre `47204b5` y el mismo árbol que la punta de la cadena; la cadena no se sube.
+- **Rutas personales (09g, decisión del propietario):** las 8 rutas con el usuario de Windows que añadía la integración (5 archivos, incluido `HANDOFF.md:250`) pasan a `'<ruta a python.exe>'` o `<ruta local>`; las de main no se tocan.
+- **Pendiente:** revisión independiente (D10, Codex) y verificaciones manuales del propietario (sección 1 del plan). Ningún push, merge ni ejecución de Actions en este paso.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+### Paso 09 · correcciones de la revisión independiente final D10 (2026-11-28, local, sin publicar)
+
+Revisión GPT-6.2-Sol sobre `6949133` (`Fikolasty/publicar-1.0.236`): **APROBADO CON CAMBIOS**, publicación bloqueada hasta cerrar P1-01 y P1-02. Correcciones en la cadena, cada defecto de código reproducido primero con una prueba que fallaba:
+
+- **P2-01 (09i):** `history30` devolvía `null` con `[null, …31 filas válidas]`, donde main da `{daily:300, avg30:100}`. Ventas perdía la liquidez, el aviso frente al promedio y la cadencia. `daily`/`avg30` vuelven a calcularse con el código y el modo de fallo de `47204b5`; los campos de calendario de la candidata pasan a `historyCalendar()`, que no puede afectarlos. Prueba diferencial `tests/history30-legacy-equivalence.test.cjs` con el código de main como oráculo: 31 casos fijos y 1.500 historiales generados (0/3 antes del arreglo, 3/3 después).
+- **P1-01 (09j):** `rebuild-market-moves.yml` fija el SHA-256 del `index.html` probado. Lo exige antes del commit del bot, tras el rebase, en la ruta sin commit, en `_site` y en la respuesta HTTPS. Aborta si main cambió `index.html` desde el checkout. Los cuatro `! grep` del workflow de `6949133` pasan a `if grep …; then exit 1; fi`, incluido el de `tk-track`, heredado de main e igual de enmascarado. Nota de la revisión v2: el commit 09j y una versión anterior de esta nota decían «cinco». Disparadores, permisos y secretos sin cambios. Evidencia: `tests/rebuild-index-pin.test.cjs` (4/5 fallan contra el workflow de `f6f69c9`, 5/5 con el nuevo) y `tools/ci/emulate_rebuild_publish.py`. El emulador reproduce 7/7 defectos con el workflow anterior; con el nuevo bloquea los 7 en su paso y los 3 casos positivos publican los bytes probados.
+- **P2-02 (09k):** tres pruebas Chromium sin red en `tests/browser_esi_settings.py`: sesión restaurada sin el permiso de skills, sesión renovada sin él y callback inicial rechazado. Cada una falla con su mutación. El caso manual del plan distingue el rechazo del callback de la sesión restaurada o renovada, que en real puede quedar NOT_RUN con esta evidencia sintética.
+- **`index.html` (09l):** regenerado en copia LF: blob `e232ffbac6fb844bd2166a7fa897a94afc97d082`, 2.851.988 bytes, SHA-256 `8a6d346f…`. Frente a `6949133:index.html` (`fffa2774…`) solo cambia el bloque `history30`/`historyCalendar`. Sin código Omega ejecutable. Versiones `VERSIONES OK`. La invariante «`--omega-local` = build de `38463aa`» se rompe por diseño con este cambio legítimo de `esi.js`. Referencia nueva: `--omega-local` 1.0.236 de `24a9a7a`, SHA-256 `b3d0cb75…`.
+- **P1-02 y P2-03 (09m):** [INTEGRATION_PUBLISH_PLAN.md](INTEGRATION_PUBLISH_PLAN.md) reescrito por fases:
+  - fallo antes de desplegar (Pages sin cambios) frente a fallo después (Pages cambiado, reversión inmediata);
+  - reversión con `git revert --continue` y comprobación de árbol igual al tag que detiene el avance; ensayada en repos desechables con tres casos;
+  - dos rutas para la prueba ESI real: localhost registrado en CCP o solo Pages;
+  - una orden explícita por acción remota;
+  - comandos con SHA para Git Bash;
+  - excepción del trailer `noreply` anotada.
+
+  Bajas P3-02 en [INTEGRATION_PENDING.md §5](INTEGRATION_PENDING.md).
+- **Diferencias globales frente a `329b2db`:** **76 archivos** (49 M, 16 A, 11 D): los 73 del revisor más `tests/history30-legacy-equivalence.test.cjs`, `tests/rebuild-index-pin.test.cjs` y `tools/ci/emulate_rebuild_publish.py`.
+- **Gate en copia LF de `24a9a7a`** (árbol de código final; 09m solo cambia documentación). `.qa-deps`, `.qa-browsers` y las tres referencias EOS/pyfa se copiaron en solo lectura, con SHA-256 iguales al original:
+  - T-syntax 5/5; T-py 33/33 sin omitidas; T-node **350/350** (342 + 3 + 5); T-mining 8/8;
+  - T-build normal y `--omega-local` OK, con los `grep` de rebuild, `_site` y el gate de build-site;
+  - emulación del workflow: todas las expectativas cumplidas;
+  - Chromium focal 2/2 y completo **200/200** (834,423 s; 197 + 3 nuevas), sin omitidas, con el `index.html` intacto antes y después.
+- **Rama de publicación:** `Fikolasty/publicar-1.0.236-v2`, commit único con padre `47204b5` y el árbol de la punta de la cadena. Su SHA no puede figurar en este árbol; está en el informe del Paso 09 y es el que debe aprobar la revisión D10 de la v2. `Fikolasty/publicar-1.0.236` queda congelada.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+### Paso 09 · correcciones de la revisión D10 de la v2 (2026-11-28, local, sin publicar)
+
+Revisión GPT-6.2-Sol sobre `1eb41c2` (`Fikolasty/publicar-1.0.236-v2`): **APROBADO CON CAMBIOS**, publicación bloqueada hasta cerrar P1-01, P1-02 y P1-03. Historial, Ventas, SSO y gate (200/200) verificados por el revisor. Correcciones, con la prueba escrita primero y fallando contra el estado anterior:
+
+- **P1-01 (09n), workflow.**
+  - **Defecto:** «Record failed build gate» hacía rebase de todo el `HEAD` del runner y lo empujaba, así que un commit de publicación ya rechazado llegaba a main con un `index.html` distinto del probado.
+  - **Corrección:** las dos rutas que escriben en main construyen **un único commit sobre el `origin/main` recién descargado**, en un índice privado y con `commit-tree` sobre ese padre. Solo puede tocar su lista explícita: `docs/QA_STATUS.md index.html` al publicar, `docs/CI_FAILURE.md` al registrar un fallo. Cada ruta comprueba el `index.html` (hash probado, o el de la punta remota en el registro) y empuja exactamente ese commit. Sin `git add`/`commit` del árbol, sin rebase ni `HEAD:main`.
+  - **Comprobación final:** un paso nuevo verifica que main conserva el `index.html` probado justo antes de subir el artefacto. Cubre la carrera de un push solo de HTML, que no dispara rebuild; la ventana residual hasta el despliegue queda en el plan.
+  - **P2-04:** el marcador de estilos se busca literal.
+  - **P2-05:** una actualización concurrente de `QA_STATUS.md` ya no bloquea. Si main cambia a exactamente el HTML probado, sigue deteniéndose (regla estricta, reintento).
+  - **Pruebas:**
+    - `tests/rebuild-index-pin.test.cjs`: 8 pruebas; fallan 5 con el workflow de `1eb41c2`.
+    - Emulador, 16 escenarios con invariantes sobre cada commit del bot y de fallo. Con el workflow de `1eb41c2` y `--expect-defects S4,S11,S13,S14,S15,S16` reproduce los 6 y los otros 10 pasan; con el nuevo, 16/16 en `D:\Git\bin\bash.exe` y en `/usr/bin/bash`.
+  - **Hallazgo propio:** el emulador de la v2 escribía los scripts en cp1252, así que el registro de fallo abortaba siempre en el emulador y ocultaba S4/S11. Ahora usa UTF-8, fija el PATH de los stubs dentro de cada script y `MSYS_NO_PATHCONV`.
+- **P1-02 (09o), plan, SHA.** Cada bloque que actúa en remoto exige `APPROVED_SHA` como dato externo, tomado del informe de revisión. Se detiene antes de actuar en estos casos:
+  - la variable falta o no es un SHA completo;
+  - la rama no resuelve **exactamente** a ese SHA (aunque otro commit tenga el mismo árbol y padre);
+  - main remoto no está en `47204b5` (tag, rama, main) o no contiene el SHA (reversión).
+
+  Usa `$APPROVED_SHA` en sus refspecs.
+- **P1-03 (09o), plan, versiones.** `head -1` con `pipefail` abortaba en Git Bash (`PIPESTATUS=255`). Ahora se usa `sed -n '1p'` y no quedan archivos temporales. Hay variante PowerShell, y cada bloque indica su shell.
+- **P2-06 (09o), plan, reversión.**
+  - un inventario de solo lectura separaba las rutas de la integración de los cambios ajenos;
+  - un bloque restauraba solo lo listado por el propietario en `restaurar.txt`;
+  - otro exigía el `index.html` de 1.0.235 y las rutas de la integración iguales al tag, salvo las de `conservar.txt`, conservando los cambios ajenos. (Todo ello se retiró en 09q y la reversión automática entera en 09t.)
+- **Baja-01:** reanudación con el tag ya en el remoto; bloques con SHA o `$TAG_SHA`, nunca `rama:ruta`; este recuento de `! grep` corregido.
+- **Ensayo literal (09o):** `tools/ci/rehearse_publish_plan.py` ejecuta los bloques marcados del plan sin modificarlos, en un clon y un `origin` desechables, con la conversión de rutas de Git Bash activa. Resultado: 49/49 casos como exige el plan, en `D:\Git\bin\bash.exe` + `pwsh` y en `/usr/bin/bash`. Incluye SHA correcto, vacío, sin fijar, truncado y otro con mismo árbol y padre; main avanzado; versión distinta en los dos shells; y reversión sin conflicto, con fusión automática, con conflicto real y con cambios ajenos en un archivo nuevo y en uno de la integración.
+- **`index.html`:** sin cambios de `src/` ni `build.py`, sigue siendo el blob `e232ffbac6fb844bd2166a7fa897a94afc97d082` (comprobado al regenerarlo).
+- **Gate:** copia LF del árbol final de código con `.qa-deps`, `.qa-browsers` y las tres referencias EOS/pyfa en solo lectura (SHA-256 iguales al original). T-syntax 5/5; T-py 33/33 sin omitidas; T-node **353/353** (350 + 3); T-mining 8/8; T-build normal y `--omega-local` OK (blob `e232ffba…`, preview `b3d0cb75…`). Emulador 16/16 con los dos Bash y `--expect-defects` contra `1eb41c2` con 6/6 reproducidos. Chromium focal 2/2 y completo **200/200** (612,750 s), sin omitidas, con el `index.html` intacto antes y después.
+- **Rama de publicación:** `Fikolasty/publicar-1.0.236-v3`. Su SHA está en el informe del Paso 09; las ramas `-1.0.236` y `-v2` quedan congeladas.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+### Paso 09 · correcciones de la revisión D10 de la v3 (2026-11-28, local, sin publicar)
+
+Revisión GPT-6.2-Sol sobre `41dedab` (`Fikolasty/publicar-1.0.236-v3`): **CON CAMBIOS**, publicación bloqueada por la reversión del plan. Integridad, workflow (16/16 y 6/6 defectos contra la v2) y gate (200/200) PASS según el revisor. Es la tercera ronda en la que un bloque se endurece y otro conserva el mismo defecto, así que esta vez el método cambia: **un checklist común como prueba**.
+
+- **Método (09p).**
+  - **Pruebas primero.** El ensayo `tools/ci/rehearse_publish_plan.py` incorpora primero cada caso del revisor y los del checklist. Contra el plan de la v3 da **52/137 PASS**:
+    - el bloque de subida de la reversión aceptaba un SHA truncado, una rama movida a un hermano, una reversión editada tras su aprobación, una reversión sin aprobar y una reversión con conflictos sin resolver;
+    - la restauración no se protegía ante nombres con corchetes;
+    - la falta de resolución para modificación/borrado;
+    - y un defecto nuevo: tag y rama subían aunque el `index.html` del SHA no fuera el probado.
+  - **Un encabezado literal en todos los bloques Git** (comprobaciones, tag, rama, main, vigilancia del bot y bloques de reversión). Contiene `set -euo pipefail` y `GIT_LITERAL_PATHSPECS=1`; exige `APPROVED_SHA` con `^[0-9a-f]{40}$`, resuelto exactamente a la rama de publicación y como único commit sobre `47204b5`; y exige el `index.html` probado. Todos los bloques salvo el de decisiones de conflicto llevan además la guarda de conflictos sin resolver. El ensayo comprueba que cada bloque contiene el encabezado carácter por carácter, la guarda y su shell, y que todo bloque que empuja está en el checklist.
+- **P1-02:** la subida de la reversión empujaba solo el SHA aprobado y registrado por el bloque anterior, sobre la punta de main registrada al empezar, y se detenía si algo cambiaba entretanto.
+- **P2-06a:** rutas literales en la restauración, limitada al inventario y a `restaurar.txt` (con `owner[ab].md`, `ownera.md` y `ownerb.md`, solo se borra `owner[ab].md`).
+- **P2-06b:** ante un conflicto, la reversión se detenía y listaba las rutas; un bloque aparte validaba todas las decisiones (`tag`, `conservar` o `borrar`) antes de aplicar ninguna.
+- **Simplificación:**
+  - archivos de trabajo de la reversión dentro de `.git` (fuera del árbol);
+  - el plan ya no da órdenes de borrado del tag ni de la rama remota (pendiente);
+  - lectura de blobs solo como `sha:index.html`, y `in_tree` (`git ls-tree`) para rutas con carpeta, que Git Bash convertiría en `sha:docs/…`.
+- **Ensayo literal:** **137/137** con `D:\Git\bin\bash.exe` + `pwsh` y con `/usr/bin/bash`.
+- **`index.html`:** sin cambios de `src/` ni `build.py`, sigue siendo el blob `e232ffbac6fb844bd2166a7fa897a94afc97d082`.
+- **Gate:** copia LF del árbol final con `.qa-deps`, `.qa-browsers` y las tres referencias EOS/pyfa en solo lectura (SHA-256 iguales al original). T-syntax 5/5; T-py 33/33 sin omitidas; T-node 353/353; T-mining 8/8; T-build normal y `--omega-local` OK (blob `e232ffba…`, preview `b3d0cb75…`). Emulador 16/16 con los dos Bash y 6/6 defectos contra `1eb41c2`. Chromium focal 2/2 y completo **200/200** (859,332 s), sin omitidas, con el `index.html` intacto antes y después.
+- **Rama de publicación:** `Fikolasty/publicar-1.0.236-v4`. Su SHA está en el informe del Paso 09; `-1.0.236`, `-v2` y `-v3` quedan congeladas.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+### Paso 09 · reversión simplificada tras la revisión D10 de la v4 (2026-11-28, local, sin publicar)
+
+Revisión GPT-6.2-Sol sobre `1a9856c`: **CON CAMBIOS**. Integridad, workflow y gate local en PASS. Dos P1 en la reversión:
+- el bloque de comprobación de la reversión certificaba cambios ajenos: un commit local fuera de `restaurar.txt`, un renombre que ocultaba un borrado y un archivo preparado por accidente;
+- la subida comprobaba main y empujaba en dos operaciones, así que una inyección entre ambas acabó subiendo sobre otra punta.
+
+Dos P2: checklist sin inventario de bloques sin marcador, y un recorrido que dejaba `pages.html` o los scripts en el checkout, lo que bloqueaba la reversión.
+
+**Decisión de diseño del propietario (cuarta ronda, no se discute):** simplificar y fallar cerrado en lugar de endurecer más.
+- **Reversión (09q).**
+  - Desaparecen los bloques de reversión por fases.
+  - La preparación de la reversión solo actuaba desde `APPROVED_SHA` o desde una publicación registrada por un bloque que clasificaba los commits del bot por su aspecto (retirado en 09s). Hacía `git revert` de lo publicado y exigía un árbol **idéntico** al del tag y el `index.html` de 1.0.235.
+  - La subida repetía esas comprobaciones y usaba `git push --force-with-lease`: comparación atómica, nunca un force a secas.
+  - Cualquier otro estado se detiene con «REVERSIÓN MANUAL con el propietario».
+- **Tag, rama y main:** misma lógica y mismo checklist. Solo cambia el nombre de la rama de publicación y el bloque `tag` gana la reanudación (tag remoto correcto ya existente: lo confirma sin tocarlo).
+- **Checklist:**
+  - el ensayo inventaría las 15 fences del plan (``` y `~~~`, con o sin marcador);
+  - exige el encabezado y la guarda literales en los 8 bloques Git;
+  - exige solo lectura en las 5 excepciones declaradas (`show`, `hash-object` sin `-w`, `rev-parse`);
+  - exige `git push` solo en `tag`, `rama`, `main` y la subida de la reversión, y las copias `text` del encabezado idénticas;
+  - **8 mutaciones** (las dos del revisor y seis más) son rechazadas.
+- **Aprendizaje conservado como pruebas (85/85 con `D:\Git\bin\bash.exe` + `pwsh` y con `/usr/bin/bash`):**
+  - **Carrera entre comprobación y push:** la misma inyección `BASH_ENV` del revisor es rechazada por el lease. Un control con push normal cae en la trampa, lo que demuestra que la prueba es real.
+  - **Archivo preparado por accidente:** lo detiene la guarda del índice. Sin esa guarda, lo detiene la igualdad de árbol (control de defensa en profundidad).
+  - **Archivos ajenos sin seguimiento** en el checkout (diagnóstico de Pages, script guardado en la raíz): no bloquean y no entran en la reversión.
+  - **Se detiene:** publicación sin registrar, commit ajeno posterior, `CI_FAILURE.md`, registro de otra punta, preparación caducada, manipulada o de otro `APPROVED_SHA`, conflictos sin resolver en los 6 bloques Git ejecutables y entradas incorrectas de `APPROVED_SHA`.
+- **`index.html`:** sin cambios de `src/` ni `build.py`, sigue siendo el blob `e232ffbac6fb844bd2166a7fa897a94afc97d082`.
+- **Gate:** copia LF del árbol final con `.qa-deps`, `.qa-browsers` y las tres referencias EOS/pyfa en solo lectura (SHA-256 iguales al original). T-syntax 5/5; T-py 33/33 sin omitidas; T-node 353/353; T-mining 8/8; T-build normal y `--omega-local` OK (blob `e232ffba…`, preview `b3d0cb75…`). Emulador 16/16 con los dos Bash y 6/6 defectos contra `1eb41c2`. Chromium focal 2/2 y completo **200/200** (577,578 s), sin omitidas, con el `index.html` intacto antes y después.
+- **Rama de publicación:** `Fikolasty/publicar-1.0.236-v5`. Su SHA está en el informe del Paso 09; `-1.0.236`, `-v2`, `-v3` y `-v4` quedan congeladas.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+### Paso 09 · checklist por contenido y plan reorganizado (2026-11-28, local, sin publicar)
+
+Misma decisión de diseño del propietario: la reversión solo cubre el caso limpio. En esta ronda (09r):
+
+- **Checklist por contenido.**
+  - El ensayo descubre todo bloque de código del plan que ejecute `git <subcomando>`, con o sin marcador y en cualquier lenguaje.
+  - Cada uno debe empezar por el encabezado común y la guarda de conflictos, o figurar en `EXCEPTIONS`, la lista explícita del propio test: 6 bloques de solo lectura identificados por el SHA-256 de su contenido, con su justificación (versiones en Git Bash y PowerShell, `esi-local`, `pages` y las dos copias `text` del encabezado).
+  - Una excepción no puede ejecutar comandos que cambien estado, y una excepción editada deja de valer.
+  - `git push` solo en `tag`, `rama`, `main` y la subida de la reversión.
+  - Diez mutaciones rechazadas. Con dos copias mutadas en disco (un bloque Git sin marcador y un bloque con una línea quitada), `--checklist-only --plan` sale con 1.
+- **Pages:** un solo bloque `pages` (antes dos) que descarga a `mktemp -d` y la borra con `trap`. El ensayo, con `curl` simulado, comprueba con los tres resultados posibles que no queda nada en el árbol (incluidos los archivos sin seguimiento), en `.git` ni en la carpeta temporal.
+- **Usabilidad:** plan reorganizado en torno a una tabla de recorrido de 11 pasos (qué, bloque, shell, orden del propietario, línea final esperada). Menos bloques: `comprobar` sustituye a `seccion0` y `previas`. Quedan 7 bloques Git y 4 de solo lectura.
+- **Reversión manual:** INTEGRATION_PENDING §4 recoge qué debe reunir el propietario antes de decidir:
+  - qué sirve Pages;
+  - qué commits ajenos hay y qué tocan (`--no-renames`);
+  - si tocan archivos de la integración o `index.html`;
+  - estado de CI;
+  - qué hay que conservar.
+
+  También recoge las opciones.
+- **Ensayo:** 90/90 con `D:\Git\bin\bash.exe` + `pwsh` y con `/usr/bin/bash`.
+- **Sin cambios** en `src/`, `tests/`, `build.py`, `.github/` ni `index.html` (blob `e232ffba…`) desde `41dedab`.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+### Paso 09 · SHA del bot aportado por el propietario, tras la revisión D10 de la v5 (2026-11-29, local, sin publicar)
+
+Revisión D10 de la v5 (`8d48064`): CON CAMBIOS. P1: el plan registraba como commit del bot un commit humano que solo editaba `docs/QA_STATUS.md` y permitía revertirlo. En esta ronda (09s), por decisión del propietario, la reversión automática pasó a exigir el SHA exacto del commit del bot, aportado por el propietario y verificado por padre, identidad, asunto y archivos. **Ese mecanismo se retiró entero en 09t** (sección siguiente). De esta ronda siguen vigentes:
+
+- **Recorrido:** cada push no confirmado dice `DETENERSE: INCIERTO …`; `export APPROVED_SHA=` se explica sin `<…>`; el paso 3 deja la prueba ESI de la ruta (b) para el final.
+- **Tag:** reanudado en un checkout sin el tag, `tag` lo trae (`git fetch origin tag …`); `main` exige el tag local y el remoto antes del push.
+- **INTEGRATION_PENDING:** etiquetas de fases retiradas eliminadas; «Reversión manual» fija una punta `M`, lee siempre `$M` (también `CI_FAILURE.md`), comprueba si contiene `APPROVED_SHA` y separa lo que toca cada commit del efecto neto.
+- **Ensayo:** 121/121 con los dos Bash; gate local en PASS. Rama `Fikolasty/publicar-1.0.236-v6`, congelada.
+
+### Paso 09 · sin reversión automática tras la revisión D10 de la v6 (2026-11-29, local, sin publicar)
+
+Revisión D10 de la v6 (`a4197bf`): CON CAMBIOS. Todos los hallazgos estaban en la reversión automática y en el checklist de Markdown:
+- P1-01: un commit humano que copia la identidad del bot pasaba los tres bloques de reversión;
+- P1-02: dos fences anidadas válidas en CommonMark (dentro de dos citas, y abierta en una lista) pasaban el checklist;
+- P2-01: se aceptaba un supuesto commit del bot sin cambios;
+- P2-02: la guarda de archivos sin seguimiento dependía de `status.showUntrackedFiles`;
+- P2-03: instrucciones del recorrido incompatibles tras una salida incierta.
+
+**Decisión del propietario tras seis rondas: cerrar el bucle simplificando.** En esta ronda (09t):
+
+- **Se elimina la reversión automática:** los tres bloques, el SHA del bot y sus casos del ensayo y del checklist. El plan tiene una sección corta «Si algo sale mal»:
+  - no ejecutar nada más;
+  - el estado de referencia es el tag `rollback/pre-1.0.236` (`47204b5`);
+  - la reversión se hace en vivo, asistida por un agente y solo con orden explícita del propietario: `git revert` del commit publicado (y del del bot si lo hubo) y comprobación de que el árbol es igual al del tag. Si no lo es, se para. Se sube con un push normal, nunca con force ni sin orden;
+  - antes, se reúnen los datos de «Reversión manual» (INTEGRATION_PENDING).
+- **Riesgo residual aceptado:** la reversión es asistida y manual, con el tag como referencia. La suplantación deliberada de la identidad del bot no se cubre: el repositorio tiene un solo propietario con escritura, que se verifica en Settings → Collaborators (nuevo punto en la sección 1 del plan).
+- **Se mantienen** `comprobar`, `versiones` (Git Bash y PowerShell), `esi-local`, `tag`, `rama`, `main` y `pages`, con su checklist, y el emulador del workflow. El encabezado común pierde la variable de los archivos de reversión.
+- **Formato estricto (pruebas primero):**
+  - solo bloques de nivel superior: tres acentos graves en la columna 0 con `sh`, `powershell` o `text`, cerrados por tres acentos graves en la columna 0;
+  - el checklist rechaza cualquier otra valla: con sangría, en cita o lista, de virgulillas, de cuatro o más, anidada, sin cerrar, con espacios detrás u otro lenguaje;
+  - también rechaza las órdenes Git fuera de los bloques (también tras marcas de cita o lista) y el HTML.
+
+  Con 16 mutaciones fuera del repositorio, entre ellas los dos casos anidados del revisor, el checklist de la v6 aceptaba 12; el nuevo las rechaza todas. Un parser CommonMark (markdown-it, de `.qa-deps`, solo lectura) confirma que el plan tiene 10 bloques, todos de nivel 0.
+- **Recorrido:**
+  - orden de diagnóstico único, con `INCIERTO` primero;
+  - salida esperada como prefijo («Debe empezar por»);
+  - órdenes copiables con nombre concreto (`bash ~/mm-bloques/comprobar.sh`);
+  - `tag` y `rama` piden comprobar el remoto antes de repetir.
+- **Referencias retiradas:** el checklist rechaza en el plan cualquier mención a la maquinaria de reversión retirada o a etiquetas de fases antiguas. INTEGRATION_PENDING y este DSS las reformulan en términos neutros.
+- **Sin cambios** en `src/`, `tests/`, `build.py`, `.github/` ni `index.html` (blob `e232ffba…`) desde `41dedab`.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.
+
+### Paso 09 · permiso del bot y checklist por clases de contenido, tras la revisión D10 de la v7 (2026-11-29, local, sin publicar)
+
+Revisión D10 de la v7 (`142d477`): CON CAMBIOS. Última ronda de correcciones, limitada a lo que el informe marca «antes de publicar». En esta ronda (09u):
+
+- **P1-01, permiso del bot.**
+  - El plan comprobaba el push del propietario, pero no el de `github-actions[bot]` con el token del workflow. En un remoto desechable del revisor, el push del propietario avanzó main, el del bot fue rechazado y el paso de publicación falló: main nuevo y Pages sin desplegar.
+  - Ahora la sección 1, punto 4, y el paso 7 del recorrido, antes de avanzar main, piden comprobar en GitHub:
+    - protección de rama y rulesets sobre `main`;
+    - Workflow permissions en «Read and write permissions», contrastado con el bloque `permissions:` del workflow, que no cambia;
+    - Pages desde GitHub Actions;
+    - el entorno `github-pages` abierto a `main`.
+
+    Si algo no coincide: DETENERSE antes de avanzar main.
+  - El bloque opcional `permisos-bot` (solo lectura, `gh api`) dice `PERMISOS BOT OK` solo si todo coincide, e `INCIERTO` en cualquier otro caso, también si `gh` falla.
+  - La sección 4 documenta el síntoma como fallo antes de desplegar.
+  - **Ensayo:**
+    - un hook `pre-receive` en el remoto desechable rechaza los commits del bot;
+    - `main` publica igualmente;
+    - el paso «Publish generated index» del workflow, ejecutado literal, falla con cuatro rechazos y `Unable to publish after four non-destructive retries`, sin `published=true` y con main en `APPROVED_SHA`;
+    - el ensayo comprueba que la sección 4 documenta esas mismas señales;
+    - `permisos-bot` se ejecuta con respuestas simuladas en 10 casos: 2 OK y 8 INCIERTO.
+- **P2-01, checklist (pruebas primero).**
+  - 17 mutaciones fuera del repositorio: las 6 del revisor (asignación de entorno, `cd … &&`, `"git"`, `div`/`samp`, `div` alrededor de una valla, código indentado sin Git) y 11 más (comentarios y marcadores sueltos, `br`, citas, Git de escritura u opciones globales en código en línea, bloques no revisados). El checklist de la v7 las aceptaba todas; el nuevo las rechaza todas, y siguen rechazadas las 16 de 09t.
+  - **Más estricto, no más listo:**
+    - cada bloque fijado por SHA-256, con lista blanca de subórdenes Git por bloque y su marcador en la línea anterior;
+    - fuera de los bloques: sin HTML (el signo menor solo en código en línea, salvo los marcadores), sin citas ni sangrías, y Git solo en código en línea con `ls-remote`, `remote`, `show` o `rev-parse`.
+
+    La tabla de CI del plan pasa a lista para no necesitar `br`. markdown-it (solo lectura) cuenta 11 bloques de nivel 0, y sus 9 bloques HTML son los marcadores.
+- **§4:** solo lecturas durante el diagnóstico; reversión de más nuevo a más antiguo; parada si la punta remota cambió. INTEGRATION_PENDING indica no seguir si la punta fijada cambió.
+- **No corregido** (no bloqueante según el informe; anotado en INTEGRATION_PENDING): tag ligero preexistente (P2-02), comparación de árbol en `rama`/`main` y `push.followTags` (P2-03).
+- **Ensayo:** 112/112 con `D:\Git\bin\bash.exe` + `pwsh` y con `/usr/bin/bash`.
+- **Sin cambios** en `src/`, `tests/`, `build.py`, `.github/` ni `index.html` (blob `e232ffba…`) desde `41dedab`.
+- **ESI/SSO real: NOT_RUN/BLOCKED** hasta la prueba manual del propietario.

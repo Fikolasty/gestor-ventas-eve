@@ -1,5 +1,9 @@
 # EVE Online — Product Design & Engineering Protocol
 
+## Integración de calidad OQS v1.0 (aprobación institucional local, 2026-11-25)
+
+Complementar obligatoriamente las fases existentes con Definition of Ready y criterios de aceptación antes de editar, evaluación por riesgo, evidencia con estados verificables, Andon acotado y certificación independiente. Usar [constitución OQS](OQS/CHARTER.md), [aplicación Market Moves+](OQS/MARKET_MOVES_IMPLEMENTATION.md) y [registro de defectos](OQS/QUALITY_LEDGER.md). Los gates visuales, técnicos, financieros, seguridad y publicación preexistentes conservan plena vigencia. La aprobación institucional local no certifica resultados individuales ni autoriza publicar esta reforma.
+
 > **Instrucciones permanentes para la IA que desarrolla este proyecto.**
 > Versión inicial: 1.0 · Idioma de colaboración: español · Idiomas del producto: español e inglés.
 

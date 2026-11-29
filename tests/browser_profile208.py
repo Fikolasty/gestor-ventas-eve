@@ -49,6 +49,10 @@ class ProfileTests(unittest.TestCase):
     p.set_viewport_size({'width':width,'height':1100});geometry=[]
     for light in [False,True]:
      p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+     p.evaluate('scrollTo(0,0)')
+     brand=p.locator('header.top .brand-wordmark')
+     self.assertEqual(brand.inner_text(),'Market Moves+')
+     self.assertTrue(brand.evaluate('el=>{const r=el.getBoundingClientRect();return r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth && el.scrollWidth<=el.clientWidth+1}'),(lang,width,light))
      self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lang,width,light))
      geometry.append(p.locator('#eveAccessPanel').evaluate('e=>[...e.querySelectorAll("h3,h4,p,button,.eve-access-state")].filter(e=>e.getBoundingClientRect().width).map(e=>{const r=e.getBoundingClientRect();return[r.x+scrollX,r.y+scrollY,r.width,r.height]})'))
      if width==1440 and lang=='es':p.locator('#eveAccessPanel').screenshot(path=str(OUT/f'profile208-connected-{lang}-{width}-{"light" if light else "dark"}.png'))

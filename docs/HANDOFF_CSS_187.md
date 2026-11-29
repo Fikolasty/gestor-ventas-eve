@@ -92,3 +92,7 @@ El primer CI detuvo Pages por el tamaño de los encabezados del listado. La corr
 Última LIVE v1.0.190, publicada el 2026-11-04. Corrección Fiko `39f25c0a`, compilado `d37ff5e2`, cuatro Actions correctas y 136/136 Chromium. Pages `41809840998`. HTML público, local y GitHub idénticos, 2.595.013 bytes y blob `4385e84a19b80905eefb7ff5b5216f638edff3e5`. El cierre del DSS sustituye todos los estados candidatos y pendientes de esta entrega.
 
 Para retomar en otro chat: «Continúa Market Moves+ desde v1.0.190 LIVE. Revisa AGENTS.md, DSS y HANDOFF_CSS_187.md. Las gavetas de Ventas y la copia del listado ya están publicadas. Verifica HEAD/main antes de retomar la auditoría incremental CSS».
+
+El último preview propone Elige tu plan continuo, divisores en el resumen de ruta y mayor ancho para Item. Está documentado al final del DSS y requiere revisión del propietario antes de pasar a las fuentes. La última LIVE sigue siendo v1.0.190.
+
+La propuesta r9 deja Distribución y destinos como único panel inferior. Conservar en Análisis la copia del neto y las advertencias condicionales de Tu resultado. Ver el DSS antes de implementar.

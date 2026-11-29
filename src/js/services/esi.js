@@ -82,21 +82,50 @@ function pctPrice(list,frac){
   return val/acc;
 }
 async function jitaBook(id){
-  const buys=[],sells=[],regionalBuys=[],regionalSells=[];
+  return marketBook(id,FORGE,JITA44,false);
+}
+async function marketBook(id,region,station,requireComplete=true){
+  const buys=[],sells=[],regionalBuys=[],regionalSells=[],seenOrders=new Set();
   const take=arr=>{if(!Array.isArray(arr))return;arr.forEach(o=>{
+      if(requireComplete&&(!o||typeof o!=='object'||!Number.isFinite(o.price)||o.price<=0||
+          !Number.isSafeInteger(o.location_id)||o.location_id<=0||!Number.isSafeInteger(o.volume_remain)||o.volume_remain<0||
+          typeof o.is_buy_order!=='boolean'||(Object.hasOwn(o,'min_volume')&&(!Number.isSafeInteger(o.min_volume)||o.min_volume<1))||
+          !Number.isSafeInteger(o.order_id)||o.order_id<=0))throw Error('Invalid order book row');
+      // Strict books (owner decision D12): every row must carry a positive order_id. A cache
+      // expiring between pages can repeat an order and inflate depth, so a repeat fails the book.
+      if(requireComplete){if(seenOrders.has(o.order_id))throw Error('Duplicate order in order book');seenOrders.add(o.order_id);}
       if(typeof o.price!=='number'||!(o.volume_remain>0))return;
       const item={p:o.price,v:o.volume_remain,min:o.min_volume||1};
       (o.is_buy_order?regionalBuys:regionalSells).push(item);
-      if(o.location_id===JITA44)(o.is_buy_order?buys:sells).push(item);
+      if(o.location_id===station)(o.is_buy_order?buys:sells).push(item);
     });};
-  const url=pg=>'/markets/'+FORGE+'/orders/?order_type=all&type_id='+id+'&page='+pg;
+  const url=pg=>'/markets/'+region+'/orders/?order_type=all&type_id='+id+'&page='+pg;
   // v105: la 1ª página dice cuántas hay (X-Pages); las demás (máx. 10) se piden en paralelo
-  const r1=await esiFetch(url(1));let pages=parseInt(r1.headers.get('X-Pages')||'1',10)||1;
+  const r1=await esiFetch(url(1)),rawPages=r1.headers.get('X-Pages'),snapshot=r1.headers.get('Last-Modified');
+  if(requireComplete&&rawPages!=null&&!/^[1-9]\d*$/.test(rawPages))throw Error('Invalid order book page count');
+  // D12: a strict book must identify its snapshot; without Last-Modified the pages cannot be proven coherent.
+  const snapshotKnown=v=>typeof v==='string'&&v.trim()!=='';
+  if(requireComplete&&!snapshotKnown(snapshot))throw Error('Order book snapshot unavailable');
+  let pages=parseInt(rawPages||'1',10)||1;
   const a1=await r1.json();take(a1);
-  if(pages===1&&Array.isArray(a1)&&a1.length>=1000)pages=2;
+  if(requireComplete&&(!Array.isArray(a1)||(!r1.headers.get('X-Pages')&&a1.length>=1000)))throw Error('Order book coverage unavailable');
+  // Legacy heuristic only: a strict book trusts the validated explicit X-Pages count.
+  if(!requireComplete&&pages===1&&Array.isArray(a1)&&a1.length>=1000)pages=2;
+  if(requireComplete&&pages>10)throw Error('Order book exceeds validated page limit');
   if(pages>1){
     const rest=[];
-    for(let pg=2;pg<=Math.min(pages,10);pg++)rest.push(esiFetch(url(pg)).then(r=>r.json()).then(take));
+    for(let pg=2;pg<=Math.min(pages,10);pg++)rest.push(esiFetch(url(pg)).then(async r=>{
+      const data=await r.json();
+      if(requireComplete){
+        const count=r.headers.get('X-Pages');
+        if(!Array.isArray(data))throw Error('Invalid order book page');
+        if(count!=null&&(!/^[1-9]\d*$/.test(count)||Number(count)!==pages))throw Error('Order book page count changed');
+        const modified=r.headers.get('Last-Modified');
+        if(!snapshotKnown(modified))throw Error('Order book snapshot unavailable');
+        if(modified!==snapshot)throw Error('Order book pages from different snapshots');
+      }
+      take(data);
+    }));
     // A failed secondary page must not silently turn an incomplete order book
     // into a valid-looking quote. Wait for every in-flight page, then report it.
     const settled=await Promise.allSettled(rest);
@@ -112,16 +141,34 @@ async function jitaBook(id){
   if(buy!=null&&buyP5&&buy>2*buyP5){flags.push({k:'outBuy',p:buy});buyCap=2*buyP5;buy=buyP5;}
   // v1.0.45: topBuy/topSell = mejor compra y venta más barata de Jita 4-4 tal cual (como Janice), solo para la Tasación.
   return{buy,sell,buys:buys.slice(0,400),buyCap,flags,top:sells.slice(0,20).map(o=>({p:o.p,v:o.v})),topBuy:buys.length?buys[0].p:null,topSell:sells.length?sells[0].p:null,
+    eligibleTopBuy:open.length?open[0].p:null,buyDepth:open[0]?open.filter(o=>o.p===open[0].p).reduce((n,o)=>n+o.v,0):null,
+    sellDepth:sells[0]?sells.filter(o=>o.p===sells[0].p).reduce((n,o)=>n+o.v,0):null,
     regionBuy:regionalBuys.length?Math.max(...regionalBuys.map(o=>o.p)):null,
     regionSell:regionalSells.length?Math.min(...regionalSells.map(o=>o.p)):null};
 }
-async function history30(id){
+async function history30(id,region=FORGE){
+  let arr,legacy;
   try{
-    const arr=await (await esiFetch('/markets/'+FORGE+'/history/?type_id='+id)).json();
-    if(!Array.isArray(arr)||!arr.length)return{daily:0,avg30:null};
+    arr=await (await esiFetch('/markets/'+region+'/history/?type_id='+id)).json();
+    // P3: an empty history keeps daily 0 and exposes every average/date field as null, never undefined.
+    if(!Array.isArray(arr)||!arr.length)return{daily:0,avg30:null,avg7:null,avg30Calendar:null,lastDate:null};
+    // D10 P2-01: daily/avg30 are main's contract (47204b5), computed with the same code and failing the
+    // same way; the calendar fields below can never change them (tests/history30-legacy-equivalence).
     const last=arr.slice(-30),vol=last.reduce((a,d)=>a+(d.volume||0),0);
-    return{daily:vol/30,avg30:vol>0?last.reduce((a,d)=>a+d.average*d.volume,0)/vol:null};
+    legacy={daily:vol/30,avg30:vol>0?last.reduce((a,d)=>a+d.average*d.volume,0)/vol:null};
   }catch(e){return null;}
+  return{...legacy,...historyCalendar(arr)};
+}
+function historyCalendar(arr){
+  // Plan Omega calendar windows: anomalous rows are skipped and any failure leaves these fields null.
+  try{
+    const valid=arr.filter(d=>d&&typeof d==='object'&&typeof d.date==='string'&&Number.isFinite(Date.parse(d.date))&&
+      Number.isFinite(d.average)&&Number.isFinite(d.volume)&&d.volume>0);
+    const cutoff=days=>Date.now()-days*86400e3;
+    const weighted=days=>{const rows=valid.filter(d=>Date.parse(d.date)>=cutoff(days));const quantity=rows.reduce((n,d)=>n+d.volume,0);
+      const value=quantity>0?rows.reduce((n,d)=>n+d.average*d.volume,0)/quantity:null;return Number.isFinite(value)?value:null;};
+    return{avg7:weighted(7),avg30Calendar:weighted(30),lastDate:valid.map(d=>d.date).sort().at(-1)||null};
+  }catch(e){return{avg7:null,avg30Calendar:null,lastDate:null};}
 }
 let ccp=null; // average_price remains the parser's reference, never adjusted_price.
 let ccpAdjusted={},ccpQueriedAt=null,ccpWait=null;

@@ -22,25 +22,20 @@ jobs:
     if: github.ref == 'refs/heads/main'
     outputs:
       publishable: ${{ steps.publish_site.outputs.published }}
+      index_sha256: ${{ steps.build_site.outputs.index_sha256 }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: true
-      - name: Source assembly and JavaScript syntax tests
-        id: source_checks
-        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Finance math regression tests
-        id: finance_checks
-        run: node --test tests/*.test.cjs
       - name: Build single-file app
         id: build_site
         run: |
-          python3 build.py 1.0.235
+          python3 build.py 1.0.236
           test -s index.html
           grep -q 'EVE7 theme ownership' index.html
           grep -q 'Login' index.html
-          grep -q 'v1.0.235' index.html
+          grep -q 'v1.0.236' index.html
           grep -Fq 'B.21 v1.0.158' index.html
           grep -Fq 'id="pkOverviewContent"' index.html
           grep -Fq 'id="pkInsightsContent"' index.html
@@ -48,19 +43,32 @@ jobs:
           grep -Fq 'id="stepDrawerTotal"' index.html
           grep -Fq 'class="mm-extra-drawer-body"' index.html
           grep -Fq 'class="hero-referral-offer" data-i18n="referral.freeSp">1,000,000 SP GRATIS</span>' index.html
-          ! grep -Fq 'class="tk-track"' index.html
-          ! grep -q '/\\*__STYLE_SOURCES__\\*/' index.html
-      - name: Legacy EVE market, mining and skills regressions on assembled sources
-        id: domain_checks
+          # Negative checks fail explicitly: under bash -e a negated command never stops the step.
+          if grep -Fq 'class="tk-track"' index.html; then echo "::error::retired tk-track markup in index.html"; exit 1; fi
+          if grep -Fq '/*__STYLE_SOURCES__*/' index.html; then echo "::error::unresolved style marker in index.html"; exit 1; fi
+          # D10 P1-01: pin the exact bytes that the following QA steps test. Every later step that
+          # commits, rebases, stages or verifies the public site compares against this hash.
+          tested_sha256="$(sha256sum index.html | cut -d' ' -f1)"
+          test -n "$tested_sha256"
+          echo "index_sha256=$tested_sha256" >> "$GITHUB_OUTPUT"
+          echo "TESTED_INDEX_SHA256=$tested_sha256" >> "$GITHUB_ENV"
+          echo "Pinned index.html sha256 $tested_sha256"
+      # D5: the Plan Omega candidate exists only in the --omega-local preview. Tests that
+      # need it read .qa-previews/omega-local.html (git-ignored). It is never committed,
+      # uploaded or published; Pages receives only the normal index.html built above.
+      - name: Build Plan Omega local preview for tests (not published)
+        id: build_omega_preview
         run: |
-          node tests/mining-smoke.cjs
-          node tests/mining-types.cjs
-          node tests/ice-settings.cjs
-          node tests/mining-price-flow.cjs
-          node tests/trading-unit-prices.cjs
-          node tests/market-scenarios.cjs
-          node tests/financial-accounting.cjs
-          node tests/skills-integration.cjs
+          normal_sha="$(sha256sum index.html)"
+          python3 build.py 1.0.236 --omega-local
+          test -s .qa-previews/omega-local.html
+          git check-ignore -q .qa-previews/omega-local.html
+          echo "$normal_sha" | sha256sum -c --quiet -
+          if grep -Fq 'window.mmOmegaSkills=' index.html; then echo "::error::Plan Omega hook in the normal index.html"; exit 1; fi
+          grep -Fq 'window.mmOmegaSkills=' .qa-previews/omega-local.html
+      # Python test discovery imports Playwright (tests/test_omega_library_groups.py), so it
+      # is installed before any test_*.py run. playwright==1.56.0 pins Chromium 141
+      # (build 1194), the same pair used by local QA.
       # Browser binaries are expensive to download on each short source commit.
       # Cache downloads without skipping the OS libraries required by fresh runners.
       - name: Restore cached Chromium and pip wheels
@@ -81,9 +89,33 @@ jobs:
           else
             python3 -m playwright install chromium --with-deps
           fi
+      # EOS/pyfa reference batches (.qa-previews/omega-*) are local, unversioned QA data.
+      # Tests that need them are skipped in CI with their reason (unittest SkipTest): a skip
+      # does not fail the job and does not count as PASS. A missing build is never skipped:
+      # the two build steps above fail first, and tests/omega_build.py raises if it is absent.
+      - name: Source assembly and JavaScript syntax tests
+        id: source_checks
+        run: |
+          echo "::notice title=EOS/pyfa references::Unversioned EOS/pyfa reference data is not in Git; tests that need it are skipped in CI (not PASS)."
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Finance math regression tests
+        id: finance_checks
+        run: node --test tests/*.test.cjs
+      - name: Legacy EVE market, mining and skills regressions on assembled sources
+        id: domain_checks
+        run: |
+          node tests/mining-smoke.cjs
+          node tests/mining-types.cjs
+          node tests/ice-settings.cjs
+          node tests/mining-price-flow.cjs
+          node tests/trading-unit-prices.cjs
+          node tests/market-scenarios.cjs
+          node tests/financial-accounting.cjs
+          node tests/skills-integration.cjs
       - name: Validate Light/Dark and EVE login translations in Chromium
         id: browser_checks
         run: |
+          echo "::notice title=EOS/pyfa references::Unversioned EOS/pyfa reference data is not in Git; browser tests that need it are skipped in CI (not PASS)."
           PYTHONPATH=tests python3 -m unittest browser_production205.ProductionTests.test_five_navigation_tabs_fit_mobile_with_font_stress browser_production205.ProductionTests.test_composition_and_editing -v
           python3 -m unittest discover -s tests -p 'browser_*.py' -v
       - name: Upload Light/Dark responsive screenshots
@@ -101,50 +133,91 @@ jobs:
 
           - Source commit: \`${GITHUB_SHA}\`
           - Workflow run: \`${GITHUB_RUN_ID}\`
-          - Version: \`1.0.235\`
+          - Version: \`1.0.236\`
           - Verified before publication: Python source assembly, Node syntax, SIGMA Freight formula regression, build, Chromium Light/Dark contrast and Login/Iniciar sesión checks.
           - Limitation: automated headless checks do not replace human visual review of every view or live ESI/SSO.
+          - Not run in CI: Plan Omega comparisons against local, unversioned EOS/pyfa reference data (skipped, not PASS).
           EOF
       - name: Publish generated index
         id: publish_site
         run: |
+          # D10 P1-01 (v1, v2): never push the runner's local history. Each attempt builds ONE commit on
+          # top of the fetched origin/main whose only changes are the files in $allowed, with the
+          # index.html bytes that passed QA, and pushes exactly that commit (a non fast-forward push is
+          # rejected by GitHub, so a concurrent write makes the next attempt start again from the new tip).
+          allowed='docs/QA_STATUS.md index.html'
+          pinned() { test -n "${TESTED_INDEX_SHA256:-}" && test "$(sha256sum "$1" | cut -d' ' -f1)" = "$TESTED_INDEX_SHA256"; }
+          committed_pinned() { test -n "${TESTED_INDEX_SHA256:-}" && test "$(git show "$1:index.html" | sha256sum | cut -d' ' -f1)" = "$TESTED_INDEX_SHA256"; }
+          # Freshness: refuse unrelated history and any index.html published on main since checkout.
+          fresh() {
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::Remote history changed; refusing to publish unverified artifact."
+              return 1
+            fi
+            if ! git diff --quiet "$GITHUB_SHA" origin/main -- index.html; then
+              echo "::error::main changed index.html since checkout; refusing to publish an artifact QA did not test."
+              return 1
+            fi
+          }
+          # Paths changed by commit $2 relative to $1 that are not in $allowed (empty = only allowed files).
+          outside_allowed() {
+            git diff-tree --no-commit-id --name-only -r "$1" "$2" | while IFS= read -r f; do
+              case " $allowed " in *" $f "*) ;; *) printf '%s\n' "$f" ;; esac
+            done
+          }
+          if ! pinned index.html; then
+            echo "::error::index.html differs from the build that passed QA (expected sha256 ${TESTED_INDEX_SHA256:-unset})."
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html docs/QA_STATUS.md
-          if ! git diff --cached --quiet; then
-            git commit -m "build: publish Market Moves+ 1.0.235 from modular sources"
-            # Other documentation / source commits may land while Chromium runs.
-            # Rebase our tested artifact instead of overwriting or force pushing.
-            for attempt in 1 2 3 4; do
-              git fetch origin main
-              # Never publish an artifact compiled from obsolete sources. A
-              # previous workflow may still be running when a new one starts.
-              if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-                echo "Remote history changed; refusing to publish unverified artifact."
-                exit 1
-              fi
-              if ! git diff --quiet "$GITHUB_SHA" origin/main -- build.py src tests .github/workflows/rebuild-market-moves.yml; then
-                echo "Newer source or tests detected: skip stale build; the new push has its own CI run."
-                exit 0
-              fi
-              if ! git rebase origin/main; then
-                git rebase --abort || true
-                echo "Newer conflicting index.html was published; keep remote intact."
-                exit 1
-              fi
-              if git push origin HEAD:main; then
-                echo "published=true" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-              sleep 2
+          # Private index inside the git dir: a scratch index never touches the checkout's own index.
+          tmp_index="$(git rev-parse --absolute-git-dir)/mm-publish.index"
+          trap 'rm -f "$tmp_index"' EXIT
+          for attempt in 1 2 3 4; do
+            git fetch origin main
+            # Never publish an artifact compiled from obsolete sources. A previous workflow may
+            # still be running when a new one starts.
+            fresh || exit 1
+            if ! git diff --quiet "$GITHUB_SHA" origin/main -- build.py src tests .github/workflows/rebuild-market-moves.yml; then
+              echo "Newer source or tests detected: skip stale build; the new push has its own CI run."
+              exit 0
+            fi
+            base="$(git rev-parse origin/main)"
+            rm -f "$tmp_index"
+            GIT_INDEX_FILE="$tmp_index" git read-tree "$base"
+            for f in $allowed; do
+              GIT_INDEX_FILE="$tmp_index" git update-index --add --cacheinfo "100644,$(git hash-object -w -- "$f"),$f"
             done
-            echo "Unable to publish after four non-destructive retries."
-            exit 1
-          else
-            # The verified artifact already matches the repository.
-            # Still publish a fresh Pages artifact when retrying deployment.
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          fi
+            tree="$(GIT_INDEX_FILE="$tmp_index" git write-tree)"
+            if [ "$tree" = "$(git rev-parse "$base^{tree}")" ]; then
+              # main already holds the tested bytes and this QA status (retried deployment).
+              if ! committed_pinned "$base"; then
+                echo "::error::index.html on main differs from the build that passed QA."
+                exit 1
+              fi
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            commit="$(git commit-tree "$tree" -p "$base" -m "build: publish Market Moves+ 1.0.236 from modular sources")"
+            test "$(git rev-list --count "$base..$commit")" = 1
+            outside="$(outside_allowed "$base" "$commit")"
+            if [ -n "$outside" ]; then
+              echo "::error::The publication commit would change files outside its list: $outside"
+              exit 1
+            fi
+            if ! committed_pinned "$commit"; then
+              echo "::error::The publication commit does not carry the index.html that passed QA."
+              exit 1
+            fi
+            if git push origin "$commit:refs/heads/main"; then
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Unable to publish after four non-destructive retries."
+          exit 1
 
       - name: Stage verified site for Pages
         if: steps.publish_site.outputs.published == 'true'
@@ -152,7 +225,28 @@ jobs:
           mkdir -p _site
           cp index.html _site/index.html
           touch _site/.nojekyll
-          grep -q 'v1.0.235' _site/index.html
+          # D10 P1-01: Pages receives exactly the bytes that passed QA.
+          test -n "${TESTED_INDEX_SHA256:-}"
+          if [ "$(sha256sum _site/index.html | cut -d' ' -f1)" != "$TESTED_INDEX_SHA256" ]; then
+            echo "::error::_site/index.html differs from the build that passed QA."
+            exit 1
+          fi
+          grep -q 'v1.0.236' _site/index.html
+          if grep -Fq 'window.mmOmegaSkills=' _site/index.html; then echo "::error::Plan Omega hook in the staged site"; exit 1; fi
+          # Only the normal build is published; the --omega-local preview never enters _site.
+          test "$(ls -A _site | LC_ALL=C sort | tr '\n' ' ')" = ".nojekyll index.html "
+      - name: Confirm main still holds the tested index.html
+        if: steps.publish_site.outputs.published == 'true'
+        run: |
+          # D10 v2 P1-01: an HTML-only push to main does not trigger this workflow, so check main again
+          # right before handing the artifact to Pages. A write that lands after this check is outside
+          # the job's reach: the deploy job still compares the public bytes and the plan checks main.
+          test -n "${TESTED_INDEX_SHA256:-}"
+          git fetch origin main
+          if [ "$(git show origin/main:index.html | sha256sum | cut -d' ' -f1)" != "$TESTED_INDEX_SHA256" ]; then
+            echo "::error::main no longer holds the index.html that passed QA; refusing to deploy."
+            exit 1
+          fi
       - name: Upload verified GitHub Pages artifact
         if: steps.publish_site.outputs.published == 'true'
         uses: actions/upload-pages-artifact@v3
@@ -174,21 +268,50 @@ jobs:
           body="# Market Moves+ — CI publication blocked\\n\\n"
           body+=f"- Source: \`{os.environ['GITHUB_SHA']}\`\\n"
           body+=f"- Run: \`{os.environ['GITHUB_RUN_ID']}\`\\n"
-          body+="- Expected version: \`1.0.235\`\\n"
+          body+="- Expected version: \`1.0.236\`\\n"
           body+="- Failed gates: "+(', '.join(failed) or 'unknown (check GitHub Actions logs)')+"\\n"
           body+="\\nPublication was stopped. See the workflow run for error details.\\n"
           pathlib.Path('docs/CI_FAILURE.md').write_text(body,encoding='utf-8')
           print(body)
           PY
+          # D10 v2 P1-01: record ONLY docs/CI_FAILURE.md, in one commit on top of the fetched remote tip.
+          # The runner's local commits (for instance a publication commit that was refused) are never
+          # pushed, and index.html stays exactly as main has it.
+          allowed='docs/CI_FAILURE.md'
+          outside_allowed() {
+            git diff-tree --no-commit-id --name-only -r "$1" "$2" | while IFS= read -r f; do
+              case " $allowed " in *" $f "*) ;; *) printf '%s\n' "$f" ;; esac
+            done
+          }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/CI_FAILURE.md
-          if ! git diff --cached --quiet; then
-            git commit -m "ci: record failed v1.0.235 publication gate"
-            git fetch origin main
-            git rebase origin/main || { git rebase --abort || true; exit 0; }
-            git push origin HEAD:main || true
-          fi
+          tmp_index="$(git rev-parse --absolute-git-dir)/mm-failure-record.index"
+          trap 'rm -f "$tmp_index"' EXIT
+          for attempt in 1 2 3; do
+            git fetch origin main || exit 0
+            base="$(git rev-parse origin/main)"
+            rm -f "$tmp_index"
+            GIT_INDEX_FILE="$tmp_index" git read-tree "$base"
+            GIT_INDEX_FILE="$tmp_index" git update-index --add --cacheinfo "100644,$(git hash-object -w -- docs/CI_FAILURE.md),docs/CI_FAILURE.md"
+            tree="$(GIT_INDEX_FILE="$tmp_index" git write-tree)"
+            if [ "$tree" = "$(git rev-parse "$base^{tree}")" ]; then
+              echo "This failure is already recorded on main."
+              exit 0
+            fi
+            commit="$(git commit-tree "$tree" -p "$base" -m "ci: record failed v1.0.236 publication gate")"
+            test "$(git rev-list --count "$base..$commit")" = 1
+            outside="$(outside_allowed "$base" "$commit")"
+            if [ -n "$outside" ]; then
+              echo "::error::The failure record would change files outside docs/CI_FAILURE.md: $outside"
+              exit 1
+            fi
+            test "$(git rev-parse "$commit:index.html")" = "$(git rev-parse "$base:index.html")"
+            if git push origin "$commit:refs/heads/main"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::warning::Could not record docs/CI_FAILURE.md on main after three attempts; see this run's log."
 
   deploy:
     name: Deploy verified Market Moves+ to GitHub Pages
@@ -209,18 +332,23 @@ jobs:
       - name: Verify the public site serves the static SP banner
         env:
           PAGES_URL: ${{ steps.pages_deployment.outputs.page_url }}
+          EXPECTED_INDEX_SHA256: ${{ needs.compile.outputs.index_sha256 }}
         run: |
           test -n "$PAGES_URL"
+          # D10 P1-01: the public HTML must be byte-identical to the build that passed QA.
+          test -n "$EXPECTED_INDEX_SHA256"
           for attempt in $(seq 1 15); do
-            if pages_html=$(curl -fLsS --connect-timeout 10 --max-time 20 "${PAGES_URL}?verified=${GITHUB_RUN_ID}") && \
-               grep -Fq 'class="hero-referral-offer" data-i18n="referral.freeSp">1,000,000 SP GRATIS</span>' <<< "$pages_html" && \
-               grep -Fq 'v1.0.235' <<< "$pages_html" && \
-               grep -Fq 'class="mm-step-drawer" id="stepDrawer"' <<< "$pages_html"; then
-              echo "Public GitHub Pages confirms v1.0.235 at $PAGES_URL"
+            rm -f pages.html
+            if curl -fLsS --connect-timeout 10 --max-time 20 -o pages.html "${PAGES_URL}?verified=${GITHUB_RUN_ID}" && \
+               [ "$(sha256sum pages.html | cut -d' ' -f1)" = "$EXPECTED_INDEX_SHA256" ] && \
+               grep -Fq 'class="hero-referral-offer" data-i18n="referral.freeSp">1,000,000 SP GRATIS</span>' pages.html && \
+               grep -Fq 'v1.0.236' pages.html && \
+               grep -Fq 'class="mm-step-drawer" id="stepDrawer"' pages.html; then
+              echo "Public GitHub Pages confirms v1.0.236 (sha256 $EXPECTED_INDEX_SHA256) at $PAGES_URL"
               exit 0
             fi
-            echo "Waiting for Pages CDN to serve v1.0.235 (attempt $attempt of 15)"
+            echo "Waiting for Pages CDN to serve the tested v1.0.236 bytes (attempt $attempt of 15)"
             sleep 6
           done
-          echo "Pages deployment did not serve the validated static SP banner."
+          echo "::error::Pages did not serve the tested index.html (sha256 $EXPECTED_INDEX_SHA256). Pages may already have changed: check the served version and follow the rollback plan."
           exit 1

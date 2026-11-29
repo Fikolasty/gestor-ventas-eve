@@ -4395,5 +4395,1057 @@
   "lunar.yieldFitting": {
     "es": "Fitting",
     "en": "Fitting"
+  },
+  "omega.product.omega": {
+    "es": "PLAN",
+    "en": "OMEGA"
+  },
+  "omega.product.plan": {
+    "es": "OMEGA",
+    "en": "PLAN"
+  },
+  "omega.product.local.candidate.validation.pending.configure.an.operation.without.changing.your.previous.plan": {
+    "es": "Candidata local · validación pendiente. Configura una operación y revisa sus resultados sin alterar tu plan anterior.",
+    "en": "Local candidate · validation pending. Configure an operation without changing your previous plan."
+  },
+  "omega.product.saved.scenarios": {
+    "es": "Escenarios guardados",
+    "en": "Saved scenarios"
+  },
+  "omega.product.scenario.name": {
+    "es": "Nombre del escenario",
+    "en": "Scenario name"
+  },
+  "omega.product.choose.the.fitting.and.compatible.resource.hours.and.days.determine.each.period.s.volume": {
+    "es": "Elige el fitting y el recurso compatible. Las horas y los días determinan el volumen de cada período.",
+    "en": "Choose the fitting and compatible resource. Hours and days determine each period’s volume."
+  },
+  "omega.product.each.mining.account.uses.the.selected.profile.a.support.account.does.not.contribute.its.own.extraction": {
+    "es": "Cada cuenta minera usa el perfil seleccionado. Una cuenta de apoyo no aporta extracción propia.",
+    "en": "Each mining account uses the selected profile. A support account does not contribute its own extraction."
+  },
+  "omega.product.requirements.unlock.using.the.simulated.queue.upgrades.are.not.applied.before.training": {
+    "es": "Los requisitos se desbloquean según la cola simulada; no se aplica una mejora antes de entrenarla.",
+    "en": "Requirements unlock using the simulated queue; upgrades are not applied before training."
+  },
+  "omega.product.use.available.quotes.or.an.explicit.manual.price.a.balance.is.unavailable.when.data.is.incomplete": {
+    "es": "Usa las cotizaciones disponibles o un precio manual explícito. Sin datos completos no se calcula un saldo.",
+    "en": "Use available quotes or an explicit manual price. A balance is unavailable when data is incomplete."
+  },
+  "omega.product.faction": {
+    "es": "Facción",
+    "en": "Faction"
+  },
+  "omega.product.historical.partial": {
+    "es": "Parcial histórico",
+    "en": "Historical partial"
+  },
+  "omega.product.uncompressed": {
+    "es": "Sin comprimir",
+    "en": "Uncompressed"
+  },
+  "omega.product.compressed": {
+    "es": "Comprimido",
+    "en": "Compressed"
+  },
+  "omega.product.compressed.valuation.assumes.access.to.compression.during.or.after.the.operation": {
+    "es": "La valoración comprimida supone acceso a compresión en la operación o después de ella.",
+    "en": "Compressed valuation assumes access to compression during or after the operation."
+  },
+  "omega.product.gas.t2.minimum": {
+    "es": "Gas T2 · mínimo",
+    "en": "Gas T2 · minimum"
+  },
+  "omega.product.custom": {
+    "es": "Personalizado",
+    "en": "Custom"
+  },
+  "omega.product.current.esi.character": {
+    "es": "Personaje ESI actual",
+    "en": "Current ESI character"
+  },
+  "omega.product.no.support": {
+    "es": "Sin apoyo",
+    "en": "No support"
+  },
+  "omega.product.additional.mining.groups": {
+    "es": "Grupos mineros adicionales",
+    "en": "Additional mining groups"
+  },
+  "omega.product.allocate.some.of.the.total.accounts.to.other.fittings.and.profiles.the.primary.group.retains.the.remaining.accounts": {
+    "es": "Distribuye parte de las cuentas totales entre otros fittings y perfiles. El grupo principal conserva las cuentas restantes.",
+    "en": "Allocate some of the total accounts to other fittings and profiles. The primary group retains the remaining accounts."
+  },
+  "omega.product.fitting": {
+    "es": "Fitting",
+    "en": "Fitting"
+  },
+  "omega.product.profile": {
+    "es": "Perfil",
+    "en": "Profile"
+  },
+  "omega.product.saved.profile": {
+    "es": "Perfil guardado",
+    "en": "Saved profile"
+  },
+  "omega.product.accounts": {
+    "es": "Cuentas",
+    "en": "Accounts"
+  },
+  "omega.product.implant": {
+    "es": "Implante",
+    "en": "Implant"
+  },
+  "omega.product.copy.saved.skills": {
+    "es": "Copiar habilidades guardadas",
+    "en": "Copy saved skills"
+  },
+  "omega.product.current.group.profile": {
+    "es": "Perfil actual del grupo",
+    "en": "Current group profile"
+  },
+  "omega.product.train.requirements": {
+    "es": "Entrenar requisitos",
+    "en": "Train requirements"
+  },
+  "omega.product.no": {
+    "es": "No",
+    "en": "No"
+  },
+  "omega.product.yes": {
+    "es": "Sí",
+    "en": "Yes"
+  },
+  "omega.product.referral.sp": {
+    "es": "SP referidos",
+    "en": "Referral SP"
+  },
+  "omega.product.remove.group": {
+    "es": "Quitar grupo",
+    "en": "Remove group"
+  },
+  "omega.product.add.group": {
+    "es": "Añadir grupo",
+    "en": "Add group"
+  },
+  "omega.product.individual.miner.skills": {
+    "es": "Habilidades individuales del minero",
+    "en": "Individual miner skills"
+  },
+  "omega.product.individual.booster.skills": {
+    "es": "Habilidades individuales del booster",
+    "en": "Individual booster skills"
+  },
+  "omega.product.level.0.indicates.an.untrained.skill.in.this.hypothetical.profile": {
+    "es": "Nivel 0 indica habilidad no entrenada en este perfil hipotético.",
+    "en": "Level 0 indicates an untrained skill in this hypothetical profile."
+  },
+  "omega.product.individual.attributes": {
+    "es": "Atributos individuales",
+    "en": "Individual attributes"
+  },
+  "omega.product.leave.an.attribute.blank.to.use.the.uniform.simulation.value": {
+    "es": "Si dejas un atributo vacío, se usa el valor uniforme de simulación.",
+    "en": "Leave an attribute blank to use the uniform simulation value."
+  },
+  "omega.product.miner.attributes": {
+    "es": "Atributos del minero",
+    "en": "Miner attributes"
+  },
+  "omega.product.booster.attributes": {
+    "es": "Atributos del booster",
+    "en": "Booster attributes"
+  },
+  "omega.product.my.characters": {
+    "es": "Mis personajes",
+    "en": "My Characters"
+  },
+  "omega.product.character.name": {
+    "es": "Nombre del personaje",
+    "en": "Character name"
+  },
+  "omega.product.miner": {
+    "es": "Minero",
+    "en": "Miner"
+  },
+  "omega.product.profile.role": {
+    "es": "Rol del perfil",
+    "en": "Profile role"
+  },
+  "omega.product.my.fittings": {
+    "es": "Mis fittings",
+    "en": "My Fittings"
+  },
+  "omega.product.custom.efts.are.kept.as.references.they.are.not.used.in.calculations.until.modules.and.requirements.are.validated": {
+    "es": "Los EFT personalizados se conservan como referencia. No se aplican al cálculo hasta validar sus módulos y requisitos.",
+    "en": "Custom EFTs are kept as references. They are not used in calculations until modules and requirements are validated."
+  },
+  "omega.product.saving.an.esi.profile.or.scenario.keeps.the.character.id.skill.levels.and.sp.in.this.browser.and.in.exported.backups": {
+    "es": "Guardar un perfil o escenario ESI conserva el ID del personaje, sus niveles de habilidad y SP en este navegador y en el respaldo exportado.",
+    "en": "Saving an ESI profile or scenario keeps the character ID, skill levels and SP in this browser and in exported backups."
+  },
+  "omega.product.saved.fitting": {
+    "es": "Fitting guardado",
+    "en": "Saved fitting"
+  },
+  "omega.product.fitting.name": {
+    "es": "Nombre del fitting",
+    "en": "Fitting name"
+  },
+  "omega.product.origin.system": {
+    "es": "Sistema de origen",
+    "en": "Origin system"
+  },
+  "omega.product.refinery.system": {
+    "es": "Sistema de reproceso",
+    "en": "Refinery system"
+  },
+  "omega.product.at.origin": {
+    "es": "En el origen",
+    "en": "At origin"
+  },
+  "omega.product.additional.transport": {
+    "es": "Traslado adicional",
+    "en": "Additional transport"
+  },
+  "omega.product.regional.average.7d": {
+    "es": "Promedio regional 7D",
+    "en": "Regional average 7D"
+  },
+  "omega.product.regional.average.30d": {
+    "es": "Promedio regional 30D",
+    "en": "Regional average 30D"
+  },
+  "omega.product.manual": {
+    "es": "Manual",
+    "en": "Manual"
+  },
+  "omega.product.sell.to.buy.orders": {
+    "es": "Venta a Buy Orders",
+    "en": "Sell to Buy Orders"
+  },
+  "omega.product.place.sell.order": {
+    "es": "Publicar Sell Order",
+    "en": "Place Sell Order"
+  },
+  "omega.product.direct.sale": {
+    "es": "Venta directa",
+    "en": "Direct sale"
+  },
+  "omega.product.manual.rates": {
+    "es": "Tasas manuales",
+    "en": "Manual rates"
+  },
+  "omega.product.lowest.cost.among.profiles": {
+    "es": "Menor coste entre perfiles",
+    "en": "Lowest cost among profiles"
+  },
+  "omega.product.include.each.account.s.initial.fitting.missing.skillbooks.and.initial.consumables.do.not.count.later.upgrades.twice.unknown.costs.require.an.explicit.manual.amount": {
+    "es": "Incluye el fitting inicial de cada cuenta, los libros que falten y los consumibles iniciales; no incluyas mejoras posteriores dos veces. Los costes desconocidos requieren un importe manual explícito.",
+    "en": "Include each account’s initial fitting, missing skillbooks and initial consumables; do not count later upgrades twice. Unknown costs require an explicit manual amount."
+  },
+  "omega.product.no.transport": {
+    "es": "Sin transporte",
+    "en": "No transport"
+  },
+  "omega.product.shared.settings": {
+    "es": "Ajustes compartidos",
+    "en": "Shared settings"
+  },
+  "omega.product.explicit.profile": {
+    "es": "Perfil explícito",
+    "en": "Explicit profile"
+  },
+  "omega.product.reprocessing.profile": {
+    "es": "Perfil de reprocesamiento",
+    "en": "Reprocessing profile"
+  },
+  "omega.product.a.manual.yield.overrides.the.selected.profile.leave.it.blank.to.use.skills.structure.rig.security.and.implant": {
+    "es": "Si introduces un rendimiento manual, tiene prioridad sobre el perfil seleccionado. Déjalo vacío para usar las habilidades, estructura, rig, seguridad e implante.",
+    "en": "A manual yield overrides the selected profile. Leave it blank to use skills, structure, rig, security and implant."
+  },
+  "omega.product.no.rig": {
+    "es": "Sin rig",
+    "en": "No rig"
+  },
+  "omega.product.rates.by.seller": {
+    "es": "Tasas por vendedor",
+    "en": "Rates by seller"
+  },
+  "omega.product.enter.each.profile.s.current.rates.if.data.for.any.seller.is.missing.another.will.not.be.automatically.recommended": {
+    "es": "Introduce las tasas vigentes de cada perfil. Si faltan datos de un vendedor, no se recomendará automáticamente otro.",
+    "en": "Enter each profile’s current rates. If data for any seller is missing, another will not be automatically recommended."
+  },
+  "omega.product.reprocessing.uses.sell.to.estimate.the.fee.basis.choose.whether.additional.transport.is.required": {
+    "es": "El reproceso usa Sell para estimar la base de tarifa. Elige si requiere un traslado adicional.",
+    "en": "Reprocessing uses Sell to estimate the fee basis. Choose whether additional transport is required."
+  },
+  "omega.product.refresh.quote": {
+    "es": "Actualizar cotización",
+    "en": "Refresh quote"
+  },
+  "omega.product.view.results": {
+    "es": "Ver resultados →",
+    "en": "View results →"
+  },
+  "omega.product.current.draft": {
+    "es": "Borrador actual",
+    "en": "Current draft"
+  },
+  "omega.product.choose.starting.profile": {
+    "es": "Escoge perfil inicial",
+    "en": "Choose starting profile"
+  },
+  "omega.product.choose.fitting": {
+    "es": "Escoge fitting",
+    "en": "Choose fitting"
+  },
+  "omega.product.complete.a.valid.scenario.and.name": {
+    "es": "Completa nombre y escenario válido",
+    "en": "Complete a valid scenario and name"
+  },
+  "omega.product.invalid.account.allocation": {
+    "es": "Distribución de cuentas inválida",
+    "en": "Invalid account allocation"
+  },
+  "omega.product.complete.initial.investment.and.incremental.costs.for.upgrades.within.the.horizon.your.draft.is.retained": {
+    "es": "Completa la inversión inicial y el coste incremental de las mejoras dentro del horizonte. El borrador se conserva.",
+    "en": "Complete initial investment and incremental costs for upgrades within the horizon. Your draft is retained."
+  },
+  "omega.product.save.current.profile": {
+    "es": "Guardar perfil actual",
+    "en": "Save current profile"
+  },
+  "omega.product.complete.a.valid.profile.and.name": {
+    "es": "Completa nombre y perfil válido",
+    "en": "Complete a valid profile and name"
+  },
+  "omega.product.use.selected.profile": {
+    "es": "Usar perfil seleccionado",
+    "en": "Use selected profile"
+  },
+  "omega.product.delete.profile": {
+    "es": "Eliminar perfil",
+    "en": "Delete profile"
+  },
+  "omega.product.delete.the.selected.profile": {
+    "es": "¿Eliminar el perfil seleccionado?",
+    "en": "Delete the selected profile?"
+  },
+  "omega.product.save.eft.as.reference": {
+    "es": "Guardar EFT como referencia",
+    "en": "Save EFT as reference"
+  },
+  "omega.product.invalid.eft.format": {
+    "es": "Formato EFT inválido",
+    "en": "Invalid EFT format"
+  },
+  "omega.product.hull.not.verified": {
+    "es": "Casco no verificado",
+    "en": "Hull not verified"
+  },
+  "omega.product.copy.fitting": {
+    "es": "Copiar fitting",
+    "en": "Copy fitting"
+  },
+  "omega.product.delete.fitting": {
+    "es": "Eliminar fitting",
+    "en": "Delete fitting"
+  },
+  "omega.product.delete.the.selected.fitting": {
+    "es": "¿Eliminar el fitting seleccionado?",
+    "en": "Delete the selected fitting?"
+  },
+  "omega.product.save.new": {
+    "es": "Guardar nuevo",
+    "en": "Save new"
+  },
+  "omega.product.copy.previous.assumptions": {
+    "es": "Copiar supuestos anteriores",
+    "en": "Copy previous assumptions"
+  },
+  "omega.product.rename.scenario": {
+    "es": "Renombrar escenario",
+    "en": "Rename scenario"
+  },
+  "omega.product.delete.scenario": {
+    "es": "Eliminar escenario",
+    "en": "Delete scenario"
+  },
+  "omega.product.delete.the.selected.scenario": {
+    "es": "¿Eliminar el escenario seleccionado?",
+    "en": "Delete the selected scenario?"
+  },
+  "omega.product.export.backup": {
+    "es": "Exportar respaldo",
+    "en": "Export backup"
+  },
+  "omega.product.import.backup": {
+    "es": "Importar respaldo",
+    "en": "Import backup"
+  },
+  "omega.product.duplicate.ids.import.as.copies": {
+    "es": "Hay IDs repetidos. ¿Importar como copias?",
+    "en": "Duplicate IDs. Import as copies?"
+  },
+  "omega.product.this.scenario.requires.completing.the.current.version.s.data": {
+    "es": "Este escenario requiere completar los datos de la versión actual.",
+    "en": "This scenario requires completing the current version’s data."
+  },
+  "omega.product.the.support.fit.includes.a.moon.compressor.an.active.core.and.range.are.required.external.access.is.assumed.outside.coverage": {
+    "es": "El fitting de apoyo incluye compresor lunar; requiere core activo y estar dentro de alcance. Fuera de cobertura se supone acceso externo.",
+    "en": "The support fit includes a moon compressor; an active core and range are required. External access is assumed outside coverage."
+  },
+  "omega.product.compressed.valuation.assumes.external.compression.access.the.selected.fit.does.not.guarantee.on.grid.compression.for.this.material": {
+    "es": "La valoración comprimida supone acceso a compresión externa: el fitting seleccionado no garantiza compresión del material en el sitio.",
+    "en": "Compressed valuation assumes external compression access: the selected fit does not guarantee on-grid compression for this material."
+  },
+  "omega.product.mandatory.implant.included.in.cost": {
+    "es": "Implante obligatorio incluido en el coste",
+    "en": "Mandatory implant included in cost"
+  },
+  "omega.product.planned.transition": {
+    "es": "Transición prevista",
+    "en": "Planned transition"
+  },
+  "omega.product.train.the.barge.requirements.first.the.upgrade.is.charged.once.when.the.destination.fitting.unlocks.only.within.the.horizon.enter.its.incremental.cost.per.miner.excluding.reused.equipment.zero.means.no.additional.cost": {
+    "es": "Entrena primero los requisitos de la barcaza. La mejora se descuenta una sola vez, al desbloquear el fitting destino, y solo dentro del horizonte. Introduce su coste incremental por minero, descontando equipo reutilizado; cero significa que no hay coste adicional.",
+    "en": "Train the barge requirements first. The upgrade is charged once when the destination fitting unlocks, only within the horizon. Enter its incremental cost per miner, excluding reused equipment; zero means no additional cost."
+  },
+  "omega.product.historical.partial.fits.model.extraction.not.a.complete.operational.loadout.or.its.total.price.enter.a.manual.initial.investment": {
+    "es": "Los fittings históricos parciales modelan extracción, no una configuración operativa completa ni su precio total. Indica la inversión inicial manual.",
+    "en": "Historical partial fits model extraction, not a complete operational loadout or its total price. Enter a manual initial investment."
+  },
+  "omega.product.operation.results": {
+    "es": "Resultado de la operación",
+    "en": "Operation results"
+  },
+  "omega.product.materials.sde": {
+    "es": "Materiales SDE",
+    "en": "Materials SDE"
+  },
+  "omega.product.the.rorqual.cannot.operate.in.highsec.select.another.support.ship.or.security.area": {
+    "es": "La Rorqual no puede operar en Highsec. Escoge otra nave de apoyo o zona.",
+    "en": "The Rorqual cannot operate in Highsec. Select another support ship or security area."
+  },
+  "omega.product.the.material.must.be.compatible.with.every.miner.fitting": {
+    "es": "El material debe ser compatible con todos los fittings mineros.",
+    "en": "The material must be compatible with every miner fitting."
+  },
+  "omega.product.no.valid.esi.profile.is.available.for.this.configuration.use.a.manual.profile.or.refresh.the.character": {
+    "es": "No hay un perfil ESI válido para esta configuración. Usa un perfil manual o actualiza el personaje.",
+    "en": "No valid ESI profile is available for this configuration. Use a manual profile or refresh the character."
+  },
+  "omega.product.the.miner.lacks.fitting.skills.review.the.profile.or.enable.training": {
+    "es": "Faltan habilidades del minero para utilizar el fitting. Revisa su perfil o activa el entrenamiento.",
+    "en": "The miner lacks fitting skills. Review the profile or enable training."
+  },
+  "omega.product.the.booster.lacks.skills.review.its.profile.or.enable.training": {
+    "es": "Faltan habilidades del booster. Revisa su perfil o activa su entrenamiento.",
+    "en": "The booster lacks skills. Review its profile or enable training."
+  },
+  "omega.product.the.implant.is.not.compatible.with.the.selected.activity": {
+    "es": "El implante no es compatible con la actividad seleccionada.",
+    "en": "The implant is not compatible with the selected activity."
+  },
+  "omega.product.selected.charges.are.incompatible.with.the.support.modules": {
+    "es": "Las cargas seleccionadas no son compatibles con los módulos de apoyo.",
+    "en": "Selected charges are incompatible with the support modules."
+  },
+  "omega.product.there.is.no.validated.transition.for.this.fitting": {
+    "es": "No hay una transición validada para este fitting.",
+    "en": "There is no validated transition for this fitting."
+  },
+  "omega.product.the.fleet.needs.at.least.one.miner.and.cannot.exceed.100.accounts": {
+    "es": "La flota necesita al menos una cuenta minera y no puede superar 100 cuentas.",
+    "en": "The fleet needs at least one miner and cannot exceed 100 accounts."
+  },
+  "omega.product.no.verified.data.is.available.for.this.fitting": {
+    "es": "No hay datos comprobados para este fitting.",
+    "en": "No verified data is available for this fitting."
+  },
+  "omega.product.local.calculation.available.certification.pending": {
+    "es": "Cálculo local disponible. Certificación pendiente.",
+    "en": "Local calculation available. Certification pending."
+  },
+  "omega.product.extraction.available.economic.data.is.missing.for.the.balance": {
+    "es": "Extracción disponible. Faltan datos económicos para estimar el saldo.",
+    "en": "Extraction available. Economic data is missing for the balance."
+  },
+  "omega.product.configuration.unavailable.review.scenario.selections.and.requirements": {
+    "es": "Configuración no disponible. Revisa las selecciones y requisitos del escenario.",
+    "en": "Configuration unavailable. Review scenario selections and requirements."
+  },
+  "omega.product.initial.fitting.financed": {
+    "es": "Fitting inicial financiado",
+    "en": "Initial fitting financed"
+  },
+  "omega.product.the.incremental.transition.cost.is.missing.balance.is.not.calculated": {
+    "es": "Falta el coste incremental de la transición. No se calcula el saldo.",
+    "en": "The incremental transition cost is missing. Balance is not calculated."
+  },
+  "omega.product.selected.seller": {
+    "es": "Vendedor seleccionado",
+    "en": "Selected seller"
+  },
+  "omega.product.seller.rates.are.missing": {
+    "es": "Faltan tasas para seleccionar vendedor",
+    "en": "Seller rates are missing"
+  },
+  "omega.product.equal.seller.costs": {
+    "es": "Empate de coste entre perfiles",
+    "en": "Equal seller costs"
+  },
+  "omega.product.reference.quote.execution.and.order.depth.are.not.guaranteed": {
+    "es": "Cotización de referencia, no garantiza ejecución ni profundidad de órdenes.",
+    "en": "Reference quote; execution and order depth are not guaranteed."
+  },
+  "omega.product.quantity.exceeds.observed.order.depth.at.the.reference.price": {
+    "es": "La cantidad supera la profundidad observada al precio de referencia.",
+    "en": "Quantity exceeds observed order depth at the reference price."
+  },
+  "omega.product.some.quotes.are.stale.refresh.before.making.a.decision": {
+    "es": "Hay cotizaciones antiguas; actualiza antes de tomar una decisión.",
+    "en": "Some quotes are stale; refresh before making a decision."
+  },
+  "omega.product.first.period.volume": {
+    "es": "Volumen del primer período",
+    "en": "First period volume"
+  },
+  "omega.product.residue": {
+    "es": "Residuo",
+    "en": "Residue"
+  },
+  "omega.product.cumulative.balance": {
+    "es": "Saldo acumulado",
+    "en": "Cumulative balance"
+  },
+  "omega.product.initial.investment": {
+    "es": "Inversión inicial",
+    "en": "Initial investment"
+  },
+  "omega.product.first.period.omega": {
+    "es": "Omega del primer período",
+    "en": "First period Omega"
+  },
+  "omega.product.extraction.per.hour": {
+    "es": "Extracción por hora",
+    "en": "Extraction per hour"
+  },
+  "omega.product.commercial.net.per.hour": {
+    "es": "Neto comercial por hora",
+    "en": "Commercial net per hour"
+  },
+  "omega.product.investment.payback": {
+    "es": "Recuperación de inversión",
+    "en": "Investment payback"
+  },
+  "omega.product.net.after.omega": {
+    "es": "Neto después de Omega",
+    "en": "Net after Omega"
+  },
+  "omega.product.upgrade.investment": {
+    "es": "Inversión en mejoras",
+    "en": "Upgrade investment"
+  },
+  "omega.product.net.after.upgrades": {
+    "es": "Neto después de mejoras",
+    "en": "Net after upgrades"
+  },
+  "omega.product.group.and.cost.breakdown": {
+    "es": "Desglose por grupo y costes",
+    "en": "Group and cost breakdown"
+  },
+  "omega.product.group.accounts.material.residue": {
+    "es": "Grupo · Cuentas · Material · Residuo",
+    "en": "Group · Accounts · Material · Residue"
+  },
+  "omega.product.gross.value": {
+    "es": "Valor bruto",
+    "en": "Gross value"
+  },
+  "omega.product.refinery.fee": {
+    "es": "Tarifa de refinería",
+    "en": "Refinery fee"
+  },
+  "omega.product.no.verified.reprocessing.recipe.is.available.for.the.selected.material.direct.sale.can.be.evaluated.separately": {
+    "es": "No hay receta de reproceso verificada para el material seleccionado. La venta directa puede calcularse por separado.",
+    "en": "No verified reprocessing recipe is available for the selected material. Direct sale can be evaluated separately."
+  },
+  "omega.product.commercial.comparison": {
+    "es": "Comparación comercial",
+    "en": "Commercial comparison"
+  },
+  "omega.product.reprocessing": {
+    "es": "Reproceso",
+    "en": "Reprocessing"
+  },
+  "omega.product.difference": {
+    "es": "Diferencia",
+    "en": "Difference"
+  },
+  "omega.product.compatible.material.ranking": {
+    "es": "Ranking de materiales compatibles",
+    "en": "Compatible material ranking"
+  },
+  "omega.product.manual.prices.for.one.material.do.not.apply.to.others": {
+    "es": "Los precios manuales de un material no se aplican a otros.",
+    "en": "Manual prices for one material do not apply to others."
+  },
+  "omega.product.direct.sale.coverage": {
+    "es": "Venta directa · cobertura",
+    "en": "Direct sale · coverage"
+  },
+  "omega.product.no.winner.incomplete.data.or.tie": {
+    "es": "Sin ganador: datos incompletos o empate.",
+    "en": "No winner: incomplete data or tie."
+  },
+  "omega.product.refresh.compatible.materials": {
+    "es": "Actualizar materiales compatibles",
+    "en": "Refresh compatible materials"
+  },
+  "omega.product.period.commercial.net.omega.upgrades.balance.isk": {
+    "es": "Período · Neto comercial · Omega · Mejoras · Saldo (ISK)",
+    "en": "Period · Commercial net · Omega · Upgrades · Balance (ISK)"
+  },
+  "omega.product.period.commercial.net.omega.balance.isk": {
+    "es": "Período · Neto comercial · Omega · Saldo (ISK)",
+    "en": "Period · Commercial net · Omega · Balance (ISK)"
+  },
+  "omega.product.keep.as.reference.a": {
+    "es": "Conservar como referencia A",
+    "en": "Keep as reference A"
+  },
+  "omega.product.scale.the.operation": {
+    "es": "Escala la operación",
+    "en": "Scale the operation"
+  },
+  "omega.product.additional.investment.per.miner.isk": {
+    "es": "Inversión adicional por minero (ISK)",
+    "en": "Additional investment per miner (ISK)"
+  },
+  "omega.product.replicate.current.skills": {
+    "es": "Replicar habilidades actuales",
+    "en": "Replicate current skills"
+  },
+  "omega.product.train.from.a.saved.profile": {
+    "es": "Entrenar desde un perfil guardado",
+    "en": "Train from a saved profile"
+  },
+  "omega.product.projected.accounts": {
+    "es": "Cuentas proyectadas",
+    "en": "Projected accounts"
+  },
+  "omega.product.reference.profile": {
+    "es": "Perfil de referencia",
+    "en": "Reference profile"
+  },
+  "omega.product.additional.account.training": {
+    "es": "Entrenamiento de cuentas adicionales",
+    "en": "Additional account training"
+  },
+  "omega.product.explicit.starting.profile": {
+    "es": "Perfil inicial explícito",
+    "en": "Explicit starting profile"
+  },
+  "omega.product.referral.sp.per.new.account": {
+    "es": "SP referidos por cuenta nueva",
+    "en": "Referral SP per new account"
+  },
+  "omega.product.projection.requires.whole.account.counts.between.the.current.total.and.100": {
+    "es": "La proyección requiere cuentas enteras entre el total actual y 100.",
+    "en": "Projection requires whole account counts between the current total and 100."
+  },
+  "omega.product.advanced.distribution": {
+    "es": "Distribución avanzada",
+    "en": "Advanced distribution"
+  },
+  "omega.product.projected.balance": {
+    "es": "Saldo proyectado",
+    "en": "Projected balance"
+  },
+  "omega.product.additional.accounts": {
+    "es": "Cuentas adicionales",
+    "en": "Additional accounts"
+  },
+  "omega.product.new.account.progression.requires.independent.initial.costs.and.training.replicate.the.existing.group.or.turn.off.the.transition.for.this.scenario": {
+    "es": "La progresión de una cuenta nueva requiere costes y entrenamiento iniciales independientes. Replica el grupo existente o desactiva la transición para este escenario.",
+    "en": "New-account progression requires independent initial costs and training. Replicate the existing group or turn off the transition for this scenario."
+  },
+  "omega.product.projection.incomplete": {
+    "es": "Proyección incompleta",
+    "en": "Projection incomplete"
+  },
+  "omega.product.save.projection.as.scenario": {
+    "es": "Guardar proyección como escenario",
+    "en": "Save projection as scenario"
+  },
+  "omega.product.scenario": {
+    "es": "Escenario",
+    "en": "Scenario"
+  },
+  "omega.product.balance.by.projected.accounts": {
+    "es": "Saldo por cuentas proyectadas",
+    "en": "Balance by projected accounts"
+  },
+  "omega.product.accounts.commercial.net.omega.balance.isk": {
+    "es": "Cuentas · Neto comercial · Omega · Saldo (ISK)",
+    "en": "Accounts · Commercial net · Omega · Balance (ISK)"
+  },
+  "omega.product.training.milestones": {
+    "es": "Hitos de entrenamiento",
+    "en": "Training milestones"
+  },
+  "omega.product.upgrade.when.fitting.unlocks": {
+    "es": "Mejora al desbloquear fitting",
+    "en": "Upgrade when fitting unlocks"
+  },
+  "omega.product.per.miner": {
+    "es": "por minero",
+    "en": "per miner"
+  },
+  "omega.product.copy.plan": {
+    "es": "Copiar plan",
+    "en": "Copy plan"
+  },
+  "omega.product.cumulative.cash.flow": {
+    "es": "Flujo acumulado",
+    "en": "Cumulative cash flow"
+  },
+  "omega.product.cash.flow.by.period": {
+    "es": "Flujo de caja por período",
+    "en": "Cash flow by period"
+  },
+  "omega.product.compare.scenarios": {
+    "es": "Comparar escenarios",
+    "en": "Compare scenarios"
+  },
+  "omega.product.reference.a": {
+    "es": "Referencia A",
+    "en": "Reference A"
+  },
+  "omega.product.saved.quotes": {
+    "es": "Cotizaciones guardadas",
+    "en": "Saved quotes"
+  },
+  "omega.product.current.quotes": {
+    "es": "Cotizaciones actuales",
+    "en": "Current quotes"
+  },
+  "omega.product.use.a.quote.snapshot": {
+    "es": "Usar cotización de A",
+    "en": "Use A quote snapshot"
+  },
+  "omega.product.comparison.basis": {
+    "es": "Base de comparación",
+    "en": "Comparison basis"
+  },
+  "omega.product.compare.without.support.replicate.miner": {
+    "es": "Comparar sin apoyo (replicar minero)",
+    "en": "Compare without support (replicate miner)"
+  },
+  "omega.product.current.scenario.b": {
+    "es": "Escenario actual B",
+    "en": "Current Scenario B"
+  },
+  "omega.product.metric": {
+    "es": "Métrica",
+    "en": "Metric"
+  },
+  "omega.product.miners": {
+    "es": "Mineros",
+    "en": "Miners"
+  },
+  "omega.product.support.ships": {
+    "es": "Naves de apoyo",
+    "en": "Support ships"
+  },
+  "omega.product.residue.per.hour": {
+    "es": "Residuo por hora",
+    "en": "Residue per hour"
+  },
+  "omega.product.commercial.net": {
+    "es": "Neto comercial",
+    "en": "Commercial net"
+  },
+  "omega.product.payback": {
+    "es": "Recuperación",
+    "en": "Payback"
+  },
+  "omega.product.quotes.differ.no.winner.is.recommended": {
+    "es": "Las cotizaciones difieren; no se recomienda un ganador.",
+    "en": "Quotes differ; no winner is recommended."
+  },
+  "omega.product.time.horizons.differ": {
+    "es": "Los horizontes no coinciden.",
+    "en": "Time horizons differ."
+  },
+  "omega.product.select.a.saved.scenario.a.and.a.configuration.with.the.same.material.format.and.quote.method": {
+    "es": "Selecciona un escenario A guardado y una configuración con el mismo material, formato y método de cotización.",
+    "en": "Select a saved scenario A and a configuration with the same material, format and quote method."
+  },
+  "omega.product.keep.a.reference.from.results": {
+    "es": "Conserva una referencia desde Resultados.",
+    "en": "Keep a reference from Results."
+  },
+  "omega.product.saved.results.are.recalculated.from.their.historical.inputs.they.are.not.independent.certification": {
+    "es": "Los resultados guardados se recalculan con sus datos históricos; no constituyen una certificación independiente.",
+    "en": "Saved results are recalculated from their historical inputs; they are not independent certification."
+  },
+  "omega.product.draft.saved": {
+    "es": "Borrador guardado",
+    "en": "Draft saved"
+  },
+  "omega.product.results": {
+    "es": "Resultados",
+    "en": "Results"
+  },
+  "omega.product.action.plan": {
+    "es": "Plan de acción",
+    "en": "Action Plan"
+  },
+  "omega.product.compare": {
+    "es": "Comparar",
+    "en": "Compare"
+  },
+  "omega.product.omega.plan": {
+    "es": "Plan Omega",
+    "en": "Omega Plan"
+  },
+  "omega.product.previous.tool": {
+    "es": "Herramienta anterior",
+    "en": "Previous tool"
+  },
+  "omega.product.mining.operation": {
+    "es": "Operación minera",
+    "en": "Mining Operation"
+  },
+  "omega.product.fleet.composition": {
+    "es": "Composición de flota",
+    "en": "Fleet Composition"
+  },
+  "omega.product.training.simulation": {
+    "es": "Entrenamiento simulado",
+    "en": "Training simulation"
+  },
+  "omega.product.commercial.settings": {
+    "es": "Comercialización",
+    "en": "Commercial settings"
+  },
+  "omega.product.material": {
+    "es": "Material",
+    "en": "Material"
+  },
+  "omega.product.format": {
+    "es": "Formato",
+    "en": "Format"
+  },
+  "omega.product.hours.per.day": {
+    "es": "Horas al día",
+    "en": "Hours per day"
+  },
+  "omega.product.days.per.month": {
+    "es": "Días al mes",
+    "en": "Days per month"
+  },
+  "omega.product.active.fraction.0.1": {
+    "es": "Fracción activa (0–1)",
+    "en": "Active fraction (0–1)"
+  },
+  "omega.product.horizon.months": {
+    "es": "Horizonte (meses)",
+    "en": "Horizon (months)"
+  },
+  "omega.product.security": {
+    "es": "Zona",
+    "en": "Security"
+  },
+  "omega.product.operation.system": {
+    "es": "Sistema de operación",
+    "en": "Operation system"
+  },
+  "omega.product.operation.structure": {
+    "es": "Estructura de operación",
+    "en": "Operation structure"
+  },
+  "omega.product.omega.accounts": {
+    "es": "Cuentas Omega",
+    "en": "Omega Accounts"
+  },
+  "omega.product.miner.skills": {
+    "es": "Habilidad del minero",
+    "en": "Miner Skills"
+  },
+  "omega.product.fleet.support": {
+    "es": "Apoyo",
+    "en": "Fleet Support"
+  },
+  "omega.product.booster.skills": {
+    "es": "Habilidad del booster",
+    "en": "Booster Skills"
+  },
+  "omega.product.industrial.core": {
+    "es": "Industrial Core",
+    "en": "Industrial Core"
+  },
+  "omega.product.boost.coverage.0.1": {
+    "es": "Cobertura del boost (0–1)",
+    "en": "Boost coverage (0–1)"
+  },
+  "omega.product.core.active.fraction.0.1": {
+    "es": "Fracción activa del Core (0–1)",
+    "en": "Core active fraction (0–1)"
+  },
+  "omega.product.mindlink": {
+    "es": "Mindlink",
+    "en": "Mindlink"
+  },
+  "omega.product.drone": {
+    "es": "Drone",
+    "en": "Drone"
+  },
+  "omega.product.charges": {
+    "es": "Cargas",
+    "en": "Charges"
+  },
+  "omega.product.train.fitting.requirements": {
+    "es": "Entrenar requisitos del fitting",
+    "en": "Train fitting requirements"
+  },
+  "omega.product.start.with.bridge.barge": {
+    "es": "Empezar con barcaza de transición",
+    "en": "Start with bridge barge"
+  },
+  "omega.product.incremental.upgrade.investment.isk.miner": {
+    "es": "Inversión incremental por mejora (ISK/minero)",
+    "en": "Incremental upgrade investment (ISK/miner)"
+  },
+  "omega.product.uniform.attributes.simulation": {
+    "es": "Atributos uniformes (simulación)",
+    "en": "Uniform attributes (simulation)"
+  },
+  "omega.product.referral.sp.per.miner": {
+    "es": "SP referidos por minero",
+    "en": "Referral SP per miner"
+  },
+  "omega.product.train.booster": {
+    "es": "Entrenar booster",
+    "en": "Train booster"
+  },
+  "omega.product.booster.referral.sp": {
+    "es": "SP referidos del booster",
+    "en": "Booster referral SP"
+  },
+  "omega.product.reference.market": {
+    "es": "Mercado de referencia",
+    "en": "Reference market"
+  },
+  "omega.product.sale.destination": {
+    "es": "Destino de venta",
+    "en": "Sale destination"
+  },
+  "omega.product.reference.station.exact.name": {
+    "es": "Estación de referencia (nombre exacto)",
+    "en": "Reference station (exact name)"
+  },
+  "omega.product.refinery.structure": {
+    "es": "Estructura de reproceso",
+    "en": "Refinery structure"
+  },
+  "omega.product.reprocessing.location": {
+    "es": "Ubicación del reproceso",
+    "en": "Reprocessing location"
+  },
+  "omega.product.price": {
+    "es": "Precio",
+    "en": "Price"
+  },
+  "omega.product.sale.method": {
+    "es": "Modalidad de venta",
+    "en": "Sale method"
+  },
+  "omega.product.seller": {
+    "es": "Vendedor",
+    "en": "Seller"
+  },
+  "omega.product.buyback.basis": {
+    "es": "Base Buyback",
+    "en": "Buyback basis"
+  },
+  "omega.product.buyback.percentage": {
+    "es": "Porcentaje Buyback (%)",
+    "en": "Buyback percentage (%)"
+  },
+  "omega.product.manual.price.per.unit": {
+    "es": "Precio manual por unidad",
+    "en": "Manual price per unit"
+  },
+  "omega.product.manual.plex.price": {
+    "es": "Precio PLEX manual",
+    "en": "Manual PLEX price"
+  },
+  "omega.product.plex.per.account": {
+    "es": "PLEX por cuenta",
+    "en": "PLEX per account"
+  },
+  "omega.product.manual.initial.fleet.investment.isk": {
+    "es": "Inversión inicial manual de flota (ISK)",
+    "en": "Manual initial fleet investment (ISK)"
+  },
+  "omega.product.sales.tax": {
+    "es": "Sales Tax (%)",
+    "en": "Sales Tax (%)"
+  },
+  "omega.product.broker.fee": {
+    "es": "Broker Fee (%)",
+    "en": "Broker Fee (%)"
+  },
+  "omega.product.relist.fee": {
+    "es": "Relist Fee (%)",
+    "en": "Relist Fee (%)"
+  },
+  "omega.product.transport": {
+    "es": "Transporte",
+    "en": "Transport"
+  },
+  "omega.product.manual.refinery.yield": {
+    "es": "Rendimiento manual de refinería (%)",
+    "en": "Manual refinery yield (%)"
+  },
+  "omega.product.refinery.fee.rate": {
+    "es": "Tarifa de refinería (%)",
+    "en": "Refinery fee rate (%)"
+  },
+  "omega.product.refinery.profile.source": {
+    "es": "Origen del perfil de refinería",
+    "en": "Refinery profile source"
+  },
+  "omega.product.reprocessing.skill": {
+    "es": "Reprocessing (habilidad)",
+    "en": "Reprocessing skill"
+  },
+  "omega.product.reprocessing.efficiency": {
+    "es": "Reprocessing Efficiency",
+    "en": "Reprocessing Efficiency"
+  },
+  "omega.product.material.processing.skill": {
+    "es": "Habilidad del material",
+    "en": "Material processing skill"
+  },
+  "omega.product.reprocessing.rig": {
+    "es": "Rig de reproceso",
+    "en": "Reprocessing rig"
+  },
+  "omega.product.refinery.security": {
+    "es": "Seguridad de refinería",
+    "en": "Refinery security"
+  },
+  "omega.product.refinery.type": {
+    "es": "Tipo de refinería",
+    "en": "Refinery type"
+  },
+  "omega.product.reprocessing.implant": {
+    "es": "Implante de reproceso",
+    "en": "Reprocessing implant"
   }
 }

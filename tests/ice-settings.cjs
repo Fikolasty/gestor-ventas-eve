@@ -54,7 +54,40 @@ C.bb.special['heavy water']='no';
 assert.equal(bb(C,{buy:100,sell:120},{name:'Heavy Water'},5,{g:{},hint:{}}).g.bb,undefined,
  'respetar excepción no acepta');
 
-assert(mining.includes('daysAfter:30')&&mining.includes('data-k="daysAfter" data-min="1" data-max="30"'),'faltan días editables');
+// The former 7-day preset is now a text/step control with the approved 1–30
+// inclusive range. Exercise the real delegated handlers (no parallel formula).
+assert(mining.includes('daysAfter:30')&&mining.includes('data-k="daysAfter" data-min="1" data-max="30" data-st="1"'),'faltan días editables');
+// Paso 03: el rótulo lunar.omegaMiningDays(Help) de 329b2db es copy pendiente (D7); se conserva el texto de main.
+assert(mining.includes('aria-label="Días de minado cada mes desde el mes 2"'));
+const stepsStart=mining.indexOf('    // pasos − / + y campos de texto');
+const stepsEnd=mining.indexOf("    root.addEventListener('keydown'",stepsStart);
+assert(stepsStart>=0&&stepsEnd>stepsStart,'faltan acciones para editar el campo de días');
+const stepHandlers={};
+const stepState={daysAfter:30};
+const field={dataset:{k:'daysAfter',min:'1',max:'30',st:'1'}};
+let stepPaints=0;
+vm.runInNewContext(mining.slice(stepsStart,stepsEnd),{
+  root:{addEventListener(kind,handler){stepHandlers[kind]=handler;}},
+  S:stepState,paint:()=>stepPaints++,fmtN:String,esSaved:null
+});
+const setDays=value=>{
+  const input={value:String(value),closest:()=>field};
+  stepHandlers.change({target:{closest:selector=>selector==='.pl-stp .pl-in'?input:null}});
+  return input;
+};
+const stepDays=direction=>stepHandlers.click({target:{closest:selector=>selector==='.pl-stp button'?
+  {dataset:{d:String(direction)},closest:()=>field}:null}});
+setDays(7);
+assert.equal(stepState.daysAfter,7,'7 días debe seguir disponible');
+stepDays(-1);assert.equal(stepState.daysAfter,6);
+stepDays(1);assert.equal(stepState.daysAfter,7);
+setDays(0);stepDays(-1);assert.equal(stepState.daysAfter,1,'mínimo 1 día');
+setDays(31);stepDays(1);assert.equal(stepState.daysAfter,30,'máximo 30 días');
+setDays(7.4);assert.equal(stepState.daysAfter,7,'solo días enteros');
+const priorPaints=stepPaints;
+assert.equal(setDays('invalid').value,'7','entrada inválida restaura estado previo');
+assert.equal(stepState.daysAfter,7);
+assert.equal(stepPaints,priorPaints,'entrada inválida no modifica la proyección');
 assert(mining.includes("(month===1?28:S.daysAfter)*S.acc"),'la proyección ignora días elegidos');
 assert(mining.includes("iskh*S.hrs*S.daysAfter"),'tarjetas IV ignoran días elegidos');
 assert(mining.includes("28+(month-2)*30"),'las skills deben seguir entrenando por días naturales');

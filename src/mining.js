@@ -24,6 +24,32 @@ const MineUI=(()=>{
     'hrs','daysAfter','barge','ptier','plexManual','esPlex','omegaPlex','cmp','base','boost2',
     'pimp','dmat','freeSP','iceLoc','unloadSec','item'];
   let saveTimer=0,lastSaved='';
+  let omegaCandidateRefresh=null;
+  const omegaHistoryQuotes=new Map();
+  const omegaMarketQuotes=new Map();
+  const omegaResolvedMarkets=new Map();
+  // The canonical candidate retains only complete, separately identified Jita
+  // books; an incomplete legacy refresh must not erase the last eligible quote.
+  const omegaJitaQuotes=new Map(),omegaJitaStale=new Set();
+  async function resolveOmegaMarket(selection){
+    if(selection.market==='Jita')return {name:'Jita 4-4',region:FORGE,station:JITA44,key:'Jita'};
+    const systemName=selection.market==='origin'?selection.operationSystem:selection.market==='refinery'?selection.refinerySystem:selection.market;
+    const stationName=selection.stationName;
+    if(!systemName)return null;
+    const system=await resolveProductionInventorySystem(systemName);
+    if(!system)return null;
+    const details=await(await esiFetch('/universe/systems/'+system.id+'/')).json();
+    const constellation=await(await esiFetch('/universe/constellations/'+details.constellation_id+'/')).json();
+    if(!Number.isSafeInteger(constellation.region_id))return null;
+    let station=null;
+    if(stationName){
+      for(const id of (details.stations||[]).slice(0,100)){
+        const candidate=await(await esiFetch('/universe/stations/'+id+'/')).json();
+        if(candidate.name?.toLowerCase()===stationName.trim().toLowerCase()){station=id;break;}
+      }
+    }
+    return {name:stationName||system.name,region:constellation.region_id,station,key:selection.key};
+  }
   function miningSaveNow(){
     if(saveTimer){clearTimeout(saveTimer);saveTimer=0;}
     const values={};savedKeys.forEach(k=>values[k]=S[k]);
@@ -171,12 +197,32 @@ const MineUI=(()=>{
     };
     const r1=await get(1);
     if(!r1.ok)throw new Error('ESI respondió '+r1.status);
-    let buy=null,sell=null;
+    let buy=null,sell=null,buyDepth=0,sellDepth=0;
     const take=a=>{if(Array.isArray(a))a.forEach(o=>{if(o.location_id!==JITA44||!(o.volume_remain>0))return;
-      if(o.is_buy_order){if((o.min_volume||1)<=1&&(buy==null||o.price>buy))buy=o.price;}else if(sell==null||o.price<sell)sell=o.price;});};
-    take(await r1.json());const pages=Math.min(5,parseInt(r1.headers.get('X-Pages')||'1',10)||1);
-    for(let pg=2;pg<=pages;pg++)take(await (await get(pg)).json());
-    return PRICE[id]={buy,sell,at:Date.now()};
+      if(o.is_buy_order){
+        // Same eligibility as main: malformed min_volume values ("bad", {}, NaN...) are excluded.
+        if(!((o.min_volume||1)<=1))return;
+        if(buy==null||o.price>buy){buy=o.price;buyDepth=o.volume_remain;}else if(o.price===buy)buyDepth+=o.volume_remain;
+      }else if(sell==null||o.price<sell){sell=o.price;sellDepth=o.volume_remain;}else if(o.price===sell)sellDepth+=o.volume_remain;
+    });};
+    const first=await r1.json(),rawPages=r1.headers.get('X-Pages'),totalPages=parseInt(rawPages||'1',10)||1;
+    take(first);const pages=Math.min(5,totalPages);
+    const validPage=page=>Array.isArray(page)&&page.every(o=>o&&typeof o==='object'&&Number.isFinite(o.price)&&o.price>0&&
+      Number.isSafeInteger(o.location_id)&&o.location_id>0&&Number.isSafeInteger(o.volume_remain)&&o.volume_remain>=0&&
+      typeof o.is_buy_order==='boolean'&&(!Object.hasOwn(o,'min_volume')||(Number.isSafeInteger(o.min_volume)&&o.min_volume>=1)));
+    // D12 for the Omega consumers: complete also requires a positive order_id on every row, no order
+    // repeated across pages and the same non-empty Last-Modified on every page. The legacy buy/sell
+    // above never read this flag.
+    const snapshot=r1.headers.get('Last-Modified'),seenOrders=new Set();
+    const strictPage=(page,modified)=>validPage(page)&&typeof modified==='string'&&modified.trim()!==''&&modified===snapshot&&
+      page.every(o=>{if(!Number.isSafeInteger(o.order_id)||o.order_id<=0||seenOrders.has(o.order_id))return false;seenOrders.add(o.order_id);return true;});
+    let complete=strictPage(first,snapshot)&&totalPages<=5&&totalPages>=1&&(rawPages==null?first.length<1000:/^[1-9]\d*$/.test(rawPages));
+    for(let pg=2;pg<=pages;pg++){
+      const response=await get(pg),count=response.headers.get('X-Pages'),page=await response.json();
+      if(!strictPage(page,response.headers.get('Last-Modified'))||(count!=null&&(!/^[1-9]\d*$/.test(count)||Number(count)!==totalPages)))complete=false;
+      take(page);
+    }
+    return PRICE[id]={buy,sell,buyDepth,sellDepth,complete,at:Date.now()};
   }
   // Deduplica solicitudes simultáneas por typeID; evita duplicar trabajo con varios repaints.
   const priceInflight=new Map();
@@ -189,9 +235,17 @@ const MineUI=(()=>{
   function fetchPrice(id,force=false){
     id=Number(id);
     if(priceInflight.has(id))return priceInflight.get(id);
+    // D5: the Omega cache is only written where the candidate may mount (same guard as omega-product-view.js).
+    const omegaHost=typeof omegaCandidateHost==='function'&&omegaCandidateHost();
+    const cached=PRICE[id];
     const promise=fetchPriceCore(id,force).then(book=>{
+      // Only a new network read (a new PRICE object) can clear or set Omega's stale flag; a TTL cache hit cannot.
+      if(omegaHost&&book!==cached){
+        if(book.complete===true){omegaJitaQuotes.set(id,book);omegaJitaStale.delete(id);}
+        else omegaJitaStale.add(id);
+      }
       PRICE_ERRORS.delete(id);return book;
-    },err=>{PRICE_ERRORS.set(id,String(err?.message||err));throw err;})
+    },err=>{if(omegaHost)omegaJitaStale.add(id);PRICE_ERRORS.set(id,String(err?.message||err));throw err;})
       .finally(()=>priceInflight.delete(id));
     priceInflight.set(id,promise);
     return promise;
@@ -1547,7 +1601,7 @@ const MineUI=(()=>{
       (S.shipClass==='exhumer'?'Exhumers':'Barges')+' · '+MATL[S.mat]+' · '+TL[S.tier]+' · Skills '+['','I','II','III','IV','V'][S.lv]+
       ' · Implantes '+(S.lv===3?'Sin':S.imp?S.imp+'%':'Sin')+' · '+(S.boost||'Sin boost')+' · '+(S.met==='isk'?'ISK/h':'m³/h');
     syncEditorialScenario?.();
-    if(root.dataset.guideView==='omega'){paintPlan();paintMonths();}
+    if(root.dataset.guideView==='omega'){paintPlan();paintMonths();omegaCandidateRefresh?.();}
     if(root.dataset.guideView==='compare'&&toolsOpen())paintMax();
     $q('.mn-iii-estimate').hidden=S.lv!==3;
     $q('.mn-imp-estimate').hidden=S.lv===3||S.imp!==4;
@@ -1767,6 +1821,106 @@ const MineUI=(()=>{
     omega.prepend(localized('p','lunar.omegaIntro'));
     omegaPage.append(omegaHeading,omega);
     root.append(omegaPage);
+    if(typeof OmegaLocalView!=='undefined')OmegaLocalView.mount(omegaPage,omega);
+    if(typeof OmegaProductView!=='undefined')omegaCandidateRefresh=OmegaProductView.mount(omegaPage,omega,{
+      materials:MINE.mats,
+      resolveHull:async name=>{
+        const known=MINE.ships.find(s=>s.n.toLowerCase()===name.toLowerCase());
+        if(known)return known.id;
+        const preset=Object.values(OmegaCatalog.fittings).find(f=>f.eft.startsWith('['+name+','));
+        if(preset)return preset.hullId;
+        const data=await(await esiFetch('/universe/ids/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify([name])})).json();
+        const type=data.inventory_types?.find(x=>x.name?.toLowerCase()===name.toLowerCase());
+        if(!Number.isSafeInteger(type?.id))return null;
+        const details=await(await esiFetch('/universe/types/'+type.id+'/')).json();
+        const group=await(await esiFetch('/universe/groups/'+details.group_id+'/')).json();
+        return group.category_id===6?type.id:null;
+      },
+      quote:(id,side,selection=null)=>{
+        const key=selection?.key||'Jita';
+        if(key!=='Jita'){
+          const row=omegaMarketQuotes.get(key+'|'+id),value=row?.[side]?.unitISK;
+          return Number.isFinite(value)?{...row[side],stale:!!row[side].stale||Date.now()-Date.parse(row[side].at)>(['7d','30d'].includes(side)?3600000:300000)}:null;
+        }
+        if(side==='7d'||side==='30d'){
+          const market=omegaHistoryQuotes.get(Number(id)),value=market?.[side==='7d'?'avg7':'avg30Calendar'];
+          return Number.isFinite(value)?{unitISK:value,source:'ESI regional history',at:market.at,lastDate:market.lastDate,
+            stale:!!market.stale||Date.now()-Date.parse(market.at)>3600000}:null;
+        }
+        if(!['buy','sell'].includes(side))return null;
+        const manual=manualQuote(id,side);
+        if(manual!=null)return {unitISK:manual,source:'manual'};
+        const row=omegaJitaQuotes.get(Number(id))||PRICE[id];
+        return row?.complete===true&&Number.isFinite(row[side])&&Number.isFinite(row.at)?
+          {unitISK:row[side],quotedUnits:row[side==='buy'?'buyDepth':'sellDepth'],source:'ESI',at:new Date(row.at).toISOString(),stale:omegaJitaStale.has(Number(id))||Date.now()-row.at>300000}:null;
+      },
+      collateral:id=>{
+        const row=omegaJitaQuotes.get(Number(id))||PRICE[id];
+        return row?.complete===true&&Number.isFinite(row.sell)&&Number.isFinite(row.at)?
+          {unitISK:row.sell,source:'ESI Jita Sell',at:new Date(row.at).toISOString(),stale:omegaJitaStale.has(Number(id))||Date.now()-row.at>300000}:null;
+      },
+      plex:plexISK,
+      courier:()=>({maxVol:C.maxVol,base:C.base,perM3:C.perM3,collPct:C.collPct}),
+      refinery:(m,compressed,profile)=>{
+        // Contemporary compression is 1:1 units for these SDE type IDs; volume differs.
+        // Use the raw recipe for Omega only, without mutating legacy Batch Compressed semantics.
+        const recipe=OmegaMaterialCatalog.materials[m.id];
+        if(!recipe||recipe.rawId!==m.id||recipe.compressedId!==m.cid)return null;
+        const ore={key:(compressed?'Compressed ':'')+m.n,base:recipe.base,d:{cat:recipe.cat,batch:recipe.batch,out:recipe.out},mult:1};
+        const productIds=Object.fromEntries(Object.keys(ore.d.out).map(name=>[name,String(OmegaMaterialCatalog.productIds[name]||'')]));
+        return {ore,productIds,yieldPercent:yieldOf(ore,profile)?.y??null,feePercent:Number(document.getElementById('rTax')?.value),
+          feeBasisForLot:({recovery})=>{
+            let base=0;
+            for(const [name,count] of Object.entries(recovery.output)){
+              const price=minPrice(name)??quote(OmegaMaterialCatalog.productIds[name],'sell');if(!Number.isFinite(price))return null;base+=count*price;
+            }
+            return base;
+          }};
+      },
+      refresh:(ids,done,historyIds=[],selection=null,saleIds=[])=>{
+        const complete=async()=>{
+          if(selection&&selection.key!=='Jita'){
+            let market=omegaResolvedMarkets.get(selection.key);
+            if(!market)try{market=await resolveOmegaMarket(selection);if(market)omegaResolvedMarkets.set(selection.key,market);}catch(e){/* Preserve previously observed data for this selection. */}
+            for(const id of [...new Set(saleIds)]){
+              const key=selection.key+'|'+id,quotes={...(omegaMarketQuotes.get(key)||{})};
+              const markStale=sides=>{for(const side of sides)if(quotes[side])quotes[side]={...quotes[side],stale:true};};
+              if(market?.station){
+                try{
+                  const book=await marketBook(id,market.region,market.station);
+                  const at=new Date().toISOString();
+                  quotes.buy={unitISK:book.eligibleTopBuy,quotedUnits:book.buyDepth,source:'ESI · '+market.name,at};
+                  quotes.sell={unitISK:book.topSell,quotedUnits:book.sellDepth,source:'ESI · '+market.name,at};
+                }catch(e){markStale(['buy','sell']);}
+              }else markStale(['buy','sell']);
+              if(historyIds.includes(id)){
+                try{
+                  if(!market)throw Error('Market unavailable');
+                  const result=await history30(id,market.region),at=new Date().toISOString();
+                  if(result){quotes['7d']={unitISK:result.avg7,source:'ESI regional history',at,lastDate:result.lastDate};quotes['30d']={unitISK:result.avg30Calendar,source:'ESI regional history',at,lastDate:result.lastDate};}
+                  else markStale(['7d','30d']);
+                }catch(e){markStale(['7d','30d']);}
+              }
+              omegaMarketQuotes.set(key,quotes);
+            }
+            done();return;
+          }
+          for(const id of [...new Set(historyIds)]){
+            const result=await history30(id);
+            if(result)omegaHistoryQuotes.set(Number(id),{...result,at:new Date().toISOString()});
+            else if(omegaHistoryQuotes.has(Number(id)))omegaHistoryQuotes.set(Number(id),{...omegaHistoryQuotes.get(Number(id)),stale:true});
+          }
+          done();
+        };
+        // A cooldown can skip sibling IDs entirely; mark unchanged previously
+        // observed Jita books stale when a forced batch didn't finish.
+        const before=new Map(ids.map(id=>[Number(id),omegaJitaQuotes.get(Number(id))]));
+        return ids.length?loadMany(ids,()=>{
+          for(const [id,old] of before)if(old&&omegaJitaQuotes.get(id)===old)omegaJitaStale.add(id);
+          return complete();
+        },true):complete();
+      },
+    });
     max.prepend(localized('h3','lunar.maxTitle'),localized('p','lunar.maxIntro'));
     const omegaOptions=h('details','mn-editorial-details mn-omega-options');
     const setup=omega.querySelector('.pl-setup');

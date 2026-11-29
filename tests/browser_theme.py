@@ -7,8 +7,16 @@ from pathlib import Path
 import re
 import unittest
 from playwright.sync_api import sync_playwright, expect
+from omega_build import omega_page
 
+# Normal build by default; cases marked @uses_omega_build load only the --omega-local
+# preview (D5, step 05). Each case prepares its own artifact and fails if it is missing.
 INDEX = Path(__file__).resolve().parents[1] / "index.html"
+
+
+def uses_omega_build(test):
+    test.omega_build = True
+    return test
 
 
 def channels(css_color):
@@ -26,8 +34,6 @@ def brightness(css_color):
 class ThemeBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not INDEX.is_file():
-            raise AssertionError("Run build.py before browser smoke tests")
         cls.playwright = sync_playwright().start()
         cls.browser = cls.playwright.chromium.launch(headless=True)
 
@@ -40,7 +46,17 @@ class ThemeBrowserTests(unittest.TestCase):
         self.page = self.browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
         page_errors = []
         self.page.on("pageerror", lambda error: page_errors.append(str(error)))
-        self.page.goto(INDEX.as_uri(), wait_until="domcontentloaded")
+        self.page_errors = page_errors
+        omega = getattr(getattr(self, self._testMethodName), "omega_build", False)
+        if omega:
+            self.page.route('https://esi.evetech.net/**', lambda route: route.abort())
+        self.load(omega_page() if omega else INDEX)
+
+    def load(self, path):
+        if not path.is_file():
+            raise AssertionError("Run build.py before browser smoke tests: missing " + str(path))
+        self.page.goto(path.as_uri(), wait_until="domcontentloaded")
+        page_errors = self.page_errors
         try:
             self.page.wait_for_selector(".top.mm-ho-root", timeout=5000)
             self.page.wait_for_selector("#salesUtilityRow>.hero-referral", timeout=5000)
@@ -729,6 +745,13 @@ class ThemeBrowserTests(unittest.TestCase):
         self.assertTrue(no_overflow)
 
     def test_mining_editorial_guide_navigates_calculators_bilingually(self):
+        self.check_mining_editorial_guide(candidate_expected=False)
+
+    @uses_omega_build
+    def test_mining_editorial_guide_with_omega_candidate_build(self):
+        self.check_mining_editorial_guide(candidate_expected=True)
+
+    def check_mining_editorial_guide(self, candidate_expected):
         calls=[]
         def market(route):
             url=route.request.url
@@ -780,6 +803,19 @@ class ThemeBrowserTests(unittest.TestCase):
         expect(analysis.locator('.mn-books-total')).to_have_text(re.compile(r'^−.*ISK$'),timeout=10000)
         self.page.locator('[data-guide-view=omega]').click()
         omega=root.locator('.mn-omega-page')
+        # Step 03 (from 329b2db): on file:/localhost the Omega candidate mounts and keeps the
+        # historical tool behind "Herramienta anterior"; the published host shows the tool directly.
+        expect(omega).to_be_visible()
+        expect(tools).to_be_hidden()
+        candidate=omega.locator('[data-omega-product="candidate"]')
+        # Normal build: no candidate code at all (D5); --omega-local on file: mounts it.
+        self.assertEqual(candidate.count()>0,candidate_expected)
+        if candidate_expected:
+            expect(candidate).to_be_visible()
+            expect(omega.locator('.mn-v-plan')).to_be_hidden()
+            previous=candidate.get_by_role('button',name='Herramienta anterior')
+            previous.click()
+            expect(previous).to_have_attribute('aria-expanded','true')
         expect(omega.locator('.mn-v-plan')).to_be_visible()
         hours=omega.locator('[data-k=hrs] input')
         hours.fill('4,5')
@@ -795,7 +831,9 @@ class ThemeBrowserTests(unittest.TestCase):
                 self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),
                                 (width,light))
         self.page.evaluate("setLang('en')")
-        expect(omega.locator("header h2")).to_have_text("Omega Plan")
+        # The candidate heading (omega.product.* catalog) is uppercase; the historical tool keeps its copy.
+        heading=omega.locator(".mn-scenario-hero h2")
+        expect(heading).to_have_text("OMEGA PLAN" if candidate_expected else "Omega Plan")
         expect(analysis.locator('.mn-training-plan h4').first).to_have_text("Basic Plan")
 
     def test_refiner_profile_tracks_skills_implant_and_saved_fee(self):
@@ -853,10 +891,12 @@ class ThemeBrowserTests(unittest.TestCase):
         """Native Mining accordions keep keyboard behavior and never dress help as a menu."""
         from playwright.sync_api import expect
         self.page.evaluate("selectAppModule('mining')")
-        self.page.locator('[data-guide-view="compare"]').click()
-        self.page.locator('.mn-comparison-tools > summary').click()
+        self.page.locator('[data-guide-view=compare]').click()
+        comparison=self.page.locator('.mn-comparison-tools')
+        comparison.locator(':scope > summary').click()
+        expect(comparison).to_have_attribute('open','')
         editor = self.page.locator('#mining .mn-price-editor')
-        editor.wait_for(state='attached', timeout=10000)
+        editor.wait_for(state='visible', timeout=10000)
         for light in (False, True):
             self.page.evaluate('(value)=>document.documentElement.classList.toggle("light",value)', light)
             for width in (1440, 390):
@@ -980,6 +1020,169 @@ class ThemeBrowserTests(unittest.TestCase):
                     self.assertTrue(library.evaluate('n=>n.scrollWidth<=n.clientWidth+1'))
                     self.assertTrue(library.locator('pre').evaluate_all(
                         "ns=>ns.every(n=>getComputedStyle(n).fontSize==='14px')"))
+
+    def test_skills_b3_plan_and_skill_chevrons_follow_shared_geometry(self):
+        """The approved fitting library keeps a single neutral picker chevron and keyboard access."""
+        self.page.evaluate("selectAppModule('skills')")
+        library=self.page.locator('#skillRoot .library-guide')
+        expect(library).to_be_visible(timeout=10000)
+        self.page.context.grant_permissions(['clipboard-read','clipboard-write'])
+        picker=library.locator('#library-select')
+        for light in (False, True):
+            self.page.evaluate("""(value) => {
+                const sw=document.querySelector('#themeLight');
+                sw.checked=!value;
+                sw.dispatchEvent(new Event('change',{bubbles:true}));
+            }""", light)
+            self.page.evaluate("setLang('en')" if light else "setLang('es')")
+            expect(library.locator('h1')).to_have_text(
+                'FITTING LIBRARY' if light else 'BIBLIOTECA DE FITTINGS')
+            for width in (1440, 980, 630, 390):
+                self.page.set_viewport_size({'width': width, 'height': 900})
+                expect(picker).to_be_visible()
+                chevron=picker.evaluate("""el=>{
+                    const css=getComputedStyle(el);
+                    return [css.backgroundImage,css.backgroundPosition,getComputedStyle(el,'::picker-icon').display];
+                }""")
+                self.assertIn("%23"+("575047" if light else "c3bcb1"),chevron[0])
+                # Same criterion as main 8cd3eb0: Chromium may serialize right 8px center either way.
+                self.assertIn(chevron[1],("calc(100% - 8px) 50%","right 8px 50%"))
+                self.assertEqual(chevron[2],"none")
+                picker.focus()
+                expect(picker).to_be_focused()
+                picker.press('Space')
+                self.assertTrue(picker.evaluate("el=>el.matches(':open')"))
+                picker.press('Escape')
+                self.assertFalse(picker.evaluate("el=>el.matches(':open')"))
+                expect(picker).to_be_focused()
+                if (width == 1440 and not light) or (width == 390 and light):
+                    out = INDEX.parent / 'tests' / 'artifacts' / 'theme'
+                    out.mkdir(parents=True, exist_ok=True)
+                    picker.screenshot(
+                        path=str(out / f'b3-skills-{"light-390" if light else "dark-1440"}.png'),
+                        animations='disabled')
+                picker.select_option('Purifier')
+                expect(library.locator('#library-fit-name')).to_have_text(re.compile('PURIFIER'))
+                plans=library.locator('.library-plan-half')
+                expect(plans).to_have_count(2)
+                for plan in plans.all():
+                    payload=plan.locator('pre')
+                    expect(payload).to_be_visible()
+                    expect(payload).to_have_attribute('tabindex','0')
+                    payload.focus()
+                    expect(payload).to_be_focused()
+                    self.assertGreater(len(payload.inner_text()),0)
+                    button=plan.get_by_role('button')
+                    expect(button).to_have_accessible_name(re.compile('Copy Plan' if light else 'Copiar Plan'))
+                    button.focus()
+                    button.press('Enter')
+                    expect(library.get_by_role('status')).to_have_text('Copied' if light else 'Copiado')
+                    self.assertEqual(self.page.evaluate('navigator.clipboard.readText()').replace('\r\n','\n'),payload.inner_text())
+                fitting=library.locator('.library-grid > section:last-child')
+                fit_payload=fitting.locator('pre')
+                fit_button=fitting.get_by_role('button',name='Copy Fitting' if light else 'Copiar Fitting')
+                fit_button.focus()
+                fit_button.press('Enter')
+                expect(library.get_by_role('status')).to_have_text('Copied' if light else 'Copiado')
+                self.assertEqual(self.page.evaluate('navigator.clipboard.readText()').replace('\r\n','\n'),fit_payload.inner_text())
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),(width,light))
+
+    def test_skill_plan_library_language_roundtrip(self):
+        self.page.evaluate("selectAppModule('skills')")
+        library=self.page.locator('#skillRoot .library-guide')
+        title=library.locator('h1')
+        title.wait_for(state="visible", timeout=10000)
+        library.locator('#library-select').select_option('Purifier')
+        plans=library.locator('.library-plan-half pre')
+        originals=plans.all_inner_texts()
+        self.assertEqual(len(originals),2)
+        self.page.evaluate("setLang('en')")
+        expect(title).to_have_text("FITTING LIBRARY", timeout=10000)
+        expect(library.locator('.library-plan-half h3')).to_have_text(['Minimum Plan','Max Plan'])
+        self.assertEqual(plans.all_inner_texts(),originals)
+        self.page.evaluate("setLang('es')")
+        expect(title).to_have_text("BIBLIOTECA DE FITTINGS", timeout=10000)
+        expect(library.locator('.library-plan-half h3')).to_have_text(['Plan Mínimo','Plan Max'])
+        self.assertEqual(plans.all_inner_texts(),originals)
+
+    def test_skills_inherits_parent_fonts_and_dark_light_surfaces(self):
+        self.page.evaluate("selectAppModule('skills')")
+        library=self.page.locator('#skillRoot .library-guide')
+        expect(library).to_be_visible()
+        grid=library.locator('.library-grid')
+        self.page.evaluate("""() => {
+            const sw=document.querySelector('#themeLight');
+            sw.checked=false;
+            sw.dispatchEvent(new Event('change',{bubbles:true}));
+        }""")
+        expect(self.page.locator('html')).to_have_class(re.compile(r"light"))
+        child = grid.evaluate("""el => ({
+            text:getComputedStyle(el).color,
+            font:getComputedStyle(el.querySelector('pre')).fontFamily,
+            bg:getComputedStyle(el).backgroundColor,
+            surface:getComputedStyle(el).getPropertyValue('--surface-card').trim()
+        })""")
+        host=library.evaluate("""el=>({
+            text:getComputedStyle(el).color,
+            font:getComputedStyle(el.querySelector('article > h2')).fontFamily,
+            surface:getComputedStyle(document.documentElement).getPropertyValue('--surface-card').trim()
+        })""")
+        self.assertEqual(child["text"], host["text"])
+        self.assertEqual(child["font"], host["font"])
+        self.assertEqual(child["surface"],host["surface"])
+        self.assertGreater(brightness(child["bg"]), 180, child["bg"])
+        self.page.evaluate("""() => {
+            const sw=document.querySelector('#themeLight');
+            sw.checked=true;
+            sw.dispatchEvent(new Event('change',{bubbles:true}));
+        }""")
+        expect(self.page.locator('html')).not_to_have_class(re.compile(r"light"))
+        dark = grid.evaluate("el=>getComputedStyle(el).backgroundColor")
+        self.assertLess(brightness(dark), 120, dark)
+
+    @uses_omega_build
+    def test_omega_esi_retention_notice_is_visible_in_both_languages(self):
+        """D13: explicit ESI saves keep ID, levels and SP; the candidate says so next to its save controls."""
+        self.page.route('https://esi.evetech.net/**', lambda route: route.abort())
+        expected = {
+            'es': 'Guardar un perfil o escenario ESI conserva el ID del personaje, sus niveles de habilidad y SP en este navegador y en el respaldo exportado.',
+            'en': 'Saving an ESI profile or scenario keeps the character ID, skill levels and SP in this browser and in exported backups.',
+        }
+        self.page.evaluate("setLang('es')")
+        self.page.evaluate("selectAppModule('mining')")
+        self.page.locator('[data-guide-view=omega]').click()
+        candidate = self.page.locator('#mining [data-omega-product="candidate"]')
+        expect(candidate).to_be_visible(timeout=10000)
+        notes = candidate.locator('.omega-esi-retention')
+        expect(notes).to_have_count(2)
+        placement = notes.evaluate_all("""ns => ns.map(n => ({
+            afterSaveNew: !!n.previousElementSibling?.matches('.omega-product-actions') &&
+                [...n.previousElementSibling.querySelectorAll('button')].some(b => /Guardar nuevo|Save new/.test(b.textContent)),
+            inProfiles: !!n.closest('details.omega-product-skill-details') &&
+                [...n.closest('details').querySelectorAll('button')].some(b => /Guardar perfil actual|Save current profile/.test(b.textContent)),
+            status: n.closest('[role=status]') !== null
+        }))""")
+        self.assertEqual(placement, [
+            {'afterSaveNew': True, 'inProfiles': False, 'status': False},
+            {'afterSaveNew': False, 'inProfiles': True, 'status': False},
+        ])
+        profiles = notes.nth(1).locator('xpath=ancestor::details[1]')
+        profiles.locator(':scope > summary').click()
+        expect(profiles).to_have_attribute('open', '')
+        for lang in ('es', 'en'):
+            self.page.evaluate("(lang)=>setLang(lang)", lang)
+            expect(notes).to_have_text([expected[lang], expected[lang]])
+            for light in (False, True):
+                self.page.evaluate("(light)=>document.documentElement.classList.toggle('light',light)", light)
+                for width in (1440, 390):
+                    self.page.set_viewport_size({'width': width, 'height': 900})
+                    for i in range(2):
+                        expect(notes.nth(i)).to_be_visible()
+                        self.assertTrue(notes.nth(i).evaluate(
+                            "n=>{const c=getComputedStyle(n);return c.visibility==='visible'&&c.color!==c.backgroundColor&&n.scrollWidth<=n.clientWidth+1}"),
+                            (lang, light, width, i))
+                    self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),
+                                    (lang, light, width))
 
     def test_freight_unit_table_shows_owner_net_and_icon_in_both_languages(self):
         from browser_ledger173 import FIXTURE
