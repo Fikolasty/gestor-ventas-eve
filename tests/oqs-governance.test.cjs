@@ -18,6 +18,16 @@ test('agents and canonical documents locate OQS', () => {
   }
 });
 
+test('README continuity section links the OQS charter', () => {
+  const readme = read('README.md');
+  const start = readme.indexOf('## Continuidad de desarrollo');
+  assert.ok(start >= 0);
+  const next = readme.indexOf('\n## ', start + 1);
+  const section = readme.slice(start, next < 0 ? undefined : next);
+  assert.ok(section.includes('](docs/OQS/CHARTER.md)'));
+  assert.ok(fs.existsSync(path.join(root, 'docs/OQS/CHARTER.md')));
+});
+
 test('charter defines severities, test statuses and independent certification', () => {
   for (const id of ['P0', 'P1', 'P2', 'P3', 'NOT_RUN', 'PASS', 'FAIL', 'BLOCKED', 'NOT_APPLICABLE']) {
     assert.match(charter, new RegExp('\\| ' + id + ' \\|'));

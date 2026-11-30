@@ -14,7 +14,7 @@ El módulo **Producción** planifica los cuatro Fuel Blocks con stock, precios J
 
 ## Continuidad de desarrollo
 
-La bitácora **[SDD / Spec-Driven Development](docs/SDD.md)** es el punto de partida para nuevas sesiones de desarrollo: decisiones, funcionalidad implementada, prototipos, pendientes y pruebas verificadas. Leer también [SPEC](docs/SPEC.md) y [PROGRESS](docs/PROGRESS.md) antes de editar.
+La bitácora **[SDD / Spec-Driven Development](docs/SDD.md)** es el punto de partida para nuevas sesiones de desarrollo: decisiones, funcionalidad implementada, prototipos, pendientes y pruebas verificadas. Leer también [SPEC](docs/SPEC.md) y [PROGRESS](docs/PROGRESS.md) antes de editar. La metodología de calidad obligatoria es el **[Omega Quality System (OQS)](docs/OQS/CHARTER.md)**.
 
 ## Skill Plan (v1.0.98)
 
