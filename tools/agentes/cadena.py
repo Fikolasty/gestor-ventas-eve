@@ -75,6 +75,10 @@ class Error(Exception):
     """Fallo esperado: se muestra al usuario sin traza."""
 
 
+class CodexNoDisponible(Error):
+    """Cuota agotada, ejecutable ausente o sin veredicto: la etapa se pausa."""
+
+
 def ahora() -> str:
     return _dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -288,12 +292,15 @@ class EntornoReal:
             return
         x = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace("'", "''")
         ps = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime] > $null;"
+              "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType=WindowsRuntime] > $null;"
               "$x=New-Object Windows.Data.Xml.Dom.XmlDocument;"
               f"$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{x(titulo)}</text><text>{x(texto)}</text></binding></visual></toast>');"
               "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
               "'{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe')"
               ".Show([Windows.UI.Notifications.ToastNotification]::new($x))")
-        ejecutar(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps], comprobar=False, timeout=60)
+        r = ejecutar(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps], comprobar=False, timeout=60)
+        if r.returncode:
+            print(f"[aviso] no se pudo mostrar la notificación de Windows: {r.stderr.strip()[:200]}")
 
     def lanzar_avance(self, slug):
         """Avanza en segundo plano para que el agente que avisó no quede bloqueado."""
@@ -463,7 +470,7 @@ class Cadena:
                 raise Error("El diseñador no debe tocar el código: el worktree tiene cambios o commits.")
             st["etapa"] = "implementacion" if (st["tamano"] == "S" or etapa == "rediseno") else "critica"
             self.guardar(st, f"diseño listo (tamaño {st['tamano']}, UI {'sí' if st['ui'] else 'no'})")
-        elif etapa in ("implementando", "corrigiendo", "cambiando"):
+        elif etapa in ("implementando", "corrigiendo", "cambiando", "arreglo_final"):
             if git(st["worktree"], "status", "--porcelain", "--untracked-files=no"):
                 raise Error("Haz commit de todos los cambios antes de avisar.")
             if not git(st["worktree"], "rev-list", f"{st['base_sha']}..HEAD"):
@@ -476,12 +483,16 @@ class Cadena:
                 raise Error(f"La rama no puede cambiar {', '.join(bot)} (lo genera el bot de CI). Revierte esos archivos.")
             self.guardia_tamano(st, tocados)
             st["ui"] = st["ui"] or any(re.search(r"\.(css|html)$|src/i18n/|src/js/ui/", f) for f in tocados)
-            if not self.asegurar_gates(st):
+            if not self.asegurar_gates(st, unico=etapa == "arreglo_final"):
                 return False
-            st["etapa"] = "propuesta" if st["tamano"] == "S" else "revision"
-            if st["etapa"] == "revision":
-                st["ronda"] += 1
-            self.guardar(st, "implementación lista y gates PASS")
+            if etapa == "arreglo_final":
+                st["etapa"] = "propuesta"
+            else:
+                st["etapa"] = "propuesta" if st["tamano"] == "S" else "revision"
+                if st["etapa"] == "revision":
+                    st["ronda"] += 1
+            self.guardar(st, "implementación lista y gates PASS" if etapa != "arreglo_final"
+                         else "último arreglo con gates PASS (sin revisión independiente)")
         else:
             raise Error(f"La tarea está en «{etapa}»; no espera ningún agente.")
         self.e.lanzar_avance(slug)
@@ -491,7 +502,8 @@ class Cadena:
         st = self.leer(slug)
         self.asegurar_gates(st, contar=False)
 
-    def asegurar_gates(self, st, contar=True) -> bool:
+    def asegurar_gates(self, st, contar=True, unico=False) -> bool:
+        """unico: el último arreglo tiene un solo intento; si falla, la cadena para."""
         sha = git(st["worktree"], "rev-parse", "HEAD")
         previo = st.get("gates") or {}
         if previo.get("sha") == sha and previo.get("ok") and previo.get("ui") == st["ui"]:
@@ -507,11 +519,14 @@ class Cadena:
             return True
         if contar:
             st["intentos_gates"] += 1
-            if st["intentos_gates"] >= MAX_GATES:
-                st["etapa"], st["motivo_parada"] = "parada", f"los gates fallaron {MAX_GATES} veces"
+            if unico or st["intentos_gates"] >= MAX_GATES:
+                st["etapa"], st["motivo_parada"] = "parada", (
+                    "el último arreglo (sin tercera revisión) no pasó sus pruebas o los gates" if unico
+                    else f"los gates fallaron {MAX_GATES} veces")
                 self.guardar(st, "PARADA: tope de gates")
                 self.e.lanzar_avance(st["slug"])
-                raise Error(f"Gates FAIL por {MAX_GATES}.ª vez: la cadena se detiene y avisa al propietario.")
+                raise Error(("Gates FAIL en el último arreglo" if unico else f"Gates FAIL por {MAX_GATES}.ª vez")
+                            + ": la cadena se detiene y avisa al propietario.")
         fallos = [r for r in resultados if r["estado"] == "FAIL"]
         self.guardar(st, "gates FAIL: " + ", ".join(r["gate"] for r in fallos))
         raise Error("Gates FAIL (" + ", ".join(r["gate"] for r in fallos) + "). Corrige, haz commit y vuelve a avisar. "
@@ -555,8 +570,13 @@ class Cadena:
     def paso(self, st) -> bool:
         """Ejecuta una etapa del script. Devuelve False cuando espera a un agente o al propietario."""
         slug, etapa = st["slug"], st["etapa"]
+        if etapa in ("critica", "revision") and st.get("sin_codex"):
+            return self.saltar_codex(st)
         if etapa == "critica":
-            datos = self.revisar(st, "critico", "CRITICA", diseno=self.leer_doc(slug, "DISENO.md"))
+            try:
+                datos = self.revisar(st, "critico", "CRITICA", diseno=self.leer_doc(slug, "DISENO.md"))
+            except CodexNoDisponible as exc:
+                return self.pausar_codex(st, exc)
             bloqueo = self.bloqueantes(datos)
             if bloqueo and not st["rediseno_hecho"]:
                 st["etapa"], st["rediseno_hecho"] = "rediseno", True
@@ -578,8 +598,11 @@ class Cadena:
             return False
         if etapa == "revision":
             diff = git(st["worktree"], "diff", "--stat", f"{st['base_sha']}..HEAD")
-            datos = self.revisar(st, "revisor", f"REVISION-{st['ciclo']}-{st['ronda']}",
-                                 diseno=self.leer_doc(slug, "DISENO.md"), diff=diff)
+            try:
+                datos = self.revisar(st, "revisor", f"REVISION-{st['ciclo']}-{st['ronda']}",
+                                     diseno=self.leer_doc(slug, "DISENO.md"), diff=diff)
+            except CodexNoDisponible as exc:
+                return self.pausar_codex(st, exc)
             self.registrar_pendientes(st, datos)
             bloqueo = self.bloqueantes(datos)
             if not bloqueo:
@@ -593,9 +616,18 @@ class Cadena:
                     "No toques los P2/P3 (ya están en docs/INTEGRATION_PENDING.md).", extra=""))
                 return False
             else:
-                st["etapa"] = "parada"
-                st["motivo_parada"] = f"quedan {len(bloqueo)} P1 tras la ronda {MAX_RONDAS}"
-                self.guardar(st, "PARADA: P1 tras la ronda 2")
+                # Decisión del propietario: un último arreglo de los P0/P1, sin tercera revisión.
+                revision = f"REVISION-{st['ciclo']}-{st['ronda']}.md"
+                st["etapa"], st["intentos_gates"] = "arreglo_final", 0
+                st["arreglo_final"] = {"revision": revision, "hallazgos": [
+                    f"[{h['severidad']}]" + (f" `{h['archivo']}:{h['linea']}`" if h.get("archivo") else "")
+                    + f" {h['descripcion']}" for h in bloqueo]}
+                self.guardar(st, f"revisión {MAX_RONDAS} con {len(bloqueo)} P1: último arreglo, sin tercera revisión")
+                self.e.lanzar_agente(st["worktree"], self.rol_impl(st), self.prompt(
+                    st, "implementador", modo=f"Último arreglo: corrige SOLO los P0/P1 de {revision}, con la prueba que "
+                    "falla primero. No habrá otra revisión: si tus pruebas o los gates fallan al avisar, la cadena se "
+                    "detiene y decide el propietario. No toques los P2/P3.", extra=""))
+                return False
             return True
         if etapa == "propuesta":
             try:
@@ -617,6 +649,37 @@ class Cadena:
             return False
         return False   # diseno/rediseno/implementando/...: espera al agente; esperando/decision: al propietario
 
+    def pausar_codex(self, st, motivo):
+        """Sin Codex no hay revisor independiente: se pausa y se espera al propietario (nunca se sustituye)."""
+        st["etapa_pausada"], st["etapa"] = st["etapa"], "pausa_codex"
+        self.guardar(st, f"PAUSA: Codex no disponible en {st['etapa_pausada']} ({str(motivo)[:200]})")
+        self.e.notificar("Market Moves+", f"Codex no disponible: {st['slug']}. Responde «reanudar {st['slug']}» "
+                         f"o «CONTINUA SIN CODEX {st['slug']}».")
+        return False
+
+    def saltar_codex(self, st):
+        etapa = st["etapa"]
+        st["sin_codex"]["saltadas"].append({"etapa": etapa, "ciclo": st["ciclo"], "ronda": st["ronda"], "fecha": ahora()})
+        st["etapa"] = "implementacion" if etapa == "critica" else "propuesta"
+        self.guardar(st, f"{etapa} SIN revisión independiente, por orden del propietario")
+        return True
+
+    def continua_sin_codex(self, slug):
+        st = self.leer(slug)
+        if st["etapa"] != "pausa_codex":
+            raise Error(f"La tarea está en «{st['etapa']}»; CONTINUA SIN CODEX solo vale con la cadena pausada por Codex.")
+        st["sin_codex"] = {"orden": f"CONTINUA SIN CODEX {slug}", "fecha": ahora(), "saltadas": []}
+        st["etapa"] = st.pop("etapa_pausada")
+        self.guardar(st, "el propietario ordena continuar sin Codex, bajo su responsabilidad")
+        self.e.lanzar_avance(slug)
+
+    def reanudar(self, slug):
+        st = self.leer(slug)
+        if st["etapa"] == "pausa_codex":
+            st["etapa"] = st.pop("etapa_pausada")
+            self.guardar(st, "reanudar: se reintenta Codex")
+        self.avanzar(slug)
+
     def rol_impl(self, st):
         return "implementador_C" if st["tamano"] == "C" else "implementador"
 
@@ -633,7 +696,7 @@ class Cadena:
             except (Error, json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
                 self.guardar(st, f"{rol}: intento {intento} sin veredicto ({str(exc)[:150]})")
         if datos is None:
-            raise Error(f"El {rol} Codex no produjo veredicto tras 2 intentos.")
+            raise CodexNoDisponible(f"el {rol} Codex no produjo veredicto tras 2 intentos")
         hallazgos = datos.get("hallazgos", [])
         md = [f"# {nombre.replace('-', ' ').title()} · {st['slug']}", "", f"Fecha: {ahora()} · Codex {CODEX_MODELO} "
               f"{CODEX_ESFUERZO}, solo lectura", "", datos.get("resumen", ""), ""]
@@ -694,8 +757,18 @@ class Cadena:
               f"Idea: {st['idea']}", f"Tamaño {st['tamano']} ({st['tamano_origen']}) · rama `{st['rama']}` · "
               f"commit `{git(wt, 'rev-parse', '--short', 'HEAD')}` sobre `{st['base_sha'][:8]}` · "
               f"rondas de revisión: {st['ronda']}/{MAX_RONDAS if st['tamano'] != 'S' else 0}", ""]
+        if st.get("arreglo_final") and not parada:
+            af = st["arreglo_final"]
+            md[1:1] = ["", "> **Último arreglo sin revisión independiente.** Tras la ronda "
+                       f"{MAX_RONDAS} se corrigieron estos P0/P1 de `{af['revision']}` (gates PASS, sin tercera revisión):",
+                       *[f"> - {h}" for h in af["hallazgos"]]]
         if parada:
             md += ["## Decisión", "", self.parrafo_decision(st, abiertos), ""] + abiertos + [""]
+        if st.get("sin_codex"):
+            sc = st["sin_codex"]
+            md += ["## Sin revisión independiente", "", f"Por orden del propietario («{sc['orden']}», {sc['fecha']}), bajo su "
+                   "responsabilidad. Etapas sin Codex: " + (", ".join(f"{s['etapa']} (ciclo {s['ciclo']}, ronda {s['ronda']})"
+                                                                     for s in sc["saltadas"]) or "ninguna aún") + ".", ""]
         md += ["## Qué cambió", ""] + (resumen or ["(sin RESUMEN.md)"]) + ["", "```", stat, "```", ""]
         md += ["## Gates (script, copia LF del commit propuesto)", "", "| Gate | Estado | Detalle |", "|---|---|---|"]
         md += [f"| {r['gate']} | {r['estado']} | {r.get('detalle', '')} |" for r in gates] or ["| — | NOT_RUN | |"]
@@ -748,6 +821,7 @@ class Cadena:
             raise Error("Escribe qué quieres cambiar: CAMBIA <slug>: <texto>")
         st["ciclo"] += 1
         st["ronda"], st["intentos_gates"], st["etapa"] = 0, 0, "cambiando"
+        st.pop("arreglo_final", None)
         self.escribir(slug, f"CAMBIO-{st['ciclo']}.md", f"# Cambio pedido por el propietario\n\n{texto.strip()}")
         self.guardar(st, f"cambio pedido (ciclo {st['ciclo']})")
         self.e.lanzar_agente(st["worktree"], self.rol_impl(st), self.prompt(
@@ -863,11 +937,11 @@ def main(argv=None):
         if hasattr(flujo, "reconfigure"):
             flujo.reconfigure(encoding="utf-8", errors="replace")
     argv = list(sys.argv[1:] if argv is None else argv)
-    if len(argv) == 1 and " " in argv[0] and argv[0].split()[0].upper() in ("APRUEBA", "CAMBIA", "ABANDONA"):
+    if len(argv) == 1 and " " in argv[0] and argv[0].split()[0].upper() in ("APRUEBA", "CAMBIA", "ABANDONA", "CONTINUA"):
         argv = argv[0].split(None, 2) if argv[0].upper().startswith("CAMBIA") else argv[0].split()
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__ + "\nÓrdenes: iniciar \"idea\" [--tamano S|M|C] · APRUEBA <slug> [probado|riesgo] · "
-              "CAMBIA <slug>: texto · ABANDONA <slug> · estado [slug] · reanudar <slug> · tamano <slug> S|M|C · "
+              "CAMBIA <slug>: texto · ABANDONA <slug> · CONTINUA SIN CODEX <slug> · estado [slug] · reanudar <slug> · tamano <slug> S|M|C · "
               "gates <slug> · hecho <slug> (agentes) · --simulate (prueba de humo)")
         return 0
     if argv[0] == "--simulate":
@@ -901,7 +975,11 @@ def main(argv=None):
         elif o == "ESTADO":
             cadena.resumen(resto[0] if resto else None)
         elif o == "REANUDAR":
-            cadena.avanzar(resto[0])
+            cadena.reanudar(resto[0])
+        elif o == "CONTINUA":
+            if [p.upper() for p in resto[:2]] != ["SIN", "CODEX"]:
+                raise Error("Uso: CONTINUA SIN CODEX <slug>")
+            cadena.continua_sin_codex(resto[2])
         elif o == "TAMANO":
             cadena.tamano(resto[0], resto[1])
         elif o == "GATES":

@@ -33,6 +33,6 @@ Los gates (T-build, T-syntax, T-py, T-node, T-mining y Chromium si toca UI) los 
 {{cadena}} hecho {{slug}}
 ```
 
-Si los gates fallan, el comando lo dice: corrige, haz commit y repítelo (tras 3 fallos la cadena se detiene sola). Cuando diga «Etapa registrada», termina.
+Si los gates fallan, el comando lo dice: corrige, haz commit y repítelo (tras 3 fallos la cadena se detiene sola; en el último arreglo, al primero). Ejecuta `gates` antes de `hecho` para comprobarlo sin gastar intentos. Cuando diga «Etapa registrada», termina.
 
 {{extra}}

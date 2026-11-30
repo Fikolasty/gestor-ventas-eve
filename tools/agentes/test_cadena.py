@@ -55,7 +55,9 @@ class Utilidades(unittest.TestCase):
             if archivo.is_file() and archivo.suffix in (".py", ".md"):
                 texto = archivo.read_text(encoding="utf-8")
                 self.assertNotRegex(texto, r"(?i)[a-z]:[\\/]+users[\\/]", archivo.name)
-                self.assertNotIn("\r\n", texto, f"{archivo.name} debe ser LF")
+        # LF en lo versionado (con core.autocrlf=true la copia de trabajo puede estar en CRLF).
+        for linea in cadena.git(REPO, "ls-files", "--eol", "tools/agentes").splitlines():
+            self.assertTrue(linea.startswith("i/lf"), linea)
 
 
 class Simulado(unittest.TestCase):
@@ -76,14 +78,23 @@ class Simulado(unittest.TestCase):
     def test_escenario_M_dos_rondas_y_rebase(self):
         self.assertEqual(simulacion.comprobar("M", self.raiz)["ronda"], 2)
 
-    def test_escenario_C_para_tras_ronda_2(self):
-        self.assertEqual(simulacion.comprobar("C-parada", self.raiz)["etapa"], "publicada")
+    def test_escenario_C_ultimo_arreglo_sin_tercera_revision(self):
+        self.assertEqual(simulacion.comprobar("C", self.raiz)["etapa"], "publicada")
+
+    def test_arreglo_final_fallido_para(self):
+        self.assertEqual(simulacion.comprobar("arreglo-fallido", self.raiz)["etapa"], "esperando")
 
     def test_tope_de_gates(self):
         self.assertEqual(simulacion.comprobar("tope-gates", self.raiz)["etapa"], "decision")
 
     def test_guardia_de_tamano(self):
         self.assertEqual(simulacion.comprobar("guardia", self.raiz)["tamano"], "C")
+
+    def test_codex_caido_pausa_y_reanuda(self):
+        self.assertEqual(simulacion.comprobar("codex-pausa", self.raiz)["etapa"], "esperando")
+
+    def test_continua_sin_codex_queda_anotado(self):
+        self.assertEqual(len(simulacion.comprobar("sin-codex", self.raiz)["sin_codex"]["saltadas"]), 2)
 
     def _tarea(self, escenario):
         os.environ["AGENTES_DIR"] = str(self.raiz / "estado")
@@ -140,6 +151,9 @@ class Ordenes(unittest.TestCase):
                 mock.patch.object(cadena, "EntornoReal", lambda: None):
             self.assertEqual(cadena.main(["APRUEBA", "mi-tarea", "Probado"]), 0)
             aprueba.assert_called_once_with("mi-tarea", ["probado"])
+        with mock.patch.object(cadena.Cadena, "continua_sin_codex") as sigue,                 mock.patch.object(cadena, "EntornoReal", lambda: None):
+            self.assertEqual(cadena.main(["CONTINUA SIN CODEX mi-tarea"]), 0)
+            sigue.assert_called_once_with("mi-tarea")
 
 
 if __name__ == "__main__":

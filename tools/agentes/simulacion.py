@@ -24,6 +24,7 @@ class EntornoSimulado:
         self.raiz, self.esc = raiz, escenario
         self.cola, self.codex_llamadas, self.avisos, self.lanzamientos, self.gates_llamadas = [], [], [], [], 0
         self.fallos_gates = escenario.get("fallos_gates", 0)
+        self.fallos_codex = escenario.get("fallos_codex", 0)
         self.origin = raiz / "origin.git"
         _sh(raiz, "init", "--quiet", "--bare", "-b", "main", str(self.origin))
         self.principal = raiz / "principal"
@@ -84,13 +85,16 @@ class EntornoSimulado:
                 self.cadena.hecho(slug)
                 return
             except Error:
-                if self.cadena.leer(slug)["etapa"] not in ("implementando", "corrigiendo", "cambiando"):
+                if self.cadena.leer(slug)["etapa"] not in ("implementando", "corrigiendo", "cambiando", "arreglo_final"):
                     return     # la cadena se detuvo: el agente termina
         raise AssertionError(f"el implementador falso no terminó en {MAX_INTENTOS} intentos")
 
     # Codex falso ----------------------------------------------------------------
     def codex(self, prompt, worktree, carpeta, nombre):
         assert "{{" not in prompt, "plantilla sin rellenar"
+        if self.fallos_codex > 0:
+            self.fallos_codex -= 1
+            raise Error("cuota semanal de Codex agotada (simulado)")
         lista = self.esc.get("critica" if nombre == "CRITICA" else "revisiones", [])
         indice = sum(1 for n in self.codex_llamadas if (n == "CRITICA") == (nombre == "CRITICA"))
         self.codex_llamadas.append(nombre)
@@ -106,6 +110,8 @@ class EntornoSimulado:
         (carpeta / "despues.html").write_bytes(git_bytes(worktree, "show", f"{sha}:index.html"))
         estado = "FAIL" if self.fallos_gates > 0 else "PASS"
         self.fallos_gates -= 1
+        if self.esc.get("falla_arreglo_final") and self.cadena.leer(self.slugs[str(worktree)])["etapa"] == "arreglo_final":
+            estado = "FAIL"
         return [{"gate": g, "estado": estado if g == "T-node" else "PASS", "detalle": "simulado", "cola": "fallo simulado"}
                 for g in ("T-build", "T-syntax", "T-py", "T-node", "T-mining")] + \
                [{"gate": "T-chromium", "estado": "PASS" if ui else "NOT_APPLICABLE", "detalle": "simulado"}]
@@ -145,9 +151,12 @@ class EntornoSimulado:
 ESCENARIOS = {
     "S": {"tamano": "S"},
     "M": {"tamano": "M", "ui": True, "critica": [[]], "revisiones": [["P1", "P2"], ["P3"]]},
-    "C-parada": {"tamano": "C", "critica": [["P1"]], "revisiones": [["P1"], ["P1", "P2"], []]},
+    "C": {"tamano": "C", "critica": [["P1"]], "revisiones": [["P1"], ["P1", "P2"]]},
+    "arreglo-fallido": {"tamano": "M", "critica": [[]], "revisiones": [["P1"], ["P1"], []], "falla_arreglo_final": True},
     "tope-gates": {"tamano": "S", "fallos_gates": 3},
     "guardia": {"tamano": "S", "archivos": [".github/workflows/x.yml"], "revisiones": [[]]},
+    "codex-pausa": {"tamano": "M", "fallos_codex": 2, "critica": [[]], "revisiones": [[]]},
+    "sin-codex": {"tamano": "M", "fallos_codex": 99},
 }
 
 
@@ -163,8 +172,9 @@ def correr(nombre, raiz: Path):
 def comprobar(nombre, raiz: Path):
     e, slug = correr(nombre, raiz)
     c, st = e.cadena, e.cadena.leer(slug)
-    propuesta = (c.dir(slug) / "PROPUESTA.md").read_text(encoding="utf-8")
-    pendientes = (Path(st["worktree"]) / "docs" / "INTEGRATION_PENDING.md").read_text(encoding="utf-8")
+    leer = lambda ruta: ruta.read_text(encoding="utf-8") if ruta.exists() else ""
+    propuesta = leer(c.dir(slug) / "PROPUESTA.md")
+    pendientes = leer(Path(st["worktree"]) / "docs" / "INTEGRATION_PENDING.md")
     if nombre == "S":
         assert st["etapa"] == "esperando" and e.codex_llamadas == [], st
         assert e.avisos == [f"Propuesta lista: {slug}"], e.avisos
@@ -184,31 +194,74 @@ def comprobar(nombre, raiz: Path):
         st = c.leer(slug)
         assert st["etapa"] == "publicada" and e.gates_llamadas == gates_antes + 1, "rebase debe repetir gates"
         assert e.main_remoto() == git(st["worktree"], "rev-parse", "HEAD")
-    elif nombre == "C-parada":
+    elif nombre == "C":
+        # Ronda 2 con P1: último arreglo SIN tercera revisión; pasa los gates y se entrega marcado.
         assert e.codex_llamadas == ["CRITICA", "REVISION-1-1", "REVISION-1-2"], "nunca una 3.ª revisión"
-        assert st["etapa"] == "decision" and e.avisos == [f"Decisión necesaria: {slug}"], (st["etapa"], e.avisos)
-        assert e.lanzamientos == ["disenador", "disenador", "implementador_C", "implementador_C"], e.lanzamientos
-        assert "**arreglar**" in propuesta and "[P1]" in propuesta
+        assert st["etapa"] == "esperando" and e.avisos == [f"Propuesta lista: {slug}"], (st["etapa"], e.avisos)
+        assert e.lanzamientos == ["disenador", "disenador"] + ["implementador_C"] * 3, e.lanzamientos
+        cabecera = propuesta.split("## ")[0]
+        assert "Último arreglo sin revisión independiente" in cabecera and "[P1]" in cabecera, cabecera
+        assert "[P2] ronda 2" in pendientes, pendientes
         origen = e.main_remoto()
-        for palabras in ([], ["probado"], ["riesgo"]):
+        for palabras in ([], ["riesgo"]):
             try:
                 c.aprueba(slug, palabras)
-                raise AssertionError(f"APRUEBA {palabras} debía rechazarse")
+                raise AssertionError(f"APRUEBA {palabras} debía rechazarse en C (falta «probado»)")
             except Error:
                 pass
         assert e.main_remoto() == origen, "nada se publica sin la orden completa"
+        c.aprueba(slug, ["probado"])
+        assert c.leer(slug)["etapa"] == "publicada"
+    elif nombre == "arreglo-fallido":
+        # El último arreglo no pasa los gates: la cadena PARA con las tres salidas; nunca 3.ª revisión.
+        assert e.codex_llamadas == ["CRITICA", "REVISION-1-1", "REVISION-1-2"], e.codex_llamadas
+        assert st["etapa"] == "decision" and e.avisos == [f"Decisión necesaria: {slug}"], (st["etapa"], e.avisos)
+        assert e.lanzamientos == ["disenador", "implementador", "implementador", "implementador"], e.lanzamientos
+        for salida in ("**arreglar**", "riesgo", "ABANDONA", "último arreglo", "[P1]"):
+            assert salida in propuesta, salida
+        assert "Último arreglo sin revisión independiente" not in propuesta.split("## ")[0]
+        origen = e.main_remoto()
+        try:
+            c.aprueba(slug, [])
+            raise AssertionError("sin «riesgo» no se publica con el arreglo fallido")
+        except Error:
+            pass
+        assert e.main_remoto() == origen
         c.cambia(slug, "arregla el P1")
         e.ejecutar_cola()
         st = c.leer(slug)
         assert st["etapa"] == "esperando" and st["ciclo"] == 2 and e.codex_llamadas[-1] == "REVISION-2-1", st["etapa"]
-        c.aprueba(slug, ["probado"])
-        assert c.leer(slug)["etapa"] == "publicada"
+        assert "arreglo_final" not in st
     elif nombre == "tope-gates":
         assert st["etapa"] == "decision" and e.gates_llamadas == 3, (st["etapa"], e.gates_llamadas)
         assert "gates fallaron 3 veces" in propuesta and e.avisos == [f"Decisión necesaria: {slug}"]
     elif nombre == "guardia":
         assert st["tamano"] == "C" and st["tamano_origen"] == "guardia", st["tamano"]
         assert e.codex_llamadas == ["REVISION-1-1"] and st["etapa"] == "esperando"
+    elif nombre == "codex-pausa":
+        assert st["etapa"] == "pausa_codex" and st["etapa_pausada"] == "critica", st["etapa"]
+        assert e.avisos and "Codex no disponible" in e.avisos[0], e.avisos
+        assert e.lanzamientos == ["disenador"], "nunca un revisor Claude en lugar de Codex"
+        c.reanudar(slug)
+        e.ejecutar_cola()
+        st = c.leer(slug)
+        assert st["etapa"] == "esperando" and e.codex_llamadas == ["CRITICA", "REVISION-1-1"], st["etapa"]
+        assert not st.get("sin_codex")
+    elif nombre == "sin-codex":
+        assert st["etapa"] == "pausa_codex" and e.lanzamientos == ["disenador"], st["etapa"]
+        try:
+            c.aprueba(slug, [])
+            raise AssertionError("no hay propuesta que aprobar durante la pausa")
+        except Error:
+            pass
+        c.continua_sin_codex(slug)
+        e.ejecutar_cola()
+        st = c.leer(slug)
+        assert st["etapa"] == "esperando" and e.codex_llamadas == [], st["etapa"]
+        assert [s["etapa"] for s in st["sin_codex"]["saltadas"]] == ["critica", "revision"], st["sin_codex"]
+        assert e.lanzamientos == ["disenador", "implementador"], e.lanzamientos
+        propuesta = (c.dir(slug) / "PROPUESTA.md").read_text(encoding="utf-8")
+        assert "Sin revisión independiente" in propuesta and "CONTINUA SIN CODEX" in propuesta
     return c.leer(slug)
 
 
