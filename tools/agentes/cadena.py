@@ -260,7 +260,11 @@ class EntornoReal:
             rid = str(run["databaseId"])
             ok = ejecutar(["gh", "run", "watch", rid, "--exit-status", "--interval", "30"],
                           cwd=worktree, comprobar=False, timeout=7200).returncode == 0
-            if not ok:
+            if not ok and os.environ.get("AGENTES_SIN_REINTENTO") == "1":   # orden del propietario: sin reintentos
+                informe.append({"run": rid, "workflow": run["workflowName"], "ok": False, "reintento": False,
+                                "log": ejecutar(["gh", "run", "view", rid, "--log-failed"],
+                                                cwd=worktree, comprobar=False).stdout[-3000:]})
+            elif not ok:
                 ejecutar(["gh", "run", "rerun", rid, "--failed"], cwd=worktree, comprobar=False)
                 time.sleep(15)
                 ok = ejecutar(["gh", "run", "watch", rid, "--exit-status", "--interval", "30"],

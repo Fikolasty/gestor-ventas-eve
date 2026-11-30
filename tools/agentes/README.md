@@ -20,7 +20,7 @@ Cada tarea vive en `AGENTES_DIR/<slug>/` (por defecto `~/Backups/agentes/<slug>/
 
 - `estado [slug]` muestra en qué etapa está; `reanudar <slug>` continúa si un proceso se cortó; `tamano <slug> S|M|C` cambia el tamaño antes de la revisión.
 - Los agentes usan `hecho <slug>` y `gates <slug>`; no hace falta que los uses tú.
-- Variables opcionales: `AGENTES_DIR`, `AGENTES_CODEX` (ruta de Codex), `AGENTES_QA` (carpeta con `.qa-deps`/`.qa-browsers`; por defecto el checkout principal, en solo lectura), `AGENTES_BASH`, `AGENTES_ORCA_REPO`, `AGENTES_PAGES_URL`.
+- Variables opcionales: `AGENTES_DIR`, `AGENTES_CODEX` (ruta de Codex), `AGENTES_QA` (carpeta con `.qa-deps`/`.qa-browsers`; por defecto el checkout principal, en solo lectura), `AGENTES_BASH`, `AGENTES_ORCA_REPO`, `AGENTES_PAGES_URL`, `AGENTES_SIN_REINTENTO=1` (no relanza jobs fallidos: para y diagnostica).
 
 ## Pruebas
 
