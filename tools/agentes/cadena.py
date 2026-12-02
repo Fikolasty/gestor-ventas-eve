@@ -248,13 +248,26 @@ class EntornoReal:
 
     def esperar_actions(self, worktree, sha):
         """Vigila con gh run watch los runs del commit; un solo reintento de jobs fallidos."""
+        listar = lambda: json.loads(ejecutar(["gh", "run", "list", "--commit", sha, "--json",
+                                              "databaseId,workflowName"], cwd=worktree).stdout or "[]")
         runs = []
         for _ in range(24):
-            runs = json.loads(ejecutar(["gh", "run", "list", "--commit", sha, "--json",
-                                        "databaseId,workflowName"], cwd=worktree).stdout or "[]")
+            runs = listar()
             if runs:
                 break
             time.sleep(10)
+        informe, vistos = [], set()
+        while True:   # los workflows no aparecen a la vez: repetir hasta que no surja ninguno nuevo
+            nuevos = [r for r in runs if r["databaseId"] not in vistos]
+            if not nuevos:
+                break
+            vistos |= {r["databaseId"] for r in nuevos}
+            informe += self._vigilar(worktree, nuevos)
+            time.sleep(20)
+            runs = listar()
+        return informe
+
+    def _vigilar(self, worktree, runs):
         informe = []
         for run in runs:
             rid = str(run["databaseId"])
