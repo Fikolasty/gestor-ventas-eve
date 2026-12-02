@@ -1,8 +1,8 @@
 # Market Moves+ — instrucciones para agentes de desarrollo
 
-## TEMPORAL · integración de Plan Omega
+## Publicación a main
 
-**TEMPORAL:** Durante la integración de Plan Omega y hasta que el propietario la declare cerrada: ningún push, merge ni publicación a main sin orden explícita del propietario; la 'Autorización continua de publicación' queda suspendida para ese efecto.
+Ningún push, merge ni publicación a `main` sin orden explícita del propietario. Norma permanente; prevalece sobre la «Autorización continua de publicación».
 
 ## Omega Quality System (OQS)
 

@@ -69,3 +69,11 @@ test('audit conditions preserve approval boundaries, metric denominators and con
   assert.match(implementation, /\| G05 .*\| PASS \|/);
   assert.match(implementation, /próxima revisión G06\/G07 y G08/);
 });
+
+test('AGENTS.md keeps the permanent main publication rule and no TEMPORAL block', () => {
+  const agents = read('AGENTS.md');
+  assert.doesNotMatch(agents, /TEMPORAL · integración de Plan Omega/);
+  assert.doesNotMatch(agents, /\*\*TEMPORAL:\*\*/);
+  assert.match(agents, /## Publicación a main\s+Ningún push, merge ni publicación a `main` sin orden explícita del propietario\./);
+  assert.match(agents, /prevalece sobre la «Autorización continua de publicación»/);
+});
