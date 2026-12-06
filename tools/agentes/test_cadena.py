@@ -244,6 +244,18 @@ class Vigilancia(unittest.TestCase):
             self.assertIn(frase, publicacion[0])
         self.assertNotIn("diagnostica", "\n".join(lineas))
 
+    def test_readme_controles_externos_de_publicacion(self):
+        """OQ-017/OQ-018: SHA fijado e identidad del push se acreditan fuera de cadena.py."""
+        texto = (Path(cadena.__file__).parent / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## Controles fuera de `cadena.py`", texto)
+        seccion = texto.split("## Controles fuera de `cadena.py`", 1)[1].split("\n## ", 1)[0]
+        for frase in ("rev-parse origin/main", "base_sha", "<SHA_revisado>:refs/heads/main",
+                      "rechaza", "credential.helper", "gh auth git-credential",
+                      "GIT_CONFIG_COUNT", "Fikolasty"):
+            self.assertIn(frase, seccion)
+        # `APRUEBA` solo se usa si main no avanzó: cadena.py rebasa y publica un SHA sin revisión.
+        self.assertIn("rebasa", seccion)
+
 
 if __name__ == "__main__":
     unittest.main()
