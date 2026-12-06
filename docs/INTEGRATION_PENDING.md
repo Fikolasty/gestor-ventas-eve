@@ -285,3 +285,9 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 
 Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/js/ui/production.js:276`: El formato también redondea entradas manuales con más de cuatro decimales. Al introducir 7.12345 y repintar fuera del campo, la base muestra 7.12345 y la candidata muestra 7.1235, aunque el cálculo sigue usando 7.12345. La prueba con 7.125 no detecta esta diferencia.
+
+## Cadena de agentes · fuel-blocks-perfil-industrial-1
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/styles/95-production.css:368`: En Light, la regla del borde normal tiene más especificidad que la de `:invalid`. Tras escribir `70,50` y salir del campo, el importe se rechaza pero el borde conserva su color normal. La prueba solo comprueba la validez interna.
+- [P2] ronda 1 `tests/browser_inventory207.py:377`: La prueba de foco espera a que el catálogo termine de cargar en Materiales antes de abrir el perfil. La aserción del `summary` pasa sin atravesar el repintado asíncrono que dice comprobar.
