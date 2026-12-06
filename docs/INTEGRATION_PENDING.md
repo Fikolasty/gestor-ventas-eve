@@ -280,3 +280,8 @@ Necesita una decisión del propietario; no es parte de la integración.
 
 Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `tools/agentes/cadena.py:755`: Si Codex devuelve `0xC000013A` dos veces, `revisar` captura `SubprocesoInterrumpido` como un error ordinario y vuelve a invocarlo. El proceso puede ejecutarse cuatro veces y acabar registrado como Codex no disponible. Además, `git_bytes` llama directamente a `subprocess.run` y omite el reintento.
+
+## Cadena de agentes · bloque-produccion-fuel-blocks-seccion
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/ui/production.js:276`: El formato también redondea entradas manuales con más de cuatro decimales. Al introducir 7.12345 y repintar fuera del campo, la base muestra 7.12345 y la candidata muestra 7.1235, aunque el cálculo sigue usando 7.12345. La prueba con 7.125 no detecta esta diferencia.
