@@ -11,7 +11,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from cadena import Cadena, Error, git, git_bytes
+from cadena import Cadena, Error, git, git_bytes, orden_push
 
 
 def _sh(cwd, *args):
@@ -123,9 +123,10 @@ class EntornoSimulado:
     def cuenta_push(self, worktree):
         return self.cuenta_del_push
 
-    def push(self, worktree, sha):
+    def push(self, worktree, sha, esperado):
         self.pushes.append(sha)
-        git(worktree, "push", "--quiet", "--no-follow-tags", "origin", f"{sha}:refs/heads/main")
+        orden = orden_push("origin", sha, esperado)   # la misma orden que el real, contra el origin simulado
+        git(worktree, orden[0], "--quiet", *orden[1:])
 
     def esperar_actions(self, worktree, sha):
         return [{"run": "1", "workflow": "Rebuild (simulado)", "ok": True, "reintento": False}]

@@ -8,6 +8,7 @@ AGENTES_DIR/<slug>/ (por defecto ~/Backups/agentes/<slug>/).
 """
 from __future__ import annotations
 
+import base64
 import datetime as _dt
 import hashlib
 import json
@@ -41,6 +42,7 @@ TAMANOS = ("S", "M", "C")
 CODIGOS_INTERRUMPIDO = (0xC000013A, 0xC000013A - 2 ** 32)
 # Helper de credenciales del push: vacía los helpers heredados y usa solo la sesión de gh.
 HELPER_PUSH = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
+URL_GITHUB = re.compile(r"https://github\.com/[^/@\s]+/[^/@\s]+?(?:\.git)?/?")
 BLOQUEANTES = ("P0", "P1")
 # Rutas que obligan a tamaño C aunque el diseñador proponga menos.
 RUTAS_C = re.compile(r"^(\.github/workflows/|build\.py$|src/js/(auth|services|domain)/|.*persistence)")
@@ -114,6 +116,16 @@ def git_bytes(cwd, *args) -> bytes:
     if r.returncode:
         raise Error(f"Falló git {' '.join(args)}: {r.stderr.decode('utf-8', 'replace')[-400:]}")
     return r.stdout
+
+
+def _repo_de(url: str) -> str:
+    """owner/repo en minúsculas de una URL HTTPS de github.com (sin .git ni barra final)."""
+    return re.sub(r"(\.git)?/?$", "", url[len("https://github.com/"):]).lower()
+
+
+def orden_push(destino, sha, esperado) -> list:
+    """Argumentos de `git push` a main condicionados a la punta remota exacta `esperado` (sin follow-tags)."""
+    return ["push", "--no-follow-tags", f"--force-with-lease=refs/heads/main:{esperado}", destino, f"{sha}:refs/heads/main"]
 
 
 def es_ancestro(cwd, a, b) -> bool:
@@ -261,11 +273,20 @@ class EntornoReal:
         return ejecutar(["gh", "api", "user", "--jq", ".login"]).stdout.strip()
 
     def cuenta_push(self, worktree):
-        """Cuenta con la que git empujará de verdad: pide a git la credencial (mismo helper que el push) y se la
-        pregunta a la API de GitHub. gh api user no basta: git puede autenticar con otro gestor de credenciales."""
-        remoto = ejecutar(["git", "remote", "get-url", "origin"], cwd=worktree).stdout.strip()
-        if not remoto.startswith("https://github.com/"):
-            raise Error(f"El remoto origin debe ser una URL HTTPS de github.com para acreditar la cuenta del push ({remoto}).")
+        """Cuenta con la que git empujará de verdad. Resuelve el destino efectivo del push (pushurl/pushInsteadOf),
+        exige una sola URL HTTPS del mismo repositorio que el fetch, pide a git la credencial (mismo helper que el
+        push) y se la pregunta a la API de GitHub. El push usa después ese destino y esa credencial exactos."""
+        self._acreditado = None
+        origen = ejecutar(["git", "remote", "get-url", "origin"], cwd=worktree).stdout.strip()
+        destinos = ejecutar(["git", "remote", "get-url", "--push", "--all", "origin"], cwd=worktree).stdout.split()
+        if len(destinos) != 1:
+            raise Error(f"El push de origin debe tener una sola URL; Git resuelve {len(destinos)}. Nada se publica.")
+        destino = destinos[0]
+        for url in (origen, destino):
+            if not URL_GITHUB.fullmatch(url):
+                raise Error(f"El remoto origin debe ser una URL HTTPS de github.com para acreditar la cuenta del push ({url}).")
+        if _repo_de(origen) != _repo_de(destino):
+            raise Error(f"El destino del push ({destino}) no es el repositorio del fetch ({origen}); nada se publica.")
         r = ejecutar(["git", *HELPER_PUSH, "credential", "fill"], cwd=worktree, entrada="protocol=https\nhost=github.com\n\n",
                      env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
         token = dict(l.split("=", 1) for l in r.stdout.splitlines() if "=" in l).get("password")
@@ -274,10 +295,22 @@ class EntornoReal:
         peticion = urllib.request.Request("https://api.github.com/user", headers={
             "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "agentes-cadena"})
         with urllib.request.urlopen(peticion, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8")).get("login", "")
+            login = json.loads(resp.read().decode("utf-8")).get("login", "")
+        self._acreditado = (destino, token)
+        return login
 
-    def push(self, worktree, sha):
-        ejecutar(["git", *HELPER_PUSH, "push", "--no-follow-tags", "origin", f"{sha}:refs/heads/main"], cwd=worktree)
+    def push(self, worktree, sha, esperado):
+        """Push al destino y con la credencial que acreditó cuenta_push, condicionado a que la punta remota de main
+        siga siendo `esperado` (lease): si main se movió después del fetch, Git lo rechaza."""
+        acreditado, self._acreditado = getattr(self, "_acreditado", None), None   # un solo uso
+        if not acreditado:
+            raise Error("push sin acreditar: hay que ejecutar cuenta_push justo antes; nada se publica.")
+        destino, token = acreditado
+        cabecera = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT="2",
+                   GIT_CONFIG_KEY_0="http.extraheader", GIT_CONFIG_VALUE_0="",   # descarta cabeceras heredadas
+                   GIT_CONFIG_KEY_1="http.extraheader", GIT_CONFIG_VALUE_1=f"Authorization: Basic {cabecera}")
+        ejecutar(["git", "-c", "credential.helper=", *orden_push(destino, sha, esperado)], cwd=worktree, env=env)
 
     def esperar_actions(self, worktree, sha):
         """Vigila con gh run watch los runs del commit; un solo reintento de jobs fallidos."""
@@ -589,8 +622,8 @@ class Cadena:
         raise Error("Gates FAIL (" + ", ".join(r["gate"] for r in fallos) + "). Corrige, haz commit y vuelve a avisar. "
                     f"Registros en {self.dir(st['slug']) / 'gates'}\n" + "\n".join(r.get("cola", "")[-600:] for r in fallos))
 
-    def archivos_cambiados(self, st):
-        return git(st["worktree"], "diff", "--name-only", f"{st['base_sha']}..HEAD").splitlines()
+    def archivos_cambiados(self, st, hasta="HEAD"):
+        return git(st["worktree"], "diff", "--name-only", f"{st['base_sha']}..{hasta}").splitlines()
 
     def guardia_tamano(self, st, tocados):
         criticos = [f for f in tocados if RUTAS_C.match(f)]
@@ -663,6 +696,7 @@ class Cadena:
             self.registrar_pendientes(st, datos)
             bloqueo = self.bloqueantes(datos)
             if not bloqueo:
+                self.exigir_solo_pendientes(st, st["veredictos"][-1]["sha"])
                 st["etapa"] = "propuesta"
                 self.guardar(st, f"revisión {st['ronda']} sin P1")
             elif st["ronda"] < MAX_RONDAS:
@@ -748,6 +782,7 @@ class Cadena:
 
     def revisar(self, st, rol, nombre, **extra):
         datos = None
+        revisado = git(st["worktree"], "rev-parse", "HEAD")   # el SHA que examina Codex
         for intento in (1, 2):
             try:
                 datos = self.e.codex(self.prompt(st, rol, **extra), st["worktree"], self.dir(st["slug"]), nombre)
@@ -765,7 +800,7 @@ class Cadena:
         self.escribir(st["slug"], f"{nombre}.md", "\n".join(md))
         cuenta = {s: sum(h["severidad"] == s for h in hallazgos) for s in ("P0", "P1", "P2", "P3")}
         st["veredictos"].append({"etapa": rol, "ciclo": st["ciclo"], "ronda": st["ronda"], "archivo": f"{nombre}.md",
-                                 "fecha": ahora(), **cuenta})
+                                 "fecha": ahora(), "sha": revisado, **cuenta})
         self.guardar(st, f"{rol}: P0={cuenta['P0']} P1={cuenta['P1']} P2={cuenta['P2']} P3={cuenta['P3']}")
         return datos
 
@@ -792,8 +827,17 @@ class Cadena:
         git(st["worktree"], "add", "docs/INTEGRATION_PENDING.md")
         git(st["worktree"], "commit", "--quiet", "-m", f"docs: pendientes P2/P3 de {st['slug']} (ronda {st['ronda']})")
 
+    def exigir_solo_pendientes(self, st, revisado):
+        """Tras una revisión sin P1, lo único que puede haber cambiado desde el SHA revisado es el registro de pendientes."""
+        extra = [f for f in git(st["worktree"], "diff", "--name-only", f"{revisado}..HEAD").splitlines()
+                 if f != "docs/INTEGRATION_PENDING.md"]
+        if extra:
+            raise Error(f"La rama cambió tras el commit revisado {revisado[:8]} ({', '.join(extra[:5])}); "
+                        "no pasa a propuesta sin una revisión nueva.")
+
     def generar_propuesta(self, st, parada=False):
         slug, wt = st["slug"], st["worktree"]
+        st["candidato_sha"] = git(wt, "rev-parse", "HEAD")   # APRUEBA solo publica este commit
         diseno = self.leer_doc(slug, "DISENO.md")
         resumen = [l for l in self.leer_doc(slug, "RESUMEN.md").splitlines() if l.strip()][:5]
         stat = git(wt, "diff", "--stat", f"{st['base_sha']}..HEAD")
@@ -926,20 +970,26 @@ class Cadena:
         st["etapa"] = "publicando"
         self.guardar(st, "APRUEBA recibido: orden explícita de publicar en main")
         try:
+            candidato = st.get("candidato_sha")
+            if not candidato or git(wt, "rev-parse", "HEAD") != candidato:
+                raise Error("La rama no está en el commit propuesto "
+                            f"({(candidato or 'sin registrar')[:8]}): hay cambios sin revisar; no publico, hay que re-revisar.")
             git(wt, "fetch", "--quiet", "--no-tags", "origin", "main")
             main = git(wt, "rev-parse", "origin/main")
-            if main != st["base_sha"] or not es_ancestro(wt, "origin/main", "HEAD"):
+            if main != st["base_sha"] or not es_ancestro(wt, "origin/main", candidato):
                 raise Error(f"main cambió, hay que re-revisar: origin/main es {main[:8]} y lo revisado partía de "
                             f"{st['base_sha'][:8]}. Nada se rebasa ni se publica.")
-            tocados = self.archivos_cambiados(st)
+            tocados = self.archivos_cambiados(st, candidato)
             if any(f in RUTAS_BOT for f in tocados):
                 raise Error("La rama cambia archivos del bot (index.html/QA_STATUS); no publico.")
             self.asegurar_gates(st, contar=False)
-            sha = git(wt, "rev-parse", "HEAD")
+            sha = candidato
+            if git(wt, "rev-parse", "HEAD") != sha or (st.get("gates") or {}).get("sha") != sha:
+                raise Error("Los gates no corresponden al commit propuesto; no publico.")
             empuja = self.e.cuenta_push(wt)
             if empuja != CUENTA_GITHUB:
                 raise Error(f"git empuja como «{empuja}»; solo se publica con {CUENTA_GITHUB}. Nada publicado.")
-            self.e.push(wt, sha)
+            self.e.push(wt, sha, st["base_sha"])
             st["publicado_sha"] = sha
             self.guardar(st, f"push fast-forward de main a {sha[:8]}")
             actions = self.e.esperar_actions(wt, sha)

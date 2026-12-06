@@ -305,8 +305,8 @@ class Publicacion(unittest.TestCase):
         e.cadena.aprueba(slug, [])
         self.assertEqual(len(e.pushes), 1)
         self.assertEqual(e.cadena.leer(slug)["etapa"], "publicada")
-        # c) La comprobación real pregunta a git (credential fill con el mismo helper del push)
-        #    y consulta la API con ese token; el push usa exactamente ese helper.
+        # c) La comprobación real pregunta a git (credential fill con el mismo helper del push), consulta la API
+        #    con ese token y el push usa ese mismo token y el destino efectivo acreditado, con lease sobre la base.
         real = cadena.EntornoReal.__new__(cadena.EntornoReal)
         llamadas = []
 
@@ -325,22 +325,125 @@ class Publicacion(unittest.TestCase):
         with mock.patch.object(cadena, "ejecutar", side_effect=falso), \
                 mock.patch.object(cadena.urllib.request, "urlopen", return_value=Resp()) as abrir:
             self.assertEqual(real.cuenta_push("."), "otra-cuenta")
-            real.push(".", "abc123")
+            real.push(".", "abc123", "base456")
         fill = next(a for a, _ in llamadas if "credential" in a)
         self.assertEqual(fill[:5], ["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"])
         self.assertEqual(fill[-2:], ["credential", "fill"])
         peticion = abrir.call_args[0][0]
         self.assertEqual(peticion.full_url, "https://api.github.com/user")
         self.assertEqual(peticion.get_header("Authorization"), "Bearer tok123")
-        push = next(a for a, _ in llamadas if "push" in a)
-        self.assertEqual(push[:5], fill[:5])
-        self.assertIn("--no-follow-tags", push)
-        self.assertEqual(push[-2:], ["origin", "abc123:refs/heads/main"])
+        push, kw = next((a, k) for a, k in llamadas if "push" in a and "credential" not in a and "remote" not in a)
+        self.assertEqual(push, ["git", "-c", "credential.helper=", "push", "--no-follow-tags",
+                                "--force-with-lease=refs/heads/main:base456",
+                                "https://github.com/Fikolasty/gestor-ventas-eve.git", "abc123:refs/heads/main"])
+        self.assertNotIn("tok123", " ".join(push))                      # el token no viaja en la línea de órdenes
+        import base64
+        cabecera = base64.b64encode(b"x-access-token:tok123").decode()
+        entorno = kw["env"]                                             # la credencial que acreditó la API
+        self.assertEqual(entorno["GIT_CONFIG_VALUE_1"], f"Authorization: Basic {cabecera}")
+        self.assertEqual(entorno["GIT_CONFIG_KEY_1"], "http.extraheader")
+        with self.assertRaisesRegex(cadena.Error, "cuenta_push"):       # sin acreditar de nuevo no hay segundo push
+            real.push(".", "abc123", "base456")
         # d) Un remoto que no es HTTPS de github.com no se acredita: PARA.
         with mock.patch.object(cadena, "ejecutar", side_effect=lambda a, **kw: SimpleNamespace(
                 returncode=0, stdout="git@github.com:Fikolasty/x.git\n")):
             with self.assertRaisesRegex(cadena.Error, "HTTPS"):
                 real.cuenta_push(".")
+
+    def test_push_con_destino_distinto_del_fetch_para(self):
+        """REVISION-2-1 P1: el destino efectivo del push (pushurl) debe ser una sola URL HTTPS del mismo repositorio."""
+        real = cadena.EntornoReal.__new__(cadena.EntornoReal)
+        fetch = "https://github.com/Fikolasty/gestor-ventas-eve.git"
+
+        def con_push(destino):
+            llamadas = []
+
+            def falso(args, **kw):
+                llamadas.append(list(args))
+                if args[1:3] == ["remote", "get-url"]:
+                    return SimpleNamespace(returncode=0, stdout=(destino if "--push" in args else fetch) + "\n")
+                return SimpleNamespace(returncode=0, stdout="password=tok123\n")
+            return falso, llamadas
+        for destino, patron in (("https://github.com/otro/repositorio.git", "destino del push"),
+                                ("https://github.com/Fikolasty/gestor-ventas-eve.git\nhttps://github.com/x/y.git",
+                                 "una sola URL"),
+                                ("ssh://git@github.com/Fikolasty/gestor-ventas-eve.git", "HTTPS")):
+            falso, llamadas = con_push(destino)
+            with mock.patch.object(cadena, "ejecutar", side_effect=falso), \
+                    mock.patch.object(cadena.urllib.request, "urlopen") as abrir:
+                with self.assertRaisesRegex(cadena.Error, patron):
+                    real.cuenta_push(".")
+            abrir.assert_not_called()                                    # ni siquiera se pide la credencial
+            self.assertFalse(any("credential" in a for a in llamadas))
+            with self.assertRaisesRegex(cadena.Error, "cuenta_push"):
+                real.push(".", "abc123", "base456")
+        # El destino efectivo se pregunta con --push (pushurl / pushInsteadOf), no solo con la URL de fetch.
+        falso, llamadas = con_push(fetch)
+        with mock.patch.object(cadena, "ejecutar", side_effect=falso), \
+                mock.patch.object(cadena.urllib.request, "urlopen", side_effect=OSError("sin red")):
+            with self.assertRaises(OSError):
+                real.cuenta_push(".")
+        self.assertIn(["git", "remote", "get-url", "--push", "--all", "origin"], llamadas)
+
+    def test_commit_posterior_a_la_propuesta_no_se_publica(self):
+        """REVISION-2-1 P1: el push usa el commit propuesto; un commit añadido después, con main intacto, para."""
+        e, slug = simulacion.correr("M", self.raiz)
+        c = e.cadena
+        st = c.leer(slug)
+        cabeza = cadena.git(st["worktree"], "rev-parse", "HEAD")
+        self.assertEqual(st["candidato_sha"], cabeza)                    # la propuesta registra el SHA candidato
+        revisados = [v for v in st["veredictos"] if v["etapa"] == "revisor"]
+        self.assertTrue(revisados and all(len(v["sha"]) == 40 for v in revisados))   # y cada veredicto el suyo
+        (Path(st["worktree"]) / "src" / "texto.txt").write_text("sin revisar\n", encoding="utf-8", newline="\n")
+        cadena.git(st["worktree"], "commit", "--quiet", "-am", "commit posterior a la revisión")
+        origen, gates = e.main_remoto(), e.gates_llamadas
+        with self.assertRaisesRegex(cadena.Error, "commit propuesto"):
+            c.aprueba(slug, [])
+        self.assertEqual(e.main_remoto(), origen)
+        self.assertEqual((e.pushes, e.gates_llamadas), ([], gates))
+        self.assertEqual(c.leer(slug)["etapa"], "fallo_publicacion")
+        self.assertNotIn("publicado_sha", c.leer(slug))
+
+    def test_commit_durante_la_revision_no_llega_a_propuesta(self):
+        """Un commit que aparece mientras se revisa y que no es el registro de pendientes no pasa a propuesta."""
+        os.environ["AGENTES_DIR"] = str(self.raiz / "estado")
+        e = simulacion.EntornoSimulado(self.raiz, {"tamano": "M", "critica": [[]], "revisiones": [[]]})
+        original = e.codex
+
+        def con_commit(prompt, worktree, carpeta, nombre):
+            datos = original(prompt, worktree, carpeta, nombre)
+            if nombre == "REVISION-1-1":
+                (Path(worktree) / "src" / "texto.txt").write_text("colado\n", encoding="utf-8", newline="\n")
+                cadena.git(worktree, "commit", "--quiet", "-am", "commit durante la revisión")
+            return datos
+        e.codex = con_commit
+        slug = e.cadena.iniciar("tarea de prueba")
+        e.ejecutar_cola()
+        st = e.cadena.leer(slug)
+        self.assertNotEqual(st["etapa"], "esperando")
+        self.assertNotIn("candidato_sha", st)
+        self.assertIn("revisado", st["error"])
+
+    def test_main_avanza_tras_el_fetch_a_un_ancestro_del_candidato(self):
+        """REVISION-2-1 P1: el push es condicional a la punta exacta base_sha; un avance intermedio lo rechaza."""
+        e, slug = simulacion.correr("M", self.raiz)
+        c = e.cadena
+        st = c.leer(slug)
+        intermedio = cadena.git(st["worktree"], "rev-parse", "HEAD~1")
+        self.assertNotEqual(intermedio, st["base_sha"])
+        self.assertTrue(cadena.es_ancestro(st["worktree"], intermedio, "HEAD"))
+        original = e.cuenta_push
+
+        def mueve_main(worktree):   # justo entre el fetch y el push, otro actor adelanta main al commit intermedio
+            cadena.git(worktree, "push", "--quiet", "origin", f"{intermedio}:refs/heads/main")
+            return original(worktree)
+        e.cuenta_push = mueve_main
+        with self.assertRaisesRegex(cadena.Error, "Publicación detenida"):
+            c.aprueba(slug, [])
+        self.assertEqual(e.main_remoto(), intermedio)                    # no se llegó a la punta de la rama
+        st = c.leer(slug)
+        self.assertEqual(st["etapa"], "fallo_publicacion")
+        self.assertNotIn("publicado_sha", st)
 
     def test_codigo_0xC000013A_un_reintento_y_para_sin_gates_fail(self):
         """Punto 4: 0xC000013A (con y sin signo) se reintenta una sola vez; si se repite, PARA sin «gates FAIL»."""
