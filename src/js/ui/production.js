@@ -32,7 +32,7 @@ const ProductionUI=(()=>{
    if(plan.security==null&&plan.facility!=='station'&&(plan.rigM||plan.rigT)){
     const base=productionEstimate({...plan,owned,security:'high'},fuel,quoteMap(),ccpAdjusted,rates());
     if(!base.valid)return {...base,fuel};
-    return {valid:true,pending:'system',fuel,blocks:base.blocks,volume:base.volume,waves:base.waves,rows:base.rows.map(r=>({...r,required:null,perJob:null,used:null,missing:null,remaining:null,cost:null,landed:null,units:null,volume:null})),
+    return {valid:true,pending:'system',fuel,blocks:base.blocks,volume:base.volume,waves:base.waves,rows:base.rows.map(r=>({...r,required:null,perJob:null,used:null,missing:null,remaining:null,cost:null,landed:null,units:null,volume:null,shipping:null,shippingUnit:null})),
      shipped:[],allocation:{complete:false},complete:false,priceComplete:false,opportunityComplete:false,purchases:null,opportunity:null,install:null,eiv:null,expenses:null,economic:null,net:null,profit:null,cashProfit:null,even:null,buySaving:null,
      seconds:null,perJobSeconds:null,blocksPerHour:null,profitPerHour:null,profitPerBlock:null,jobLong:false,salePrice:null,materialVolume:null};
    }
@@ -169,7 +169,8 @@ const ProductionUI=(()=>{
     if(!current())return;
     defaultSystem=resolved;
    }
-   if(!apply)return;
+   // Started by the profile, but Materials may have become the active view meanwhile: it applies stock as on a first visit.
+   if(!apply&&!(active&&!root.hidden&&state.tab==='materials'))return;
    const requested=inventoryQuery??defaultSystem?.id;
    const system=systems.find(s=>String(s.id)===String(requested)||s.name.toLowerCase()===String(requested).toLowerCase())
     ??(String(defaultSystem?.id)===String(requested)?defaultSystem:null);
@@ -298,7 +299,7 @@ const ProductionUI=(()=>{
   const totals=modes.map(({label,estimate:m})=>{
    const cost=m.allocation?.complete&&m.expenses!=null?m.expenses/m.blocks:null;
    const caption=cost!=null?'comparePerBlock':!m.valid?'validation':m.pending?'systemPending':m.stockComplete===false?'inventoryPartial':!m.priceComplete?'quoteMissing':!m.allocation.complete?'none':installRequest===state.systemId?'loading':'compareMissingInstall';
-   return `<div><h4>${label}</h4><strong>${cost==null?pending():debit(cost)}</strong><p>${t(caption,{system:systemName})}</p></div>`;
+   return `<div><h4>${label}</h4><strong>${cost==null?pending():debit(cost)}</strong><p>${t(caption,{system:escape(systemName)})}</p></div>`;
   }).join('');
   return `<section class="panel fp-result-card">
    <header class="fp-section-head"><h3 class="fp-panel-title" id="fp-result-heading" tabindex="-1">${t('compareResult')}</h3><button type="button" class="ghost" data-tab="materials" id="fp-back-materials">${t('compareBack')}</button></header>
@@ -342,19 +343,22 @@ const ProductionUI=(()=>{
   const text=!importAuth()?.identity()?.assets?'':importBusy&&!catalog?t('loading'):importError==='inventoryFailed'?t('inventoryFailed'):'';
   return text?`<p class="fp-note fp-wide fp-site-status" role="status">${escape(text)}</p>`:'';
  };
+ // ISK drafts whose change Chrome fired while being detached by a repaint: they are confirmed when the field is left.
+ let repainting=false;const iskDrafts=new WeakSet();
  const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-skills]','#fp-industry-profile>summary','.fp-security-output'];
  function render(){
   lang=S.lang==='en'?'en':'es';
   // Read the native disclosure before replacing its DOM; user choice wins.
   const profileOpen=!!root.querySelector('#fp-industry-profile')?.open;
   const active=root.contains(document.activeElement)?document.activeElement:null;
-  const retainedOwned=active?.matches('[data-material=owned]')?active:null;
+  // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
+  const retainedOwned=active?.matches('[data-material=owned],[data-isk]')?active:null;
   const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,value:active.value}:null;
   const tableScroll=root.querySelector('.fp-table-scroll')?.scrollLeft;
   const m=calculate(),modes=purchaseModes(),dt=(m.seconds||0)/3600,hours=Math.floor(dt),mins=Math.floor(((m.seconds||0)%3600)/60);
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
   const loadedIcons=new Map([...root.querySelectorAll('.mm-type-label>img.ti')].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
-  root.innerHTML=`<header class="fp-heading"><h2>${t('title')}</h2></header>
+  const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${['plan','materials','result'].map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
@@ -366,14 +370,16 @@ const ProductionUI=(()=>{
    ${state.facility==='station'?rigPick('rigM','material'):['azbel','sotiyo'].includes(state.facility)?rigPick('rigM','combined'):rigPick('rigM','material')+rigPick('rigT','time')}
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
    ${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}
-   ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:systemName})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
+   ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
    <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,m.perJobSeconds==null?'—':num(m.perJobSeconds/3600,2)+' h')}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(`${hours} h ${mins} min`,`${hours} h ${mins} min`):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button></section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderManufacturing(modes)}${renderSaleComparison(m.fuel)}
    <details class="fp-disclosure fp-sale-analysis" id="fp-sale-analysis" ${open('fp-sale-analysis')}><summary>${t('compareSaleAnalysis')}</summary>
-   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?t('systemPending',{system:systemName}):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
+   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
    <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),m.purchases==null?null:-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
    <section class="panel"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>`;
+  // Replacing the DOM detaches the focused field and Chrome then fires its change: that is not a confirmation.
+  repainting=true;try{root.innerHTML=html;}finally{repainting=false;}
   root.querySelectorAll('.mm-type-label>img.ti').forEach(i=>{const old=loadedIcons.get(i.dataset.tid);if(old)i.replaceWith(old);});
   root.querySelectorAll('.fp-money').forEach(span=>{const b=copyBtn(Number(span.dataset.value),span.textContent);b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-value').forEach(span=>{const b=copyBtn(span.dataset.copy,span.textContent);b.classList.remove('cp-n','isk-pos','isk-neg');b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
@@ -388,7 +394,7 @@ const ProductionUI=(()=>{
   if(tableScroll)root.querySelector('.fp-table-scroll').scrollLeft=tableScroll;
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});}else{if(!next.hasAttribute('data-isk'))next.value=focus.value;next.focus({preventScroll:true});}}}
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});retainedOwned.setSelectionRange?.(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
   // An open profile needs the catalog (systems/stations) once assets are authorized.
   if(root.querySelector('#fp-industry-profile')?.open)queueMicrotask(ensureCatalog);
 
@@ -407,6 +413,8 @@ const ProductionUI=(()=>{
  });
  root.addEventListener('focusout',e=>{
   const field=e.target;
+  // Chrome will not fire change again for a draft it already reported during a repaint: confirm it here.
+  if(iskDrafts.has(field)&&!repainting){field.dispatchEvent(new Event('change',{bubbles:true}));return;}
   if(field.dataset.material!=='owned')return;
   const id=Number(field.dataset.id);
   const value=inventory&&!inventoryOverrides.has(id)?inventory.stock[id]??0:state.owned[id]??0;
@@ -457,7 +465,7 @@ const ProductionUI=(()=>{
  root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
  root.addEventListener('click',e=>{const complete=e.target.closest('[data-complete]');if(complete){const row=calculateManufacturing().rows.find(r=>r.id===Number(complete.dataset.complete));if(row&&row.owned<row.required){setOwned(row.id,row.required);render();root.querySelector(`[data-complete="${row.id}"]`)?.focus();}return;}const toggle=e.target.closest('[data-material-toggle]');if(toggle){const id=toggle.dataset.materialToggle;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();root.querySelector(`[data-material-toggle="${id}"]`)?.focus({preventScroll:true});return;}const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);root.querySelector(`#fp-tab-${state.tab}`)?.focus();});
  root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=['plan','materials','result'];setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+3)%3]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
- root.addEventListener('change',e=>{const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
+ root.addEventListener('change',e=>{if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
 
  async function updatePrices(singleId){
   if(loading){if(!singleId)refreshAll=true;return;}

@@ -341,6 +341,28 @@ class InventoryTests(base.unittest.TestCase):
   self.assertEqual(self.row(44)['owned'],123)
   self.p.evaluate('()=>ProductionUI.setTab("materials")');self.wait_inventory()
   self.assertEqual(self.row(44)['owned'],99000,'the first visit to Materials applies the saved production system as before')
+ def test_catalog_loaded_by_profile_applies_stock_when_materials_becomes_active(self):
+  # The profile starts the catalog load; the user moves to Materials before the assets answer arrives.
+  self.set_pref('HY-RWO');self.wait_saved('HY-RWO')
+  held=[]
+  self.p.unroute('https://esi.evetech.net/**/characters/90000001/**')
+  self.p.route('https://esi.evetech.net/**/characters/90000001/**',lambda r:held.append(r) if ('/assets/' in r.request.url and '/names/' not in r.request.url) else self.character(r))
+  self.p.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
+  self.p.wait_for_function('()=>window.mmProductionInventoryAuth?.identity()?.assets===true')
+  self.show()
+  self.assertEqual(self.p.evaluate('ProductionUI.state.tab'),'plan')
+  self.p.evaluate('()=>{ProductionUI.state.owned[44]=123;ProductionUI.render()}')
+  self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  for _ in range(100):
+   if held:break
+   self.p.wait_for_timeout(50)
+  self.assertTrue(held,'the profile requested the assets')
+  self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.assertEqual(self.row(44)['owned'],123,'nothing applied while the answer is held')
+  for r in held:r.fulfill(json=self.records,headers={'X-Pages':'1','Last-Modified':'Fri, 06 Nov 2026 10:00:00 GMT'})
+  self.wait_inventory()
+  self.assertEqual(self.row(44)['owned'],99000,'Materials is active when the catalog lands: the saved system stock applies at once')
+  self.assertEqual(self.p.locator('#fp-materials [data-import-system]').input_value(),'30001234')
  def test_open_profile_keeps_manual_quantities(self):
   self.wait_inventory();self.load('Jita')
   field=self.p.locator('[data-material="owned"][data-id="44"]');field.fill('2 500');field.press('Tab')

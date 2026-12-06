@@ -350,8 +350,8 @@ class ProductionTests(unittest.TestCase):
   self.p.evaluate('''w=>{let st=document.querySelector('#mm-test-profile-width');
    if(!st){st=document.createElement('style');st.id='mm-test-profile-width';document.head.appendChild(st);}
    st.textContent=w?'#fp-industry-profile{width:'+w+'px !important}':'';}''',w)
- def open_profile(self,facility='station'):
-  self.p.evaluate('f=>{ProductionUI.state.facility=f;ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true}',facility)
+ def open_profile(self,facility='station',rig=0):
+  self.p.evaluate('x=>{Object.assign(ProductionUI.state,{facility:x.f,rigM:x.rig,rigT:x.rig});ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true}',{'f':facility,'rig':rig})
  def set_theme_lang(self,lang,light):
   self.p.evaluate('x=>{setLang(x.lang);document.documentElement.classList.toggle("light",x.light)}',{'lang':lang,'light':light})
  def check_profile(self,label,cols_expected=None):
@@ -392,12 +392,14 @@ class ProductionTests(unittest.TestCase):
     i=order.index(button);self.assertEqual(order[i-2:i],pair,(label,'pair before button'))
     self.assertGreater(byk[button]['top'],max(byk[k]['bottom'] for k in pair),(label,'button below its pair'))
   return info
- def profile_geometry_case(self,facility,lang,width,forced=None):
+ def profile_geometry_case(self,facility,lang,width,forced=None,rig=0):
   # Same install/language/width in Dark then Light: each theme must pass the grid checks and have identical geometry.
   self.p.set_viewport_size({'width':width,'height':1100});geoms={}
   for light in [False,True]:
-   self.set_theme_lang(lang,light);self.open_profile(facility);self.force_profile_width(forced)
+   self.set_theme_lang(lang,light);self.open_profile(facility,rig);self.force_profile_width(forced)
    label=(facility,lang,light,width) if forced is None else (facility,lang,light,'forced',forced)
+   # The cut is decided by the container (the details), so its real inner width is what must sit on each side of 580.
+   if forced is not None:self.assertEqual(self.p.evaluate('()=>document.querySelector("#fp-industry-profile").clientWidth'),forced,(label,'container clientWidth'))
    self.check_profile(label,None if forced is None else (3 if forced>580 else 2))
    if width==1440 and forced is None and lang=='es' and facility in('raitaru','azbel'):
     self.p.screenshot(path=str(GRID_OUT/f'profile-{facility}-es-1440-{"light" if light else "dark"}.png'),full_page=True)
@@ -412,10 +414,11 @@ class ProductionTests(unittest.TestCase):
     else:self.assertEqual(d[k],l[k],(case,k,d,l))
  def test_profile_grid_alignment_and_copy(self):
   self.show();self.fixture()
-  for facility in ['station','raitaru','azbel']:
+  # Sotiyo carries its XL rig, the longest rig name, through the whole matrix and both forced cuts.
+  for facility,rig in [('station',0),('raitaru',0),('azbel',0),('sotiyo',2)]:
    for lang in ['es','en']:
-    for width in [1440,980,630,390]:self.profile_geometry_case(facility,lang,width)
-    for forced in [581,579]:self.profile_geometry_case(facility,lang,1440,forced)
+    for width in [1440,980,630,390]:self.profile_geometry_case(facility,lang,width,rig=rig)
+    for forced in [581,579]:self.profile_geometry_case(facility,lang,1440,forced,rig=rig)
  def test_profile_buttons_keyboard_and_activation(self):
   base=(ROOT/'index.html').as_uri()
   for lang in ['es','en']:
@@ -577,6 +580,61 @@ class ProductionTests(unittest.TestCase):
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"station",rigM:0,rigT:0});ProductionUI.render()}')
   self.assertIsNone(self.p.evaluate('ProductionUI.calculate().pending'))
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().rows.find(x=>x.id===44).required'),7200)
+ def test_pending_skeleton_drops_security_dependent_shipping(self):
+  # 6,800 Enriched Uranium with a T2 material rig: short in highsec (shipping charged), enough in nullsec (nothing to ship).
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  self.p.evaluate('()=>{const s=ProductionUI.state;Object.assign(s,{facility:"raitaru",rigM:2,rigT:0,shipping:500});s.owned[44]=6800;s.included[44]=true;ProductionUI.setExpanded([44]);ProductionUI.setTab("materials")}')
+  detail=lambda:self.p.evaluate('()=>[...document.querySelectorAll("#fp-detail-44 .fp-detail-field")].map(f=>f.textContent.replace(/\\s+/g," ").trim())')
+  row=lambda:self.p.evaluate('()=>{const r=ProductionUI.calculate().rows.find(x=>x.id===44);return [r.missing,r.shipping,r.shippingUnit]}')
+  unit=lambda:next(f for f in detail() if ' / ' in f)
+  self.assertEqual(row(),[160,500,3.125],'highsec: 160 short, the whole 500 ISK shipping lands on Enriched Uranium')
+  self.assertIn('500.00 ISK',' '.join(detail()));self.assertIn('3.13 ISK',unit())
+  self.hold.add(30001234);self.set_pref('HY-RWO');self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
+  self.assertEqual(self.p.evaluate('ProductionUI.calculate().pending'),'system')
+  self.assertEqual(row(),[None,None,None],'pending: no provisional shipping charge from the highsec estimate')
+  self.assertNotIn('500',' '.join(detail()));self.assertTrue(unit().endswith('—'),unit())
+  self.release(30001234,0);self.wait_system(30001234,'null')
+  self.assertEqual(row(),[0,0,None],'nullsec: enough stock, nothing to ship')
+  self.assertNotIn('500',' '.join(detail()));self.assertTrue(unit().endswith('—'),unit())
+ def test_isk_draft_survives_async_repaint(self):
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  field=lambda:self.p.locator('[data-state="install"]')
+  draft=lambda:self.p.evaluate('()=>{const e=document.activeElement;return [e.dataset.state,e.value,e.selectionStart,e.selectionEnd,e.validationMessage]}')
+  field().fill('7000');self.p.evaluate('()=>document.activeElement.setSelectionRange(1,3)')
+  self.p.evaluate('()=>ProductionUI.render()')
+  self.assertEqual(draft(),['install','7000',1,3,''],'a repaint keeps the draft, its selection and the focus')
+  # A real asynchronous repaint: an ESI answer lands while the amount is being typed.
+  self.p.evaluate('()=>ProductionUI.updateSystem(true)')
+  self.assertEqual(draft(),['install','7000',1,3,''])
+  self.assertEqual(self.p.evaluate('ProductionUI.state.install'),100,'the draft is not committed by a repaint')
+  # Leaving the field confirms the draft kept through the repaint, with the grouped format.
+  field().press('Tab')
+  self.assertEqual(field().input_value(),'7,000');self.assertEqual(self.p.evaluate('ProductionUI.state.install'),7000)
+  # A rejected amount keeps its text and its invalid state across a repaint; the last valid amount stays in use.
+  field().fill('70,50');self.p.evaluate('()=>document.activeElement.dispatchEvent(new Event("change",{bubbles:true}))')
+  self.p.evaluate('()=>ProductionUI.render()')
+  bad=draft();self.assertEqual(bad[:2],['install','70,50']);self.assertEqual(bad[4],self.p.evaluate('()=>tx("production.iskFormat")'))
+  self.assertEqual(self.p.evaluate('ProductionUI.state.install'),7000)
+  # Confirming a valid amount applies the grouped format.
+  field().fill('8000');field().press('Tab')
+  self.assertEqual(field().input_value(),'8,000');self.assertEqual(self.p.evaluate('ProductionUI.state.install'),8000)
+  self.assertTrue(field().evaluate('e=>e.checkValidity()'))
+ def test_system_name_is_text_in_pending_notices(self):
+  # Settings is free text: while it cannot be resolved, the pending notices must show it literally, never as markup.
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  name='<i>N&amp;O</i>'
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:0});ProductionUI.render()}')
+  self.set_pref(name);self.p.evaluate('()=>ProductionUI.setTab("plan")')
+  self.p.wait_for_function('n=>document.querySelector("#fp-industry-profile .fp-system-notice").textContent.includes(n)',arg=name)
+  expected=self.p.evaluate('n=>tx("production.systemPending",{system:n})',name)
+  self.assertEqual(self.p.locator('#fp-plan .fp-validation').inner_text(),expected)
+  self.p.evaluate('()=>{ProductionUI.setTab("result");document.querySelector("#fp-sale-analysis").open=true}')
+  self.assertEqual(self.p.locator('#fp-sale-analysis .fp-validation').inner_text(),expected)
+  captions=self.p.locator('#fp-result .fp-result-metrics p').all_inner_texts()
+  self.assertEqual(captions.count(expected),2,captions)
+  self.assertEqual(self.p.locator('#production i').count(),0,'no element created from the system name')
  def test_security_independent_of_index(self):
   self.industry_fail=True
   self.show();self.fixture()
