@@ -7,7 +7,7 @@ const ProductionUI=(()=>{
  let systemName='Jita',systemState='ok',appliedPreference=null,systemSync=null,syncSerial=0;
  // Profile selector draft: it only proposes; "Produce here" is what fixes the system. Null means the effective system.
  const siteDraft={system:null,station:null};
- const t=(k,params)=>tx('production.'+k,params),num=(v,d=0)=>new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+ const t=(k,params)=>{const key='production.'+k;return tx(key,params);},num=(v,d=0)=>new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
  const quoteMap=()=>Object.fromEntries(fuels.flatMap(f=>[f,...f.materials]).map(x=>[x.id,S.api[x.name.toLowerCase()]]));
  const rates=()=>({broker:C.broker,instant:rateInst(),order:rateJita()});
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
