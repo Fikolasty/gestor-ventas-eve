@@ -139,19 +139,27 @@ function productionInventoryForSystem(catalog,system,station=null){
  return {...catalog,system,locations:selected,stock,unknown};
 }
 let productionIndices=null,productionIndicesAt=0,productionIndexWait=null;
-async function productionSystem(systemId){
+// Security comes from the system itself; the industrial index is optional. A missing or
+// failed index never invalidates the security (index:null), only a failed system does.
+async function productionSystem(systemId,force=false){
  if(!Number.isSafeInteger(systemId)||systemId<=0)throw new RangeError('Invalid system ID');
- if(!productionIndices||Date.now()-productionIndicesAt>3600000){
-  if(!productionIndexWait)productionIndexWait=esiFetch('/industry/systems/').then(r=>r.json()).then(data=>{
-   if(!Array.isArray(data))throw new Error('Invalid industrial indices');
-   productionIndices=data;productionIndicesAt=Date.now();
-  }).finally(()=>{productionIndexWait=null;});
-  await productionIndexWait;
- }
- const [system]=await Promise.all([esiFetch('/universe/systems/'+systemId+'/').then(r=>r.json())]);
- const entry=productionIndices.find(x=>x.solar_system_id===systemId);
- const index=entry?.cost_indices?.find(x=>x.activity==='manufacturing')?.cost_index;
- if(!Number.isFinite(index)||index<0||!Number.isFinite(system.security_status))throw new Error('Manufacturing index unavailable');
- return {id:systemId,name:system.name,index:index*100,queriedAt:productionIndicesAt,
+ const indices=(async()=>{
+  if(force&&!productionIndexWait)productionIndices=null;
+  if(!productionIndices||Date.now()-productionIndicesAt>3600000){
+   if(!productionIndexWait)productionIndexWait=esiFetch('/industry/systems/').then(r=>r.json()).then(data=>{
+    if(!Array.isArray(data))throw new Error('Invalid industrial indices');
+    productionIndices=data;productionIndicesAt=Date.now();
+   }).finally(()=>{productionIndexWait=null;});
+   await productionIndexWait;
+  }
+  return productionIndices;
+ })();
+ const [found,list]=await Promise.allSettled([esiFetch('/universe/systems/'+systemId+'/').then(r=>r.json()),indices]);
+ const system=found.status==='fulfilled'?found.value:null;
+ if(!Number.isFinite(system?.security_status))throw new Error('System security unavailable');
+ const entry=list.status==='fulfilled'?list.value.find(x=>x.solar_system_id===systemId):null;
+ const raw=entry?.cost_indices?.find(x=>x.activity==='manufacturing')?.cost_index;
+ return {id:systemId,name:system.name,index:Number.isFinite(raw)&&raw>=0?raw*100:null,
+  queriedAt:list.status==='fulfilled'?productionIndicesAt:Date.now(),
   security:system.security_status>=.45?'high':system.security_status>0?'low':'null'};
 }

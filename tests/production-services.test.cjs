@@ -23,7 +23,19 @@ test('Industrial indices use manufacturing activity and retain exact percent pre
  assert.equal(result.index,5);assert.equal(result.security,'high');assert.equal(result.name,'Jita');
  await assert.rejects(api.productionSystem(-1));
 });
-test('Missing manufacturing index cannot silently become zero',async()=>{
+test('Missing manufacturing index keeps a valid security and reports a null index',async()=>{
  const {api}=services({esiFetch:async url=>({json:async()=>url.includes('industry')?[]:{name:'Jita',security_status:.9}})});
+ const result=await api.productionSystem(30000142);
+ assert.equal(result.index,null);assert.equal(result.security,'high');assert.equal(result.name,'Jita');
+});
+test('Failed industry index request still returns the system security',async()=>{
+ const {api}=services({esiFetch:async url=>{if(url.includes('industry'))throw new Error('503');return {json:async()=>({name:'HY-RWO',security_status:-.4})};}});
+ const result=await api.productionSystem(30001234);
+ assert.equal(result.index,null);assert.equal(result.security,'null');assert.equal(result.id,30001234);
+});
+test('Unavailable system (no security) rejects instead of guessing',async()=>{
+ const {api}=services({esiFetch:async url=>{if(url.includes('universe'))throw new Error('404');return {json:async()=>[]};}});
  await assert.rejects(api.productionSystem(30000142));
+ const bad=services({esiFetch:async url=>({json:async()=>url.includes('industry')?[]:{name:'X'}})});
+ await assert.rejects(bad.api.productionSystem(30000142));
 });

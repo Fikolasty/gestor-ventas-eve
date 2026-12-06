@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const src=n=>fs.readFileSync(path.join(__dirname,'../src/js/domain/',n),'utf8');
-const {productionEstimate,recipes}=vm.runInNewContext(src('production-materials.js')+src('production-data.js')+src('production.js')+'\n({productionEstimate,recipes:FUEL_RECIPES})');
+const {productionEstimate,productionRigBonus,recipes}=vm.runInNewContext(src('production-materials.js')+src('production-data.js')+src('production.js')+'\n({productionEstimate,productionRigBonus,recipes:FUEL_RECIPES})');
 const rates={broker:.0115,instant:.9663,order:.9548};
 const plan=()=>({fuel:4247,jobs:10,runs:200,me:10,te:20,slots:5,kind:'BPO',available:200,shipping:0,outbound:0,install:100,acquire:'sell',sale:'order',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,index:5,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0});
 const quotes=()=>Object.fromEntries(recipes.flatMap(f=>[f,...f.materials]).map(x=>[x.id,{topBuy:10,topSell:20,queriedAt:1}]));
@@ -70,4 +70,140 @@ test('Sale mode and own stock change economic profit without inventing cash spen
 test('Combined L/XL rigs cannot mix levels and fractional-cent freight is invalid',()=>{
  const p=plan();p.facility='azbel';p.rigM=1;p.rigT=2;assert.equal(estimate(p).valid,false);
  p.rigT=1;assert.equal(estimate(p).valid,true);p.shipping=1.001;assert.equal(estimate(p).valid,false);p.shipping=0;p.industry=0;assert.equal(estimate(p).valid,false);
+});
+
+test('productionRigBonus gives the effective rig bonus per facility and security',()=>{
+ const close=(got,want)=>assert.ok(Math.abs(got-want)<1e-12,`${got} != ${want}`);
+ for(const [security,rigM,rigT] of [['high',2,2],['null',1,1],['low',2,1]]){const b=productionRigBonus('station',security,rigM,rigT);assert.equal(b.material,0);assert.equal(b.time,0);}
+ let b=productionRigBonus('raitaru','low',2,0);close(b.material,.0456);close(b.time,0);
+ b=productionRigBonus('raitaru','null',0,1);close(b.material,0);close(b.time,.42);
+ b=productionRigBonus('azbel','high',1,1);close(b.material,.02);close(b.time,.20);
+ b=productionRigBonus('sotiyo','null',2,2);close(b.material,.0504);close(b.time,.504);
+ assert.equal(productionRigBonus('raitaru',null,2,2),null);
+ assert.equal(productionRigBonus('raitaru','high',3,0),null);
+ assert.equal(productionRigBonus('unknown','high',0,0),null);
+});
+// Values fixed from the base (259aa71) before productionRigBonus was introduced.
+const BASE_RIG_MATRIX=[
+ "station|high|0|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|0|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|0|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|1|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|1|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|1|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|2|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|2|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|high|2|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|0|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|0|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|0|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|1|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|1|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|1|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|2|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|2|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|low|2|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|0|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|0|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|0|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|1|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|1|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|1|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|2|0|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|2|1|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "station|null|2|2|true|138240|200/720/720/1620/3600/3960/30600/63000/81000|37084000",
+ "raitaru|high|0|0|true|117504|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|high|0|1|true|94003.2|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|high|0|2|true|89303.04|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|high|1|0|true|117504|200/699/699/1572/3493/3842/29689/61123/78587|35980800",
+ "raitaru|high|1|1|true|94003.2|200/699/699/1572/3493/3842/29689/61123/78587|35980800",
+ "raitaru|high|1|2|true|89303.04|200/699/699/1572/3493/3842/29689/61123/78587|35980800",
+ "raitaru|high|2|0|true|117504|200/696/696/1566/3479/3827/29567/60874/78266|35834200",
+ "raitaru|high|2|1|true|94003.2|200/696/696/1566/3479/3827/29567/60874/78266|35834200",
+ "raitaru|high|2|2|true|89303.04|200/696/696/1566/3479/3827/29567/60874/78266|35834200",
+ "raitaru|low|0|0|true|117504|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|low|0|1|true|72852.48|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|low|0|2|true|63922.17600000001|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|low|1|0|true|117504|200/686/686/1543/3429/3772/29143/60000/77143|35320400",
+ "raitaru|low|1|1|true|72852.48|200/686/686/1543/3429/3772/29143/60000/77143|35320400",
+ "raitaru|low|1|2|true|63922.17600000001|200/686/686/1543/3429/3772/29143/60000/77143|35320400",
+ "raitaru|low|2|0|true|117504|200/681/681/1531/3402/3742/28913/59526/76534|35042000",
+ "raitaru|low|2|1|true|72852.48|200/681/681/1531/3402/3742/28913/59526/76534|35042000",
+ "raitaru|low|2|2|true|63922.17600000001|200/681/681/1531/3402/3742/28913/59526/76534|35042000",
+ "raitaru|null|0|0|true|117504|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|null|0|1|true|68152.31999999999|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|null|0|2|true|58281.984|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "raitaru|null|1|0|true|117504|200/683/683/1537/3415/3756/29022/59751/76823|35174000",
+ "raitaru|null|1|1|true|68152.31999999999|200/683/683/1537/3415/3756/29022/59751/76823|35174000",
+ "raitaru|null|1|2|true|58281.984|200/683/683/1537/3415/3756/29022/59751/76823|35174000",
+ "raitaru|null|2|0|true|117504|200/677/677/1523/3385/3723/28768/59227/76149|34865800",
+ "raitaru|null|2|1|true|68152.31999999999|200/677/677/1523/3385/3723/28768/59227/76149|34865800",
+ "raitaru|null|2|2|true|58281.984|200/677/677/1523/3385/3723/28768/59227/76149|34865800",
+ "azbel|high|0|0|true|110592|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "azbel|high|0|1|false|||",
+ "azbel|high|0|2|false|||",
+ "azbel|high|1|0|false|||",
+ "azbel|high|1|1|true|88473.59999999999|200/699/699/1572/3493/3842/29689/61123/78587|35980800",
+ "azbel|high|1|2|false|||",
+ "azbel|high|2|0|false|||",
+ "azbel|high|2|1|false|||",
+ "azbel|high|2|2|true|84049.92|200/696/696/1566/3479/3827/29567/60874/78266|35834200",
+ "azbel|low|0|0|true|110592|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "azbel|low|0|1|false|||",
+ "azbel|low|0|2|false|||",
+ "azbel|low|1|0|false|||",
+ "azbel|low|1|1|true|68567.04|200/686/686/1543/3429/3772/29143/60000/77143|35320400",
+ "azbel|low|1|2|false|||",
+ "azbel|low|2|0|false|||",
+ "azbel|low|2|1|false|||",
+ "azbel|low|2|2|true|60162.048|200/681/681/1531/3402/3742/28913/59526/76534|35042000",
+ "azbel|null|0|0|true|110592|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "azbel|null|0|1|false|||",
+ "azbel|null|0|2|false|||",
+ "azbel|null|1|0|false|||",
+ "azbel|null|1|1|true|64143.36|200/683/683/1537/3415/3756/29022/59751/76823|35174000",
+ "azbel|null|1|2|false|||",
+ "azbel|null|2|0|false|||",
+ "azbel|null|2|1|false|||",
+ "azbel|null|2|2|true|54853.632|200/677/677/1523/3385/3723/28768/59227/76149|34865800",
+ "sotiyo|high|0|0|true|96768|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "sotiyo|high|0|1|false|||",
+ "sotiyo|high|0|2|false|||",
+ "sotiyo|high|1|0|false|||",
+ "sotiyo|high|1|1|true|77414.4|200/699/699/1572/3493/3842/29689/61123/78587|35980800",
+ "sotiyo|high|1|2|false|||",
+ "sotiyo|high|2|0|false|||",
+ "sotiyo|high|2|1|false|||",
+ "sotiyo|high|2|2|true|73543.68|200/696/696/1566/3479/3827/29567/60874/78266|35834200",
+ "sotiyo|low|0|0|true|96768|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "sotiyo|low|0|1|false|||",
+ "sotiyo|low|0|2|false|||",
+ "sotiyo|low|1|0|false|||",
+ "sotiyo|low|1|1|true|59996.159999999996|200/686/686/1543/3429/3772/29143/60000/77143|35320400",
+ "sotiyo|low|1|2|false|||",
+ "sotiyo|low|2|0|false|||",
+ "sotiyo|low|2|1|false|||",
+ "sotiyo|low|2|2|true|52641.792|200/681/681/1531/3402/3742/28913/59526/76534|35042000",
+ "sotiyo|null|0|0|true|96768|200/713/713/1604/3564/3921/30294/62370/80190|36713800",
+ "sotiyo|null|0|1|false|||",
+ "sotiyo|null|0|2|false|||",
+ "sotiyo|null|1|0|false|||",
+ "sotiyo|null|1|1|true|56125.43999999999|200/683/683/1537/3415/3756/29022/59751/76823|35174000",
+ "sotiyo|null|1|2|false|||",
+ "sotiyo|null|2|0|false|||",
+ "sotiyo|null|2|1|false|||",
+ "sotiyo|null|2|2|true|47996.928|200/677/677/1523/3385/3723/28768/59227/76149|34865800"
+];
+test('productionEstimate is unchanged across facility x security x rigM x rigT',()=>{
+ const got=[];
+ for(const facility of ['station','raitaru','azbel','sotiyo'])for(const security of ['high','low','null'])for(const rigM of [0,1,2])for(const rigT of [0,1,2]){
+  const m=estimate({...plan(),install:null,facility,security,rigM,rigT});
+  got.push([facility,security,rigM,rigT,m.valid,m.valid?m.perJobSeconds:null,m.valid?m.rows.map(r=>r.perJob).join('/'):null,m.valid?m.purchases:null].join('|'));
+ }
+ assert.equal(JSON.stringify(got),JSON.stringify(BASE_RIG_MATRIX));
+});
+test('A missing security is unknown and never becomes the null-sec multiplier',()=>{
+ const p={...plan(),facility:'raitaru',security:null,rigM:2,rigT:2};
+ assert.equal(estimate(p).valid,false);
+ p.security='null';assert.equal(estimate(p).valid,true);
 });

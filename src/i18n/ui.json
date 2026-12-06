@@ -3475,21 +3475,17 @@
     "es": "Estación NPC",
     "en": "NPC station"
   },
-  "production.security": {
-    "es": "Seguridad",
-    "en": "Security"
-  },
   "production.high": {
-    "es": "Alta seguridad",
-    "en": "High security"
+    "es": "Alta",
+    "en": "High"
   },
   "production.low": {
-    "es": "Baja seguridad",
-    "en": "Low security"
+    "es": "Baja",
+    "en": "Low"
   },
   "production.null": {
-    "es": "Null / agujero de gusano",
-    "en": "Null / wormhole"
+    "es": "Null",
+    "en": "Null"
   },
   "production.rigM": {
     "es": "Rig de materiales",
@@ -3503,13 +3499,49 @@
     "es": "Sin rig",
     "en": "No rig"
   },
-  "production.systemId": {
-    "es": "Sistema · ID",
-    "en": "System · ID"
-  },
   "production.systemLoad": {
     "es": "Consultar sistema",
     "en": "Load system"
+  },
+  "production.produceHere": {
+    "es": "Producir aquí",
+    "en": "Produce here"
+  },
+  "production.securityBonus": {
+    "es": "Seguridad · bono de rigs",
+    "en": "Security · rig bonus"
+  },
+  "production.securityValue": {
+    "es": "{system} · {security} · rigs ×{mult}",
+    "en": "{system} · {security} · rigs ×{mult}"
+  },
+  "production.securityPending": {
+    "es": "{system} · Pendiente",
+    "en": "{system} · Pending"
+  },
+  "production.rigBonus": {
+    "es": "{label} · −{pct} %",
+    "en": "{label} · −{pct} %"
+  },
+  "production.rigBonusCombined": {
+    "es": "{label} · materiales −{material} % · tiempo −{time} %",
+    "en": "{label} · materials −{material} % · time −{time} %"
+  },
+  "production.systemPending": {
+    "es": "Pendiente: seguridad de {system}",
+    "en": "Pending: {system} security"
+  },
+  "production.systemUnresolved": {
+    "es": "No se encontró «{name}». Revísalo en Ajustes › Sistema de Producción",
+    "en": "“{name}” not found. Check Settings › Production System"
+  },
+  "production.iskFormat": {
+    "es": "Usa 70,000,000 o 70000000.50",
+    "en": "Use 70,000,000 or 70000000.50"
+  },
+  "production.siteNoAssets": {
+    "es": "Sin inventario autorizado, fija el sistema en Ajustes › Sistema de Producción",
+    "en": "Without authorized inventory, set the system in Settings › Production System"
   },
   "production.index": {
     "es": "Índice industrial %",
@@ -3620,8 +3652,8 @@
     "en": "Estimated industry value"
   },
   "production.specialHelp": {
-    "es": "Rigs de fabricación de estructuras y Fuel Blocks; el bono se ajusta por seguridad. Los recargos regionales y Alpha son entradas manuales.",
-    "en": "Structure and Fuel Block manufacturing rigs; bonus scales with security. Regional and Alpha surcharges are manual inputs."
+    "es": "La seguridad sale del sistema de producción. El selector solo propone: «Producir aquí» fija el sistema (también en Ajustes). La estación solo filtra el stock de Materiales.",
+    "en": "Security comes from the production system. The selector only proposes: “Produce here” sets the system (also in Settings). The station only filters Materials stock."
   },
   "production.skillSource": {
     "es": "Habilidades sincronizadas de ESI",

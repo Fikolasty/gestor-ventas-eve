@@ -4,7 +4,8 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const helpers=vm.runInNewContext(read('src/js/ui/format.js')+'\n({cleanDecimal,typeIconHtml,typeIconUrl})');
+const helpers=vm.runInNewContext(read('src/js/ui/format.js')+'\n({cleanDecimal,typeIconHtml,typeIconUrl,formatIskInput,parseIskInput})');
+const rigs=vm.runInNewContext(read('src/js/domain/production-data.js')+'\nPRODUCTION_RIGS');
 const production=read('src/js/ui/production.js');
 
 test('cleanDecimal removes binary noise but keeps real precision',()=>{
@@ -27,19 +28,55 @@ test('typeIconHtml reuses the img.ti mechanism and rejects invalid ids',()=>{
   assert.equal(helpers.typeIconHtml('abc'),'');
   assert.equal(helpers.typeIconUrl(44),'https://images.evetech.net/types/44/icon?size=64');
 });
-test('production.js applies cleanDecimal only to the industrial index field',()=>{
-  const uses=production.match(/cleanDecimal/g)||[];
-  assert.equal(uses.length,1);
-  assert.match(production,/input\('index',t\('index'\),'any',cleanDecimal\)/);
+test('production.js applies cleanDecimal to the index and the four percent fields only',()=>{
+  const uses=production.match(/'any',cleanDecimal\)/g)||[];
+  assert.equal(uses.length,5);
+  for(const key of ['index','facilityTax','sccTax','alphaTax','regionTax'])assert.match(production,new RegExp(`input\\('${key}',t\\('${key}'\\),'any',cleanDecimal\\)`),key);
 });
 test('profile buttons follow their fields and the inline margin is gone',()=>{
-  const system=production.indexOf("input('systemId'"),index=production.indexOf("input('index'"),button=production.indexOf('data-production-system');
+  const system=production.indexOf("systemStationSelects('site')"),index=production.indexOf("input('index'"),button=production.indexOf('mm-form-action" data-production-system');
   assert.ok(system>0&&system<index&&index<button);
-  const skills=production.indexOf("input('advanced'"),skillButton=production.indexOf('data-production-skills');
+  const skills=production.indexOf("input('advanced'"),skillButton=production.indexOf('mm-form-action" data-production-skills');
   assert.ok(skills>0&&skills<skillButton);
   assert.ok(!production.includes('class="fp-fields" style="margin-top:16px"'));
   assert.match(production,/id="fp-industry-profile" class="[^"]*mm-form-scope/);
   assert.equal((production.match(/mm-form-action/g)||[]).length,2);
+});
+test('the profile has neither a System ID field nor a manual security select',()=>{
+  assert.ok(!production.includes("input('systemId'"));
+  assert.ok(!production.includes("pick('security'"));
+  assert.ok(!/data-state="systemId"|data-state="security"/.test(production));
+  const fetch=production.slice(production.indexOf('async function fetchInventory'),production.indexOf('const inventoryRoot'));
+  assert.ok(!/state\.systemId\s*=/.test(fetch),'fetchInventory must not write state.systemId');
+  const writers=production.match(/state\.systemId\s*=[^=]/g)||[];
+  assert.equal(writers.length,1,'syncProductionSystem/setProductionSystem is the single writer');
+});
+test('PRODUCTION_RIGS lists the eight official Standup rig names',()=>{
+  const expected=[
+    [43875,'Standup M-Set Structure Manufacturing Material Efficiency I','raitaru','material',1],
+    [43874,'Standup M-Set Structure Manufacturing Material Efficiency II','raitaru','material',2],
+    [43876,'Standup M-Set Structure Manufacturing Time Efficiency I','raitaru','time',1],
+    [43877,'Standup M-Set Structure Manufacturing Time Efficiency II','raitaru','time',2],
+    [43720,'Standup L-Set Structure Manufacturing Efficiency I','azbel','combined',1],
+    [43721,'Standup L-Set Structure Manufacturing Efficiency II','azbel','combined',2],
+    [43704,'Standup XL-Set Structure and Component Manufacturing Efficiency I','sotiyo','combined',1],
+    [43705,'Standup XL-Set Structure and Component Manufacturing Efficiency II','sotiyo','combined',2],
+  ];
+  assert.equal(rigs.length,8);
+  assert.equal(JSON.stringify(rigs.map(r=>[r.id,r.name,r.facility,r.slot,r.level])),JSON.stringify(expected));
+});
+test('ISK inputs format with thousands separators and parse strictly',()=>{
+  assert.equal(helpers.formatIskInput(70000000),'70,000,000');
+  assert.equal(helpers.formatIskInput(70000.5),'70,000.5');
+  assert.equal(helpers.formatIskInput(0),'0');
+  assert.equal(helpers.formatIskInput(null),'');
+  assert.equal(helpers.parseIskInput('70,000.5'),70000.5);
+  assert.equal(helpers.parseIskInput('70000000'),70000000);
+  assert.equal(helpers.parseIskInput('70000000.50'),70000000.5);
+  assert.equal(helpers.parseIskInput('70,000,000'),70000000);
+  assert.equal(helpers.parseIskInput('0'),0);
+  assert.equal(helpers.parseIskInput(''),null);
+  for(const bad of ['70,50','70.000.000','70,000.505','7,0000','-5','1e6','abc','70 000'])assert.equal(helpers.parseIskInput(bad),null,bad);
 });
 test('material icon sits before and outside the name button',()=>{
   const wrap=production.indexOf('<span class="mm-type-label">'),icon=production.indexOf('typeIconHtml(r.id)'),button=production.indexOf('<button type="button" class="fp-material-toggle"');

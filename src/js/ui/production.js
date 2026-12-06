@@ -3,19 +3,40 @@ const ProductionUI=(()=>{
  const fuels=FUEL_RECIPES;
  const state={fuel:4247,jobs:10,runs:200,me:10,te:20,slots:1,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
  let lang='es',loading=false,priceNotice='',skillNotice='',systemNotice='',refreshAll=false,industryRequest=0,installRequest=null,active=false;
- const t=k=>{const key='production.'+k;return tx(key);},num=(v,d=0)=>new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+ // Effective production system: Settings > Production System, or Jita when empty. systemState is ok | resolving | unresolved | error.
+ let systemName='Jita',systemState='ok',appliedPreference=null,systemSync=null,syncSerial=0;
+ // Profile selector draft: it only proposes; "Produce here" is what fixes the system. Null means the effective system.
+ const siteDraft={system:null,station:null};
+ const t=(k,params)=>tx('production.'+k,params),num=(v,d=0)=>new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
  const quoteMap=()=>Object.fromEntries(fuels.flatMap(f=>[f,...f.materials]).map(x=>[x.id,S.api[x.name.toLowerCase()]]));
  const rates=()=>({broker:C.broker,instant:rateInst(),order:rateJita()});
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=(n,withUnit=true)=>!Number.isFinite(n)?'—':`<span data-value="${n}" class="fp-money ${n>0?'pos':n<0?'neg':''}">${n<0?'−':''}${num(Math.abs(n),!withUnit&&Number.isInteger(n)?0:2)}${withUnit?' ISK':''}</span>`;
  const quantity=(value,label)=>value==null||typeof value==='number'&&!Number.isFinite(value)?'—':`<span class="fp-value fp-quantity" data-copy="${escape(value)}">${label??num(value)}</span>`;
  const input=(key,label,step=1,show,cls='')=>`<label${cls?` class="${cls}"`:''}>${label}<input data-state="${key}" type="number" min="0" step="${step}" value="${show?show(state[key]):state[key]??''}"></label>`;
+ const iskInput=(key,label)=>`<label>${label}<span class="fp-isk-input"><input data-state="${key}" data-isk type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${formatIskInput(state[key])}"><span aria-hidden="true">ISK</span></span></label>`;
+ // Official Standup rig names; one slot per rig, level 0 is "no rig". Bonus shown is the security-adjusted one.
+ function rigPick(key,slot){
+  const facility=state.facility,levels=PRODUCTION_RIGS.filter(r=>r.facility===facility&&r.slot===slot),chosen=levels.find(r=>r.level===state[key]);
+  const bonus=chosen&&productionRigBonus(facility,state.security,state.rigM,state.rigT),pct=n=>cleanDecimal(n*100,2),base=t(slot==='combined'||facility==='station'?'rigCombined':key);
+  const label=!bonus?base:slot==='combined'?t('rigBonusCombined',{label:base,material:pct(bonus.material),time:pct(bonus.time)}):t('rigBonus',{label:base,pct:pct(bonus[slot])});
+  return `<label class="mm-form-wide"><span>${escape(label)}</span><span class="mm-type-label fp-rig-pick">${chosen?typeIconHtml(chosen.id):'<span class="fp-rig-blank" aria-hidden="true"></span>'}<select data-state="${key}" ${facility==='station'?'disabled':''} title="${escape(chosen?.name||'')}"><button><selectedcontent></selectedcontent></button>${[[0,t('noRig')],...levels.map(r=>[r.level,r.name])].map(([v,l])=>`<option value="${v}" ${state[key]===v?'selected':''}>${escape(l)}</option>`).join('')}</select></span></label>`;
+ }
+ const securityText=()=>state.security==null?t('securityPending',{system:systemName}):t('securityValue',{system:systemName,security:t(state.security),mult:productionSecurityMultiplier(state.security)});
  const pick=(key,label,options,cls='')=>`<label${cls?` class="${cls}"`:''}>${label}<select data-state="${key}" ${state.facility==='station'&&['rigM','rigT'].includes(key)?'disabled':''}>${options.map(([v,l])=>`<option value="${v}" ${String(state[key])===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>`;
  function calculate(plan=state){
   const fuel=fuels.find(f=>f.id===plan.fuel);
   try{
    const owned=inventory?Object.fromEntries(materialIds.map(id=>[id,inventoryOverrides.has(id)?plan.owned[id]:inventory.stock[id]??0])):plan.owned;
-   const estimate=productionEstimate({...plan,owned},fuel,quoteMap(),ccpAdjusted,rates());
+   // Rig bonus depends on security: with a rig and no security yet, never fall back to x1. Cost figures stay pending.
+   if(plan.security==null&&plan.facility!=='station'&&(plan.rigM||plan.rigT)){
+    const base=productionEstimate({...plan,owned,security:'high'},fuel,quoteMap(),ccpAdjusted,rates());
+    if(!base.valid)return {...base,fuel};
+    return {valid:true,pending:'system',fuel,blocks:base.blocks,volume:base.volume,waves:base.waves,rows:base.rows.map(r=>({...r,required:null,perJob:null,used:null,missing:null,remaining:null,cost:null,landed:null,units:null,volume:null})),
+     shipped:[],allocation:{complete:false},complete:false,priceComplete:false,opportunityComplete:false,purchases:null,opportunity:null,install:null,eiv:null,expenses:null,economic:null,net:null,profit:null,cashProfit:null,even:null,buySaving:null,
+     seconds:null,perJobSeconds:null,blocksPerHour:null,profitPerHour:null,profitPerBlock:null,jobLong:false,salePrice:null,materialVolume:null};
+   }
+   const estimate=productionEstimate({...plan,owned,security:plan.security??'high'},fuel,quoteMap(),ccpAdjusted,rates());
    if(estimate.rows.some(row=>row.missing>0&&stockUncertain(row.id))){
     return {...estimate,fuel,stockComplete:false,priceComplete:false,complete:false,expenses:null,economic:null,profit:null,cashProfit:null,even:null,buySaving:null,profitPerBlock:null,profitPerHour:null};
    }
@@ -53,26 +74,54 @@ const ProductionUI=(()=>{
    importSerial++;importBusy=false;importError='';
   }
   if(resumeImport||!catalog){resumeImport=false;fetchInventory();}
+  else if(!inventory&&!importBusy&&!importError)applyDefaultInventory();
+ }
+ // Profile only needs the catalog (systems and stations); it never applies stock. Materials does, on first visit.
+ function ensureCatalog(){
+  if(!active||root.hidden||catalog||importBusy||importError||!importAuth()?.identity()?.assets)return;
+  if(configuredSystem===null)configuredSystem=productionPreference();
+  fetchInventory({apply:false});
+ }
+ function applyDefaultInventory(){
+  const requested=inventoryQuery??defaultSystem?.id;
+  const system=inventorySystems().find(s=>String(s.id)===String(requested)||s.name.toLowerCase()===String(requested).toLowerCase())
+   ??(String(defaultSystem?.id)===String(requested)?defaultSystem:null);
+  if(system)applyInventorySystem(system,state.owned);
+  else if(requested||configuredSystem||productionPreference())importError='inventorySystemMissing';
+  render();
+ }
+ // One maqueta for Materials (stock filter) and the profile (draft): only the data-* attributes and state differ.
+ function systemStationSelects(scope){
+  const site=scope==='site',pilot=importAuth()?.identity(),attr=site?'data-site':'data-import';
+  const effective=systemState==='ok'?{id:state.systemId,name:systemName}:null,fallback=site?effective:defaultSystem;
+  const systems=inventorySystems();
+  if(fallback&&!systems.some(system=>system.id===fallback.id))systems.unshift(fallback);
+  const selected=site?String(siteDraft.system??effective?.id??''):String(stockSystem());
+  const stations=site?(selected&&catalog?stationsInSystem(Number(selected)):[]):(inventory?stationsInSystem(inventory.system.id):[]);
+  const station=site?siteDraft.station:inventoryStation;
+  const systemOff=site?importBusy||!catalog:importBusy||!systems.length,stationOff=site?importBusy||!catalog:importBusy||!inventory;
+  const placeholder=site?(importBusy?t('loading'):effective?.name||t('chooseInventorySystem'))
+   :!pilot?.assets&&productionPreference()?productionPreference():t(importBusy?'loading':systems.length?'chooseInventorySystem':'inventorySystemsEmpty');
+  const showPlaceholder=site?systemOff||selected==='':selected==='';
+  return `<label><span>${t('chooseInventorySystem')}</span><select ${attr}-system ${systemOff?'disabled':''} ${site?`aria-busy="${importBusy}"`:''}>
+      <option value="" disabled ${showPlaceholder?'selected':''}>${escape(placeholder)}</option>
+      ${systems.map(({id,name})=>`<option value="${id}" ${!showPlaceholder&&String(id)===selected?'selected':''}>${escape(name)}</option>`).join('')}
+     </select></label>
+     <label><span>${t('chooseInventoryStation')}</span><select ${attr}-station ${stationOff?'disabled':''}>
+      <button><selectedcontent></selectedcontent></button>
+      <option value="">${t('inventoryAllStations')}</option>
+      ${stations.map(id=>`<option value="${id}" ${id===station?'selected':''}>${escape(catalog.names[id]||t('locationId')+' '+id)}</option>`).join('')}
+     </select></label>`;
  }
  function renderMaterialSources(modes){
   const pilot=importAuth()?.identity();
   const unresolved=catalog?.locations.some(group=>!catalog.systemIds[group.root]);
   const status=importError?t(importError):inventory?
    inventory.system.name+' · '+t(inventory.unknown.size?'inventoryPartial':'inventoryLoaded'):unresolved?t('inventoryPartial'):'';
-  const systems=inventorySystems();
-  if(defaultSystem&&!systems.some(system=>system.id===defaultSystem.id))systems.unshift(defaultSystem);
   return `<div class="fp-source-panels">
    <section class="fp-source-panel" aria-label="${t('inventorySystemHeading')}" aria-busy="${importBusy}">
     <form class="fp-import-system-form" data-import-form>
-     <label><span>${t('chooseInventorySystem')}</span><select data-import-system ${importBusy||!systems.length?'disabled':''}>
-      <option value="" disabled ${stockSystem()===''?'selected':''}>${escape(!pilot?.assets&&productionPreference()?productionPreference():t(importBusy?'loading':systems.length?'chooseInventorySystem':'inventorySystemsEmpty'))}</option>
-      ${systems.map(({id,name})=>`<option value="${id}" ${String(id)===String(stockSystem())?'selected':''}>${escape(name)}</option>`).join('')}
-     </select></label>
-     <label><span>${t('chooseInventoryStation')}</span><select data-import-station ${importBusy||!inventory?'disabled':''}>
-      <button><selectedcontent></selectedcontent></button>
-      <option value="">${t('inventoryAllStations')}</option>
-      ${(inventory?stationsInSystem(inventory.system.id):[]).map(id=>`<option value="${id}" ${id===inventoryStation?'selected':''}>${escape(catalog.names[id]||t('locationId')+' '+id)}</option>`).join('')}
-     </select></label>
+     ${systemStationSelects('import')}
      ${!pilot?.assets||importError==='inventoryFailed'?`<button type="submit" class="ghost" data-import-fetch ${importBusy?'disabled':''}>${t(pilot?.assets?'inventoryRetry':'inventoryAuthorize')}</button>`:''}
     </form>
     <p class="fp-source-status ${inventory&&!inventory.unknown.size&&!importBusy&&!importError?'fp-stock-status-quiet':''}" role="status">${escape(status)}</p>
@@ -93,14 +142,17 @@ const ProductionUI=(()=>{
   });
   return places.length?`<details class="fp-stock-sources" id="fp-stock-${id}" ${open('fp-stock-'+id)}><summary>${t('stockLocation')}</summary><ul>${places.join('')}</ul></details>`:'';
  }
- function applyInventorySystem(system,ownedBeforeRequest=state.owned,station=inventoryStation){
+ function applyInventorySystem(system,ownedBeforeRequest=state.owned,station=inventoryStation,{keepOverrides=false}={}){
   inventoryStation=stationsInSystem(system.id).includes(station)?station:null;
   inventory=productionInventoryForSystem(catalog,system,inventoryStation);inventoryQuery=String(system.id);
-  inventoryOverrides.clear();
-  for(const id of materialIds)if(state.owned[id]!==ownedBeforeRequest[id])inventoryOverrides.add(id);
+  // keepOverrides: "Produce here" re-points the stock filter without discarding manual quantities.
+  if(!keepOverrides){
+   inventoryOverrides.clear();
+   for(const id of materialIds)if(state.owned[id]!==ownedBeforeRequest[id])inventoryOverrides.add(id);
+  }
   updatePrices();
  }
- async function fetchInventory(){
+ async function fetchInventory({apply=true}={}){
   if(importBusy)return;
   const serial=++importSerial,pilot=importAuth()?.identity();
   const ownedBeforeRequest={...state.owned};
@@ -116,10 +168,8 @@ const ProductionUI=(()=>{
      ??await resolveProductionInventorySystem(preferred);
     if(!current())return;
     defaultSystem=resolved;
-    if(defaultSystem&&state.systemId!==defaultSystem.id){
-     state.systemId=defaultSystem.id;state.index=null;systemNotice='';industryRequest++;
-    }
    }
+   if(!apply)return;
    const requested=inventoryQuery??defaultSystem?.id;
    const system=systems.find(s=>String(s.id)===String(requested)||s.name.toLowerCase()===String(requested).toLowerCase())
     ??(String(defaultSystem?.id)===String(requested)?defaultSystem:null);
@@ -137,7 +187,38 @@ const ProductionUI=(()=>{
  inventoryRoot.addEventListener('click',e=>{
   if(e.target.closest('[data-import-structures]'))authorizeInventory();
  });
+ // "Produce here" writes the draft system into Settings through its own input event, so the existing
+ // settings listener persists it; syncProductionSystem is then the only place that changes the system.
+ function produceHere(checked){
+  const field=document.getElementById('cProductionSystem');
+  if(checked){
+   const system=inventorySystems().concat(systemState==='ok'?[{id:state.systemId,name:systemName}]:[]).find(x=>x.id===(siteDraft.system??state.systemId));
+   if(!system)return;
+   field.value=system.name;
+   field.dispatchEvent(new Event('input',{bubbles:true}));
+   const station=siteDraft.station;
+   syncProductionSystem();
+   siteDraft.station=station;
+   // The stock filter already follows this system: Materials must not treat the new preference as a reset.
+   if(catalog){configuredSystem=field.value;defaultSystem=system;}
+   // Stock filter follows the chosen place, keeping every manual quantity.
+   if(catalog&&inventory){importError='';applyInventorySystem(system,state.owned,station,{keepOverrides:true});}
+  }else{
+   field.value='';
+   field.dispatchEvent(new Event('input',{bubbles:true}));
+   syncProductionSystem();
+   if(catalog){configuredSystem='';defaultSystem=null;}
+  }
+ }
  inventoryRoot.addEventListener('change',e=>{
+  if(e.target.matches('[data-site-system],[data-site-station],[data-produce-here]')){
+   e.stopImmediatePropagation();
+   if(e.target.matches('[data-site-system]')){siteDraft.system=Number(e.target.value);siteDraft.station=null;}
+   else if(e.target.matches('[data-site-station]'))siteDraft.station=Number(e.target.value)||null;
+   else produceHere(e.target.checked);
+   render();
+   return;
+  }
   if(!e.target.matches('[data-import-system],[data-import-station]'))return;
   e.stopImmediatePropagation();
   if(e.target.matches('[data-import-station]')){
@@ -155,7 +236,7 @@ const ProductionUI=(()=>{
  window.addEventListener('mm-eve-identity',()=>{
   const pilot=importAuth()?.identity(),id=pilot?.id??null;
   if(importPilot!==id||!pilot?.assets){
-   importSerial++;importBusy=false;catalog=null;inventory=null;inventoryStation=null;defaultSystem=null;inventoryQuery=resumeImport?inventoryQuery:null;
+   importSerial++;importBusy=false;catalog=null;inventory=null;inventoryStation=null;defaultSystem=null;siteDraft.system=null;siteDraft.station=null;inventoryQuery=resumeImport?inventoryQuery:null;
    inventoryOverrides.clear();importError='';importPilot=id;
    if(active)render();
   }
@@ -190,7 +271,7 @@ const ProductionUI=(()=>{
    <tr class="fp-material-extra" id="fp-detail-${r.id}" ${expanded.has(String(r.id))?'':'hidden'}><td colspan="8"><div class="fp-material-detail">
    <div class="fp-detail-field"><span class="fp-detail-label">${t('labelQuantity')}:</span><div class="fp-detail-value">${quantity(r.used)}</div></div>
    <label class="fp-detail-field"><span class="fp-detail-label">${t('labelPrice')}:</span><input data-material="manual" data-id="${r.id}" aria-label="${t('manual')} · ${escape(r.name)}" type="number" min="0" step=".01" value="${state.manual[r.id]??''}" placeholder="—"></label>
-   <label class="fp-detail-field"><span class="fp-detail-label">${t('labelUnits')}:</span><input data-material="sent" data-id="${r.id}" aria-label="${t('units')} · ${escape(r.name)}" type="number" min="0" step="1" value="${r.units}"></label>
+   <label class="fp-detail-field"><span class="fp-detail-label">${t('labelUnits')}:</span><input data-material="sent" data-id="${r.id}" aria-label="${t('units')} · ${escape(r.name)}" type="number" min="0" step="1" value="${r.units??''}"></label>
    <label class="fp-detail-field fp-detail-shipping"><span class="fp-detail-label">${t('shipment')}:</span><span class="fp-detail-value"><input data-material="included" data-id="${r.id}" type="checkbox" ${r.included?'checked':''}>${t('labelIncludeMaterial')}</span></label>
    <div class="fp-detail-field"><span class="fp-detail-label">Jita Buy:</span><div class="fp-detail-value">${money(r.buy)}</div></div>
    <div class="fp-detail-field"><span class="fp-detail-label">Jita Sell:</span><div class="fp-detail-value">${money(r.sell)}</div></div>
@@ -216,8 +297,8 @@ const ProductionUI=(()=>{
   ];
   const totals=modes.map(({label,estimate:m})=>{
    const cost=m.allocation?.complete&&m.expenses!=null?m.expenses/m.blocks:null;
-   const caption=cost!=null?'comparePerBlock':!m.valid?'validation':m.stockComplete===false?'inventoryPartial':!m.priceComplete?'quoteMissing':!m.allocation.complete?'none':installRequest===state.systemId?'loading':'compareMissingInstall';
-   return `<div><h4>${label}</h4><strong>${cost==null?pending():debit(cost)}</strong><p>${t(caption)}</p></div>`;
+   const caption=cost!=null?'comparePerBlock':!m.valid?'validation':m.pending?'systemPending':m.stockComplete===false?'inventoryPartial':!m.priceComplete?'quoteMissing':!m.allocation.complete?'none':installRequest===state.systemId?'loading':'compareMissingInstall';
+   return `<div><h4>${label}</h4><strong>${cost==null?pending():debit(cost)}</strong><p>${t(caption,{system:systemName})}</p></div>`;
   }).join('');
   return `<section class="panel fp-result-card">
    <header class="fp-section-head"><h3 class="fp-panel-title" id="fp-result-heading" tabindex="-1">${t('compareResult')}</h3><button type="button" class="ghost" data-tab="materials" id="fp-back-materials">${t('compareBack')}</button></header>
@@ -252,13 +333,23 @@ const ProductionUI=(()=>{
  }
 
  const root=document.getElementById('production');root.setAttribute('aria-label','Fuel Blocks');
+ // Checked <=> the draft is the saved production system. Needs authorized assets to choose anything else.
+ const produceHereBox=()=>{
+  const saved=productionPreference()!=='',checked=saved&&(siteDraft.system==null||siteDraft.system===state.systemId);
+  return `<label class="fp-produce-here mm-form-solo"><input type="checkbox" data-produce-here ${checked?'checked':''} ${!importAuth()?.identity()?.assets||importBusy?'disabled':''}><span>${t('produceHere')}</span></label>`;
+ };
+ const catalogLine=()=>{
+  const text=!importAuth()?.identity()?.assets?'':importBusy&&!catalog?t('loading'):importError==='inventoryFailed'?t('inventoryFailed'):'';
+  return text?`<p class="fp-note fp-wide fp-site-status" role="status">${escape(text)}</p>`:'';
+ };
+ const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-skills]','#fp-industry-profile>summary','.fp-security-output'];
  function render(){
   lang=S.lang==='en'?'en':'es';
   // Read the native disclosure before replacing its DOM; user choice wins.
   const profileOpen=!!root.querySelector('#fp-industry-profile')?.open;
   const active=root.contains(document.activeElement)?document.activeElement:null;
   const retainedOwned=active?.matches('[data-material=owned]')?active:null;
-  const focus=active?.matches('input,select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,value:active.value}:null;
+  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,value:active.value}:null;
   const tableScroll=root.querySelector('.fp-table-scroll')?.scrollLeft;
   const m=calculate(),modes=purchaseModes(),dt=(m.seconds||0)/3600,hours=Math.floor(dt),mins=Math.floor(((m.seconds||0)%3600)/60);
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
@@ -270,18 +361,18 @@ const ProductionUI=(()=>{
    ${pick('kind',t('kind'),[['BPO',t('labelOriginalBpo')],['BPC',t('labelCopyBpc')]])}${input('me','ME %')}${input('te','TE %')}
    ${input('jobs',t('jobs'))}${input('runs',t('runs'))}${input('slots',t('slots'))}${state.kind==='BPC'?`<div class="fp-wide">${input('available',t('available'))}</div>`:''}
    <div class="fp-wide">${pick('facility',t('facility'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']])}</div><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
-   ${pick('security',t('security'),[['high',t('high')],['low',t('low')],['null',t('null')]],'mm-form-solo')}
-   ${pick('rigM',t(['azbel','sotiyo'].includes(state.facility)?'rigCombined':'rigM'),[[0,t('noRig')],[1,'T1'],[2,'T2']],['azbel','sotiyo'].includes(state.facility)?'mm-form-span2':'')}${['azbel','sotiyo'].includes(state.facility)?'':pick('rigT',t('rigT'),[[0,t('noRig')],[1,'T1'],[2,'T2']])}
+   ${systemStationSelects('site')}${produceHereBox()}${catalogLine()}
+   ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
+   ${state.facility==='station'?rigPick('rigM','material'):['azbel','sotiyo'].includes(state.facility)?rigPick('rigM','combined'):rigPick('rigM','material')+rigPick('rigT','time')}
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
-   ${input('systemId',t('systemId'))}${input('index',t('index'),'any',cleanDecimal)}<button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
-   ${input('facilityTax',t('facilityTax'),.01)}${input('sccTax',t('sccTax'),.01)}${input('alphaTax',t('alphaTax'),.01)}${input('regionTax',t('regionTax'),.01)}
-   ${input('install',t('install'),.01)}${input('outbound',t('outbound'),.01)}<p class="fp-note fp-wide">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p></div></details></div><p class="fp-note">${t('profileNote')}</p>${m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
-   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,m.perJobSeconds==null?'—':num(m.perJobSeconds/3600,2)+' h')}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid?quantity(`${hours} h ${mins} min`,`${hours} h ${mins} min`):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button></section></div></section>
+   ${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}
+   ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:systemName})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
+   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,m.perJobSeconds==null?'—':num(m.perJobSeconds/3600,2)+' h')}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(`${hours} h ${mins} min`,`${hours} h ${mins} min`):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button></section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderManufacturing(modes)}${renderSaleComparison(m.fuel)}
    <details class="fp-disclosure fp-sale-analysis" id="fp-sale-analysis" ${open('fp-sale-analysis')}><summary>${t('compareSaleAnalysis')}</summary>
-   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
-   <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
+   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?t('systemPending',{system:systemName}):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
+   <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),m.purchases==null?null:-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
    <section class="panel"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>`;
   root.querySelectorAll('.mm-type-label>img.ti').forEach(i=>{const old=loadedIcons.get(i.dataset.tid);if(old)i.replaceWith(old);});
   root.querySelectorAll('.fp-money').forEach(span=>{const b=copyBtn(Number(span.dataset.value),span.textContent);b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
@@ -295,9 +386,11 @@ const ProductionUI=(()=>{
    copy.replaceChildren(document.createTextNode(displayAmount),unit);
   });
   if(tableScroll)root.querySelector('.fp-table-scroll').scrollLeft=tableScroll;
-  if(active?.matches('[data-import-system]'))root.querySelector('[data-import-system]')?.focus({preventScroll:true});
-  else if(active?.matches('[data-import-station]'))root.querySelector('[data-import-station]')?.focus({preventScroll:true});
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  const refocus=active&&focusTargets.find(selector=>active.matches(selector));
+  if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});}else{if(!next.hasAttribute('data-isk'))next.value=focus.value;next.focus({preventScroll:true});}}}
+  // An open profile needs the catalog (systems/stations) once assets are authorized.
+  if(root.querySelector('#fp-industry-profile')?.open)queueMicrotask(ensureCatalog);
 
  }
  const stockNumber=value=>{
@@ -322,6 +415,7 @@ const ProductionUI=(()=>{
  });
  root.addEventListener('input',e=>{
   const field=e.target;
+  if(field.hasAttribute('data-isk'))field.setCustomValidity('');
   if(field.dataset.material!=='owned')return;
   const value=stockNumber(field.value);
   field.setCustomValidity(value==null?t('wholeQuantity'):'');
@@ -339,6 +433,7 @@ const ProductionUI=(()=>{
  function setTab(tab,writeRoute=true){
   if(!Object.hasOwn(productionRoutes,tab))return;
   state.tab=tab;
+  syncProductionSystem();
   render();
   resumeInventory();
   if(writeRoute&&document.body.dataset.mmView==='production')syncAppRoute();
@@ -353,7 +448,8 @@ const ProductionUI=(()=>{
   installRequest=id;
   render();
   try{
-   await Promise.all([state.index==null?updateSystem():null,loadCcp(true)]);
+   await systemSync;
+   await Promise.all([systemState==='ok'&&state.systemId===id&&state.index==null?updateSystem():null,loadCcp(true)]);
   }finally{
    if(installRequest===id){installRequest=null;render();}
   }
@@ -361,7 +457,7 @@ const ProductionUI=(()=>{
  root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
  root.addEventListener('click',e=>{const complete=e.target.closest('[data-complete]');if(complete){const row=calculateManufacturing().rows.find(r=>r.id===Number(complete.dataset.complete));if(row&&row.owned<row.required){setOwned(row.id,row.required);render();root.querySelector(`[data-complete="${row.id}"]`)?.focus();}return;}const toggle=e.target.closest('[data-material-toggle]');if(toggle){const id=toggle.dataset.materialToggle;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();root.querySelector(`[data-material-toggle="${id}"]`)?.focus({preventScroll:true});return;}const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);root.querySelector(`#fp-tab-${state.tab}`)?.focus();});
  root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=['plan','materials','result'];setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+3)%3]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
- root.addEventListener('change',e=>{const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){state[key]=['kind','acquire','sale','facility','security'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;if(key==='systemId'){state.index=null;systemNotice='';industryRequest++;}}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
+ root.addEventListener('change',e=>{const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
 
  async function updatePrices(singleId){
   if(loading){if(!singleId)refreshAll=true;return;}
@@ -372,19 +468,50 @@ const ProductionUI=(()=>{
   loading=false;priceNotice=failed?t('partialData'):'';render();
   if(refreshAll||recipe.id!==state.fuel){refreshAll=false;updatePrices();}
  }
- async function updateSystem(){
-  const id=state.systemId,generation=++industryRequest,oldIndex=state.index,oldSecurity=state.security;
+ // The only writer of state.systemId. security stays null (pending) until the system answers.
+ function setProductionSystem(id,name,security=null){
+  state.systemId=id;systemName=name;state.security=security;state.index=null;industryRequest++;systemNotice='';
+ }
+ // Settings > Production System (or Jita when empty) rules every route into Production. Cheap when unchanged.
+ function syncProductionSystem(force=false){
+  const preference=productionPreference();
+  if(!force&&preference===appliedPreference)return systemSync;
+  appliedPreference=preference;
+  const serial=++syncSerial;
+  siteDraft.system=null;siteDraft.station=null;
+  if(!preference){
+   systemState='ok';
+   setProductionSystem(30000142,'Jita','high');
+   return systemSync=updateSystem();
+  }
+  systemState='resolving';systemName=preference;state.security=null;state.index=null;industryRequest++;systemNotice=t('loading');
+  return systemSync=(async()=>{
+   try{
+    const known=inventorySystems().find(system=>String(system.id)===preference||system.name.toLowerCase()===preference.toLowerCase());
+    const found=known??await resolveProductionInventorySystem(preference);
+    if(serial!==syncSerial)return;
+    if(!found){systemState='unresolved';systemNotice=t('systemUnresolved',{name:preference});render();return;}
+    systemState='ok';
+    setProductionSystem(found.id,found.name);
+    await updateSystem();
+   }catch(e){if(serial===syncSerial){systemState='error';systemNotice=t('partialData');render();}}
+  })();
+ }
+ async function updateSystem(force=false){
+  if(systemState!=='ok')return;
+  const id=state.systemId,generation=++industryRequest,oldIndex=state.index;
   systemNotice=t('loading');render();
-  try{const system=await productionSystem(id);if(generation!==industryRequest||id!==state.systemId)return;
+  try{const system=await productionSystem(id,force);if(generation!==industryRequest||id!==state.systemId)return;
+   state.security=system.security;
    if(state.index===oldIndex)state.index=system.index;
-   if(state.security===oldSecurity)state.security=system.security;systemNotice=system.name+' · '+new Date(system.queriedAt).toLocaleString();
+   systemNotice=system.index==null?t('partialData'):system.name+' · '+new Date(system.queriedAt).toLocaleString(t('labelEnUs'));
   }catch(e){if(generation===industryRequest)systemNotice=t('partialData');}
   render();
  }
  root.addEventListener('click',e=>{
   if(e.target.closest('[data-production-refresh]'))updatePrices();
   const item=e.target.closest('[data-production-item]');if(item)updatePrices(Number(item.dataset.productionItem));
-  if(e.target.closest('[data-production-system]'))updateSystem();
+  if(e.target.closest('[data-production-system]')){if(systemState==='ok')updateSystem(true);else syncProductionSystem(true);}
   if(e.target.closest('[data-install-retry]'))refreshInstall();
   if(e.target.closest('[data-production-skills]')){
    if(!pilotSkills){skillNotice=t('noSkills');render();return;}
@@ -396,6 +523,7 @@ const ProductionUI=(()=>{
  const cacheNames=()=>active?fuels.flatMap(f=>[f.name,...f.materials.map(m=>m.name)]):[];
  window.mmProductionCacheNames=cacheNames;
  window.mmProductionRender=()=>{if(document.body.dataset.mmView==='production')render();};
+root.addEventListener('toggle',e=>{if(e.target.id==='fp-industry-profile'&&e.target.open)ensureCatalog();},true);
  window.mmProductionShown=tab=>{active=true;root.hidden=false;setTab(tab??state.tab,false);};
  return {state,calculate,render,cacheNames,updatePrices,updateSystem,setExpanded(ids){expanded=new Set(ids.map(String));render();},setTab};
 })();

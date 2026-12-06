@@ -54,3 +54,12 @@ const typeIconUrl=(id,size=64)=>'https://images.evetech.net/types/'+id+'/icon?si
 const typeIconHtml=id=>Number.isInteger(id)&&id>0?'<img class="ti" data-tid="'+id+'" src="'+typeIconUrl(id)+'" alt="" width="24" height="24" referrerpolicy="no-referrer">':'';
 // Display-only: drops binary noise (16.869999999999997 -> 16.87) without touching the stored value.
 const cleanDecimal=(v,max=4)=>v==null||!Number.isFinite(+v)?'':String(+(+v).toFixed(max));
+// ISK entry fields: show en-US thousands (max 2 decimals) and parse only unambiguous text.
+// Anything else (70,50  70.000.000  70,000.505) returns null so the caller keeps the last valid amount.
+const formatIskInput=v=>v==null||!Number.isFinite(+v)?'':new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(+v);
+const parseIskInput=text=>{
+ const s=String(text??'').trim();
+ if(!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/.test(s))return null;
+ const n=Number(s.replace(/,/g,''));
+ return Number.isFinite(n)&&n<=Number.MAX_SAFE_INTEGER/100?n:null;
+};

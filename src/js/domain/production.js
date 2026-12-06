@@ -1,12 +1,22 @@
 // Pure manufacturing estimates. Rates are fractions supplied by the caller.
 // CCP: material minimum/ceil per job; installation EIV uses BASE recipe, not ME.
+// Security multiplier applied to structure rig bonuses (PRODUCTION_205).
+// A missing security (JS null) must stay unknown: it never coerces to the 'null' key.
+const productionSecurityMultiplier=security=>typeof security==='string'&&Object.hasOwn({high:1,low:1.9,null:2.1},security)?{high:1,low:1.9,null:2.1}[security]:null;
+// Effective rig bonus (fractions) for one facility and security; null if any input is unknown.
+// NPC stations take no rig bonus whatever the rig values are.
+function productionRigBonus(facility,security,rigM,rigT){
+ const mult=productionSecurityMultiplier(security),m=[0,.02,.024][rigM],t=[0,.20,.24][rigT];
+ if(!['station','raitaru','azbel','sotiyo'].includes(facility)||mult==null||m==null||t==null)return null;
+ return facility==='station'?{material:0,time:0}:{material:m*mult,time:t*mult};
+}
 function productionEstimate(p,recipe,quotes,adjusted,rates){
  const integer=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
  const percent=v=>Number.isFinite(v)&&v>=0&&v<=100;
  const money=v=>Number.isFinite(v)&&v>=0;
  const positive=v=>Number.isFinite(v)&&v>0;
  const facilities={station:[1,1,1],raitaru:[.99,.85,.97],azbel:[.99,.8,.96],sotiyo:[.99,.7,.95]};
- const facility=facilities[p.facility],mult={high:1,low:1.9,null:2.1}[p.security];
+ const facility=facilities[p.facility],mult=productionSecurityMultiplier(p.security);
  const rigM=[0,.02,.024][p.rigM],rigT=[0,.20,.24][p.rigT];
  const valid=!!recipe&&integer(p.jobs,1)&&integer(p.runs,1)&&integer(p.slots,1)&&
   p.jobs<=10000&&p.runs<=1000000&&percent(p.me)&&p.me<=10&&percent(p.te)&&p.te<=20&&
@@ -18,8 +28,9 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
   percent(p.facilityTax)&&percent(p.sccTax)&&percent(p.alphaTax)&&percent(p.regionTax)&&
   (p.index==null||percent(p.index))&&(p.install==null||money(p.install));
  if(!valid)return {valid:false,rows:[],blocks:0,complete:false,priceComplete:false,shipped:[],purchases:0};
- const mFactor=facility[0]*(1-(p.facility==='station'?0:rigM*mult))*(1-p.me/100);
- const seconds=recipe.time*p.runs*(1-p.te/100)*facility[1]*(1-(p.facility==='station'?0:rigT*mult))*(1-.04*p.industry)*(1-.03*p.advanced);
+ const bonus=productionRigBonus(p.facility,p.security,p.rigM,p.rigT);
+ const mFactor=facility[0]*(1-bonus.material)*(1-p.me/100);
+ const seconds=recipe.time*p.runs*(1-p.te/100)*facility[1]*(1-bonus.time)*(1-.04*p.industry)*(1-.03*p.advanced);
  const waves=Math.ceil(p.jobs/p.slots),blocks=p.jobs*p.runs*recipe.quantity;
  let purchases=0,opportunity=0,priceComplete=true,opportunityComplete=true,eiv=0,eivComplete=true;
  const rows=recipe.materials.map(material=>{

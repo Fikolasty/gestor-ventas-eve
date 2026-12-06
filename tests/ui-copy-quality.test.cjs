@@ -135,3 +135,28 @@ test('production comparison distinguishes unit price, cash cost and inventory in
   assert.match(read('compareHelpText'),/Jita Buy.*Jita Sell/);
  }
 });
+
+test('FB-PERFIL-01 profile copy is bilingual, short and has no System ID wording',()=>{
+ const keys=['produceHere','securityBonus','securityValue','securityPending','rigBonus','rigBonusCombined','systemPending','systemUnresolved','iskFormat','siteNoAssets','specialHelp'];
+ const acronyms=new Set(['ISK','ESI','SCC','NPC','ID']);
+ for(const key of keys){
+  for(const lang of ['es','en']){
+   const text=messages['production.'+key]?.[lang];
+   assert.ok(text?.trim(),`production.${key} ${lang}`);
+   assert.ok(text.length<=(key==='specialHelp'?200:90),`production.${key} ${lang} is too long: ${text.length}`);
+   const shouting=(text.match(/\b[A-ZÁÉÍÓÚÑ]{3,}\b/g)||[]).filter(word=>!acronyms.has(word));
+   assert.deepEqual(shouting,[],`production.${key} ${lang} has capitals outside headings`);
+  }
+ }
+ for(const [key,value] of Object.entries(messages)){
+  if(!key.startsWith('production.'))continue;
+  for(const lang of ['es','en'])assert.ok(!/(Sistema|System)\s·\sID/.test(value[lang]),`${key} ${lang} still shows System ID`);
+ }
+ assert.equal(messages['production.systemId'],undefined);
+ assert.equal(messages['production.security'],undefined);
+ for(const [key,params] of [['securityValue',['system','security','mult']],['rigBonus',['label','pct']],['rigBonusCombined',['label','material','time']],['systemPending',['system']],['systemUnresolved',['name']]]){
+  for(const lang of ['es','en'])for(const param of params)assert.ok(messages['production.'+key][lang].includes('{'+param+'}'),`${key} ${lang} {${param}}`);
+ }
+ assert.match(messages['production.specialHelp'].es,/estaci[oó]n/i);
+ assert.match(messages['production.specialHelp'].en,/station/i);
+});

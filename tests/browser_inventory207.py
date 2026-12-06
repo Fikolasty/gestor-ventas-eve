@@ -4,6 +4,7 @@ import json
 from urllib.parse import parse_qs, urlparse
 
 import browser_production205 as base
+PROFILE='#fp-industry-profile'
 
 ROOT=base.ROOT
 OUT=ROOT/'.qa-audit/production-materials-header-r6'
@@ -20,9 +21,22 @@ class InventoryTests(base.unittest.TestCase):
  tearDown=base.ProductionTests.tearDown
  route=base.ProductionTests.route
  show=base.ProductionTests.show
+ release=base.ProductionTests.release
+ set_pref=base.ProductionTests.set_pref
+ wait_system=base.ProductionTests.wait_system
+ output_text=base.ProductionTests.output_text
+ open_profile=base.ProductionTests.open_profile
+ set_theme_lang=base.ProductionTests.set_theme_lang
+ force_profile_width=base.ProductionTests.force_profile_width
+ check_profile=base.ProductionTests.check_profile
+ check_state=base.ProductionTests.check_state
+ run_state=base.ProductionTests.run_state
+ lote_cells=base.ProductionTests.lote_cells
+ contrast=base.ProductionTests.contrast
 
  def setUp(self):
   base.ProductionTests.setUp(self)
+  self.index_calls=0
   OUT.mkdir(parents=True,exist_ok=True)
   self.asset_fail=False
   self.asset_calls=0
@@ -68,20 +82,20 @@ class InventoryTests(base.unittest.TestCase):
  def load(self,system='Jita'):
   self.wait_inventory()
   ids={'Jita':'30000142','HY-RWO':'30001234'}
-  self.p.locator('[data-import-system]').select_option(ids[system])
+  self.p.locator('#fp-materials [data-import-system]').select_option(ids[system])
   self.wait_inventory()
 
  def row(self,id):
   return self.p.evaluate('id=>ProductionUI.calculate().rows.find(row=>row.id===id)',id)
 
  def test_selected_system_applies_all_materials_and_refreshes_quotes(self):
-  self.assertTrue(self.p.locator('[data-import-system]').is_visible())
+  self.assertTrue(self.p.locator('#fp-materials [data-import-system]').is_visible())
   self.wait_inventory()
-  systems=self.p.locator('[data-import-system] option').all_text_contents()
+  systems=self.p.locator('#fp-materials [data-import-system] option').all_text_contents()
   self.assertIn('Jita',systems)
   self.assertIn('HY-RWO',systems)
   before=self.asset_calls
-  picker=self.p.locator('[data-import-system]')
+  picker=self.p.locator('#fp-materials [data-import-system]')
   picker.click()
   option=picker.locator('option[value="30000142"]')
   self.assertTrue(option.evaluate('el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}'))
@@ -89,7 +103,7 @@ class InventoryTests(base.unittest.TestCase):
   self.wait_inventory()
   self.assertEqual(self.asset_calls,before)
   self.assertEqual(self.row(44)['owned'],5000)
-  station=self.p.locator('[data-import-station]')
+  station=self.p.locator('#fp-materials [data-import-station]')
   self.assertEqual(station.locator('option').evaluate_all('options=>options.map(option=>option.value)'),['','60003760','60003761'])
   station.select_option('60003761')
   self.wait_inventory()
@@ -108,8 +122,8 @@ class InventoryTests(base.unittest.TestCase):
   self.assertEqual(self.p.locator('.fp-budget .fp-money').count(),2)
   self.assertTrue(self.p.locator('.fp-budget-order .fp-copy').evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e.closest(".fp-budget")).color'))
   self.assertTrue(self.p.locator('.fp-section-head [data-production-refresh]').is_visible())
-  self.assertEqual(self.p.locator('[data-import-apply]').count(),0)
-  self.assertEqual(self.p.locator('[data-import-fetch]').count(),0)
+  self.assertEqual(self.p.locator('#fp-materials [data-import-apply]').count(),0)
+  self.assertEqual(self.p.locator('#fp-materials [data-import-fetch]').count(),0)
   self.p.locator('[data-material-toggle="44"]').click()
   sources=self.p.locator('#fp-detail-44 .fp-stock-sources')
   self.assertFalse(sources.evaluate('el=>el.open'))
@@ -124,7 +138,7 @@ class InventoryTests(base.unittest.TestCase):
   field.fill('2 500')
   self.assertEqual(self.row(44)['owned'],2500)
   self.load('HY-RWO')
-  self.assertEqual(self.p.locator('[data-import-station]').input_value(),'')
+  self.assertEqual(self.p.locator('#fp-materials [data-import-station]').input_value(),'')
   self.assertEqual(self.row(44)['owned'],99000)
   self.assertEqual(self.row(9848)['owned'],0)
 
@@ -133,10 +147,10 @@ class InventoryTests(base.unittest.TestCase):
   self.login([SKILLS,ASSETS])
   self.p.evaluate('()=>{ProductionUI.state.owned[44]=123;ProductionUI.render()}')
   self.wait_inventory()
-  self.p.locator('[data-import-fetch]').click();self.wait_inventory()
+  self.p.locator('#fp-materials [data-import-fetch]').click();self.wait_inventory()
   self.assertEqual(self.row(44)['owned'],123)
   self.asset_fail=False
-  self.p.locator('[data-import-fetch]').click();self.wait_inventory()
+  self.p.locator('#fp-materials [data-import-fetch]').click();self.wait_inventory()
   self.load()
   self.assertEqual(self.row(44)['owned'],5000)
   self.p.locator('#eveIdentityButton').click()
@@ -145,7 +159,7 @@ class InventoryTests(base.unittest.TestCase):
 
  def test_system_picker_and_sources_theme_language_responsive(self):
   self.load()
-  self.p.locator('[data-import-station]').select_option('60003761')
+  self.p.locator('#fp-materials [data-import-station]').select_option('60003761')
   self.wait_inventory()
   self.p.locator('[data-material-toggle="44"]').click()
   self.p.evaluate('''()=>{for(const row of ProductionUI.calculate().rows)ProductionUI.state.manual[row.id]=5_000_000;ProductionUI.render()}''')
@@ -157,7 +171,7 @@ class InventoryTests(base.unittest.TestCase):
     for light in [False,True]:
      self.p.evaluate('(light)=>document.documentElement.classList.toggle("light",light)',light)
      self.assertTrue(self.p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lang,width,light))
-     geometry.append(self.p.locator('[data-import-form]').evaluate('''form=>{
+     geometry.append(self.p.locator('#fp-materials [data-import-form]').evaluate('''form=>{
       const origin=form.getBoundingClientRect();
       return [...form.querySelectorAll("select,:scope>button")].map(el=>{
        const r=el.getBoundingClientRect();return [r.x-origin.x,r.y-origin.y,r.width,r.height];
@@ -195,7 +209,7 @@ class InventoryTests(base.unittest.TestCase):
       const r=button.getBoundingClientRect(), box=button.closest('.fp-budget').getBoundingClientRect();
       return r.left>=box.left&&r.right<=box.right+1;
      })"""),(lang,width,light))
-     selected=self.p.locator('[data-import-station] selectedcontent')
+     selected=self.p.locator('#fp-materials [data-import-station] selectedcontent')
      self.assertTrue(selected.evaluate('el=>el.scrollWidth>el.clientWidth&&getComputedStyle(el).textOverflow==="ellipsis"'))
      self.assertEqual(self.p.locator('#fp-view-result').count(),0)
      if width==1440 and lang=='es':self.p.screenshot(path=str(OUT/f'compact-stock-es-1440-{"light" if light else "dark"}.png'),full_page=True)
@@ -205,7 +219,7 @@ class InventoryTests(base.unittest.TestCase):
   self.login([SKILLS,'esi-characters.read_standings.v1','esi-clones.read_implants.v1'])
   self.p.route('https://login.eveonline.com/v2/oauth/authorize**',lambda r:r.fulfill(body='Mock consent page'))
   self.p.evaluate('()=>{document.querySelector("#cProductionSystem").value="HY-RWO";stSaveNow()}')
-  self.p.locator('[data-import-fetch]').click()
+  self.p.locator('#fp-materials [data-import-fetch]').click()
   self.p.wait_for_url('https://login.eveonline.com/v2/oauth/authorize**')
   scopes=set(parse_qs(urlparse(self.p.url).query)['scope'][0].split())
   self.assertEqual(scopes,{SKILLS,'esi-characters.read_standings.v1','esi-clones.read_implants.v1',ASSETS,STRUCTURES})
@@ -225,13 +239,13 @@ class InventoryTests(base.unittest.TestCase):
    self.p.locator('#mm-settings-panel-0').screenshot(path=str(OUT/f'production-setting-es-1440-{theme}.png'))
   self.login([SKILLS,ASSETS])
   self.wait_inventory()
-  self.assertEqual(self.p.locator('[data-import-system]').input_value(),'30001234')
+  self.assertEqual(self.p.locator('#fp-materials [data-import-system]').input_value(),'30001234')
   self.assertEqual(self.row(44)['owned'],99000)
   self.assertEqual(self.p.evaluate('ProductionUI.state.systemId'),30001234)
   self.load('Jita')
   self.assertEqual(self.row(44)['owned'],5000)
   self.assertEqual(self.p.locator('#cProductionSystem').input_value(),'HY-RWO')
-  self.assertIn('Fixture station 60003761',self.p.locator('[data-import-station]').inner_text())
+  self.assertIn('Fixture station 60003761',self.p.locator('#fp-materials [data-import-station]').inner_text())
 
  def test_nullsec_container_locked_and_unresolved_stock(self):
   self.records.extend([
@@ -252,3 +266,158 @@ class InventoryTests(base.unittest.TestCase):
   self.assertIn('Fixture materials crate',self.p.locator('#fp-detail-44 .fp-stock-sources').inner_text())
   self.p.locator('[data-material="owned"][data-id="9848"]').fill('0')
   self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),0)
+
+ # ---------- FB-PERFIL-01: perfil industrial con sistema y estación por nombre ----------
+ def settings_value(self):
+  return self.p.evaluate('()=>JSON.parse(localStorage.getItem("gestorVentas.ajustes.v1")||"{}")?.f?.cProductionSystem??null')
+ def wait_saved(self,value):
+  self.p.wait_for_function('v=>JSON.parse(localStorage.getItem("gestorVentas.ajustes.v1")||"{}")?.f?.cProductionSystem===v',arg=value)
+ def open_site(self):
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  self.p.wait_for_function('()=>!document.querySelector("#fp-industry-profile [data-site-system]").disabled')
+ def draft(self):return self.p.locator(PROFILE+' [data-site-system]').input_value()
+ def produce_here(self):return self.p.locator(PROFILE+' [data-produce-here]').is_checked()
+ def snapshot(self):
+  return self.p.evaluate('()=>{const m=ProductionUI.calculate();return {purchases:m.purchases,owned:m.rows.map(r=>[r.id,r.owned,r.missing,r.cost])}}')
+ def test_produce_here_persists_production_system(self):
+  self.wait_inventory();self.open_site()
+  self.assertEqual(self.draft(),'30000142','the draft starts at the effective production system (Jita)')
+  self.assertFalse(self.produce_here())
+  before=self.snapshot()
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30001234')
+  self.assertEqual(self.draft(),'30001234');self.assertFalse(self.produce_here(),'a draft that is not the saved system is unchecked')
+  self.assertEqual(self.snapshot(),before,'exploring never changes the budget or the quantities')
+  self.assertEqual(self.p.evaluate('ProductionUI.state.systemId'),30000142)
+  self.p.locator(PROFILE+' [data-produce-here]').check()
+  self.wait_saved('HY-RWO');self.wait_system(30001234,'null')
+  self.p.wait_for_function('()=>ProductionUI.state.index===10')
+  self.assertTrue(self.produce_here());self.assertEqual(self.p.locator('#cProductionSystem').input_value(),'HY-RWO')
+  self.assertEqual(self.output_text(),self.p.evaluate('()=>tx("production.securityValue",{system:"HY-RWO",security:tx("production.null"),mult:2.1})'))
+  self.login([SKILLS,ASSETS])
+  self.p.evaluate('()=>ProductionUI.setTab("plan")');self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
+  self.open_site()
+  self.assertTrue(self.produce_here(),'the preference survives a reload');self.assertEqual(self.draft(),'30001234')
+  self.assertEqual(self.p.evaluate('ProductionUI.state.systemId'),30001234)
+ def test_stock_filter_does_not_change_production_system(self):
+  self.set_pref('HY-RWO');self.wait_saved('HY-RWO')
+  self.login([SKILLS,ASSETS]);self.wait_inventory()
+  self.wait_system(30001234,'null')
+  self.load('Jita')
+  self.assertEqual(self.row(44)['owned'],5000)
+  self.open_site()
+  self.assertEqual(self.draft(),'30001234');self.assertTrue(self.produce_here())
+  self.assertEqual(self.settings_value(),'HY-RWO');self.assertEqual(self.p.evaluate('ProductionUI.state.systemId'),30001234)
+  self.assertIn('HY-RWO',self.output_text())
+ def test_unmark_clears_preference(self):
+  self.set_pref('HY-RWO');self.wait_saved('HY-RWO')
+  self.login([SKILLS,ASSETS]);self.wait_inventory();self.wait_system(30001234,'null')
+  self.open_site()
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30000142')
+  self.assertFalse(self.produce_here());self.assertEqual(self.settings_value(),'HY-RWO','Settings untouched while exploring')
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30001234')
+  self.assertTrue(self.produce_here())
+  self.p.locator(PROFILE+' [data-produce-here]').uncheck()
+  self.wait_saved('');self.wait_system(30000142,'high')
+  self.assertFalse(self.produce_here());self.assertEqual(self.p.locator('#cProductionSystem').input_value(),'')
+  self.assertEqual(self.draft(),'30000142')
+  self.p.wait_for_function('()=>ProductionUI.state.index===5')
+ def test_open_profile_loads_catalog_without_applying_stock(self):
+  self.set_pref('HY-RWO');self.wait_saved('HY-RWO')
+  self.p.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
+  self.p.wait_for_function('()=>window.mmProductionInventoryAuth?.identity()?.assets===true')
+  self.show()
+  self.assertEqual(self.p.evaluate('ProductionUI.state.tab'),'plan')
+  self.p.evaluate('()=>{ProductionUI.state.owned[44]=123;ProductionUI.render()}')
+  calls=self.asset_calls
+  self.open_site()
+  self.assertGreater(self.asset_calls,calls,'opening the profile loads the catalog once')
+  self.assertEqual(self.row(44)['owned'],123,'stock is not applied by the profile')
+  names=self.p.locator(PROFILE+' [data-site-system] option:not([disabled])').all_text_contents()
+  self.assertEqual(sorted(names),['HY-RWO','Jita'])
+  self.assertEqual(self.p.locator(PROFILE+' [data-site-station] option').evaluate_all('o=>o.map(x=>x.value)'),['','60003762'],'the draft starts at the saved system, HY-RWO')
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30000142')
+  self.assertEqual(self.p.locator(PROFILE+' [data-site-station] option').evaluate_all('o=>o.map(x=>x.value)'),['','60003760','60003761'])
+  self.p.locator(PROFILE+' [data-site-station]').select_option('60003761')
+  self.assertEqual(self.row(44)['owned'],123)
+  self.p.evaluate('()=>ProductionUI.setTab("materials")');self.wait_inventory()
+  self.assertEqual(self.row(44)['owned'],99000,'the first visit to Materials applies the saved production system as before')
+ def test_open_profile_keeps_manual_quantities(self):
+  self.wait_inventory();self.load('Jita')
+  field=self.p.locator('[data-material="owned"][data-id="44"]');field.fill('2 500');field.press('Tab')
+  self.assertEqual(self.row(44)['owned'],2500)
+  before=self.snapshot()
+  self.open_site()
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30001234')
+  self.p.locator(PROFILE+' [data-site-station]').select_option('')
+  self.assertEqual(self.snapshot(),before)
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30000142')
+  self.p.locator(PROFILE+' [data-site-station]').select_option('60003761')
+  self.assertEqual(self.snapshot(),before)
+  self.p.locator(PROFILE+' [data-produce-here]').check()
+  self.wait_saved('Jita');self.wait_inventory()
+  self.assertEqual(self.row(44)['owned'],2500,'a manual quantity survives "Produce here"')
+  self.assertEqual(self.p.evaluate('ProductionUI.calculate().rows.find(r=>r.id===9848).owned'),0,'the other materials follow the chosen station (60003761 holds no Robotics)')
+  self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.assertEqual(self.p.locator('#fp-materials [data-import-station]').input_value(),'60003761')
+ def test_profile_without_assets(self):
+  self.set_pref('HY-RWO');self.wait_saved('HY-RWO')
+  self.login([SKILLS])
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  self.wait_system(30001234,'null')
+  system=self.p.locator(PROFILE+' [data-site-system]');station=self.p.locator(PROFILE+' [data-site-station]')
+  self.assertTrue(system.is_disabled());self.assertTrue(station.is_disabled())
+  self.assertEqual(system.evaluate('s=>s.selectedOptions[0]?.textContent.trim()||s.options[0].textContent.trim()'),'HY-RWO')
+  box=self.p.locator(PROFILE+' [data-produce-here]')
+  self.assertTrue(box.is_disabled());self.assertTrue(box.is_checked())
+  self.assertIn(self.p.evaluate('()=>tx("production.siteNoAssets")'),self.p.locator(PROFILE+' .fp-note.fp-wide').last.inner_text())
+  self.assertEqual(self.p.locator(PROFILE+' [data-import-fetch]').count(),0,'no authorize button in the profile')
+  self.assertIn('HY-RWO',self.output_text())
+ def test_profile_focus(self):
+  for light in [False,True]:
+   self.login([SKILLS,ASSETS]);self.wait_inventory()
+   self.p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+   self.p.evaluate('()=>{ProductionUI.setTab("plan");ProductionUI.render()}')
+   summary=self.p.locator(PROFILE+'>summary');summary.focus();self.p.keyboard.press('Enter')
+   self.p.wait_for_function('()=>!document.querySelector("#fp-industry-profile [data-site-system]").disabled')
+   self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("#fp-industry-profile>summary")'),(light,'summary keeps focus after the async catalog load'))
+   for _ in range(3):self.p.keyboard.press('Tab')
+   self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-produce-here]")'),light)
+   self.p.keyboard.press('Space')
+   self.p.wait_for_function('()=>ProductionUI.state.index!==null')
+   self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-produce-here]")'),(light,'checkbox keeps focus after saving and after updateSystem'))
+   self.p.keyboard.press('Tab')
+   self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-state=index]")'),(light,'next Tab goes to the index field'))
+   self.assertNotEqual(self.p.evaluate('()=>document.querySelector("#fp-industry-profile>summary")&&getComputedStyle(document.querySelector("#fp-industry-profile>summary")).outlineStyle'),None)
+   self.p.locator('[data-produce-here]').focus()
+   if self.p.locator(PROFILE+' [data-produce-here]').is_checked():self.p.keyboard.press('Space');self.wait_saved('')
+ def test_profile_composition_states_with_sso(self):
+  self.wait_inventory();self.open_site()
+  self.run_state('catalog-loaded',shots='profile-sso')
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30001234')
+  self.p.locator(PROFILE+' [data-site-station]').select_option('')
+  self.run_state('draft-other-system')
+  self.p.locator(PROFILE+' [data-site-system]').select_option('30000142')
+  self.p.locator(PROFILE+' [data-site-station]').select_option('60003761')
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"sotiyo",rigM:2,rigT:2});ProductionUI.render()}')
+  self.run_state('long-names',shots='profile-long-names')
+  self.p.locator(PROFILE+' [data-produce-here]').check();self.wait_saved('Jita');self.wait_inventory()
+  self.run_state('marked-sotiyo',shots='profile-sotiyo-marked')
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:1});ProductionUI.render()}')
+  self.run_state('marked-raitaru',shots='profile-raitaru-marked')
+  # error: the catalog cannot be retrieved
+  self.asset_fail=True;self.login([SKILLS,ASSETS])
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  self.p.wait_for_function('()=>document.querySelector("#fp-industry-profile .fp-site-status")')
+  self.assertEqual(self.p.locator(PROFILE+' .fp-site-status').inner_text(),self.p.evaluate('()=>tx("production.inventoryFailed")'))
+  self.assertTrue(self.p.locator(PROFILE+' [data-site-system]').is_disabled())
+  self.run_state('catalog-error')
+  # loading: the asset answer is held
+  self.asset_fail=False;self.p.unroute('https://esi.evetech.net/**/characters/90000001/**')
+  held=[]
+  self.p.route('https://esi.evetech.net/**/characters/90000001/**',lambda r:held.append(r) if ('/assets/' in r.request.url and '/names/' not in r.request.url) else self.character(r))
+  self.p.evaluate('()=>{window.dispatchEvent(new Event("mm-eve-identity"))}')
+  self.p.reload(wait_until='domcontentloaded');self.p.wait_for_function('()=>window.mmProductionInventoryAuth?.identity()?.assets===true');self.show()
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  self.p.wait_for_function('()=>document.querySelector("#fp-industry-profile [data-site-system]")?.disabled&&document.querySelector("#fp-industry-profile [data-site-system]").getAttribute("aria-busy")==="true"')
+  self.assertEqual(self.p.locator(PROFILE+' .fp-site-status').inner_text(),self.p.evaluate('()=>tx("production.loading")'))
+  self.run_state('catalog-loading')

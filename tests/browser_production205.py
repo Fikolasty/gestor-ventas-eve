@@ -20,8 +20,12 @@ PROFILE_JS='''()=>{
  const profile=document.querySelector('#fp-industry-profile'),grid=profile.querySelector('.mm-form-grid'),g=grid.getBoundingClientRect();
  const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
  const cells=[...grid.children].filter(e=>e.tagName!=='P').map(e=>{
-  const c=e.matches('input,select,button')?e:e.querySelector('input,select'),r=e.getBoundingClientRect(),cr=c.getBoundingClientRect();
-  return {el:e,ctl:c,cell:r,control:cr,isButton:e.tagName==='BUTTON',key:e.dataset.productionSystem!==undefined?'system':e.dataset.productionSkills!==undefined?'skills':c.dataset.state};
+  // The visible control box: ISK wrapper, rig select, output or select/input; the checkbox row is its own label.
+  const produce=e.classList.contains('fp-produce-here'),c=produce?e:e.matches('input,select,button')?e:e.querySelector('.fp-isk-input,.fp-rig-pick>select,output,select,input'),r=e.getBoundingClientRect(),cr=c.getBoundingClientRect();
+  const inner=c.matches('.fp-isk-input')?c.querySelector('input'):c;
+  const key=e.dataset.productionSystem!==undefined?'system':e.dataset.productionSkills!==undefined?'skills':produce?'produce':c.tagName==='OUTPUT'?'security':
+   inner.dataset.siteSystem!==undefined?'site-system':inner.dataset.siteStation!==undefined?'site-station':inner.dataset.state;
+  return {el:e,ctl:produce?e:inner,cell:r,control:cr,isButton:e.tagName==='BUTTON',key};
  });
  const rows=[];
  cells.forEach(c=>{const row=rows.find(x=>Math.abs(x.bottom-c.control.bottom)<1);row?row.cells.push(c):rows.push({bottom:c.control.bottom,cells:[c]});});
@@ -56,6 +60,8 @@ class ProductionTests(unittest.TestCase):
  def tearDownClass(cls):cls.browser.close();cls.pw.stop()
  def setUp(self):
   self.p=self.browser.new_page(viewport={'width':1440,'height':1100},reduced_motion='reduce');self.errors=[]
+  # Fixture switches: industry index failure, and systems whose answer is held until the test releases it.
+  self.industry_fail=False;self.hold=set();self.held={}
   self.p.on('pageerror',lambda e:self.errors.append(str(e)))
   self.p.route('https://**/*',self.route)
   self.p.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
@@ -67,9 +73,20 @@ class ProductionTests(unittest.TestCase):
    return r.fulfill(json=[{'is_buy_order':True,'price':10,'volume_remain':100000000,'min_volume':1,'location_id':60003760},{'is_buy_order':False,'price':20,'volume_remain':100000000,'min_volume':1,'location_id':60003760}],headers={'X-Pages':'1'})
   if '/markets/prices/' in url:
    return r.fulfill(json=[{'type_id':x,'average_price':30,'adjusted_price':10} for x in [44,3689,9848,9832,16275,3683,16272,16273,16274,17889,17888,17887]])
-  if '/industry/systems/' in url:return r.fulfill(json=[{'solar_system_id':30000142,'cost_indices':[{'activity':'manufacturing','cost_index':.05}]}])
+  if '/industry/systems/' in url:
+   if self.industry_fail:return r.fulfill(status=503,json={'error':'fixture'})
+   return r.fulfill(json=[{'solar_system_id':30000142,'cost_indices':[{'activity':'manufacturing','cost_index':.05}]},{'solar_system_id':30001234,'cost_indices':[{'activity':'manufacturing','cost_index':.1}]}])
+  if '/universe/ids/' in url:
+   ids={'Jita':30000142,'HY-RWO':30001234}
+   return r.fulfill(json={'systems':[{'name':n,'id':i} for n,i in ids.items() if n in (r.request.post_data_json or [])]})
   if '/universe/systems/30000142/' in url:return r.fulfill(json={'name':'Jita','security_status':.9})
+  if '/universe/systems/30001234/' in url:
+   if 30001234 in self.hold:self.held.setdefault(30001234,[]).append(r);return
+   return r.fulfill(json={'name':'HY-RWO','security_status':0})
   return r.abort()
+ def release(self,system,security_status=0,name='HY-RWO'):
+  self.hold.discard(system)
+  for held in self.held.pop(system,[]):held.fulfill(json={'name':name,'security_status':security_status})
  def show(self):self.p.locator('#mmTabProduction').click()
  def fixture(self):
   self.p.evaluate('''()=>{const s=ProductionUI.state;s.install=100;s.industry=1;
@@ -313,8 +330,7 @@ class ProductionTests(unittest.TestCase):
      for key,value in [('industry','2'),('advanced','1'),('index','4.5'),('facilityTax','1'),('sccTax','4'),('alphaTax','.25'),('regionTax','0'),('install','100'),('outbound','700')]:
       field=self.p.locator(f'[data-state="{key}"]');field.fill(value);field.press('Tab')
       self.assertTrue(profile.evaluate('(e)=>e.open'),(lang,width,light,key))
-     self.p.locator('[data-state="security"]').select_option('low')
-     self.assertTrue(profile.evaluate('(e)=>e.open'))
+     self.assertEqual(self.p.locator('[data-state="security"],[data-state="systemId"]').count(),0)
      self.p.locator('[data-production-system]').click()
      self.p.wait_for_function('()=>ProductionUI.state.index===5')
      self.assertTrue(profile.evaluate('(e)=>e.open'))
@@ -361,16 +377,18 @@ class ProductionTests(unittest.TestCase):
    self.assertNotEqual(fit['ellipsis'],'ellipsis',(label,c['key']))
    self.assertIsNone(fit['title'],(label,c['key']))
   if info['cols']==3:
+   self.assertEqual([r['keys'] for r in info['rows'] if r['keys'][0] not in ('rigM','rigT')],
+    [['site-system','site-station','produce'],['index','security','system'],['industry','advanced','skills'],['facilityTax','sccTax','alphaTax'],['regionTax','install','outbound']],(label,'rows'))
    for row in info['rows']:
-    if 'skills' in row['keys']:self.assertEqual(row['keys'],['industry','advanced','skills'],(label,row))
-    if 'system' in row['keys']:self.assertEqual(row['keys'],['systemId','index','system'],(label,row))
     self.assertLessEqual(max(row['bottoms'])-min(row['bottoms']),.5,(label,'row bottoms',row))
   else:
    byk={c['key']:c for c in info['controls']}
    for c in info['controls']:
     if c['isButton']:self.assertLessEqual(abs(c['width']-info['gridW']),1,(label,'button full width',c['key']))
    order=[c['key'] for c in info['controls']]
-   for button,pair in (('skills',['industry','advanced']),('system',['systemId','index'])):
+   self.assertEqual(order[:3],['site-system','site-station','produce'],(label,'first row'))
+   self.assertLessEqual(abs(byk['produce']['width']-info['gridW']),1,(label,'produce here spans the row'))
+   for button,pair in (('skills',['industry','advanced']),('system',['index','security'])):
     i=order.index(button);self.assertEqual(order[i-2:i],pair,(label,'pair before button'))
     self.assertGreater(byk[button]['top'],max(byk[k]['bottom'] for k in pair),(label,'button below its pair'))
   return info
@@ -417,6 +435,9 @@ class ProductionTests(unittest.TestCase):
      self.assertEqual(self.p.locator('#fp-industry-profile [role=status]').inner_text().lower(),self.p.evaluate('()=>tx("production.noSkills")').lower(),label)
      self.assertEqual(cols(),3 if forced>580 else 2,(label,'columns before tabbing to system'))
      self.p.locator('[data-state="index"]').focus();self.p.keyboard.press('Tab')
+     self.assertTrue(self.p.evaluate('()=>document.activeElement.matches(".fp-security-output")'),label)
+     self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
+     self.p.keyboard.press('Tab')
      self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-production-system]")'),label)
      self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
      before=len([u for u in requests if '/industry/systems/' in u])
@@ -441,14 +462,14 @@ class ProductionTests(unittest.TestCase):
   field.fill('7.125');field.press('Tab');self.p.evaluate('()=>ProductionUI.render()')
   self.assertEqual(self.p.locator('[data-state="index"]').input_value(),'7.125')
   install=self.p.locator('[data-state="install"]');install.fill('12345678901.23');install.press('Tab');self.p.evaluate('()=>ProductionUI.render()')
-  self.assertEqual(self.p.locator('[data-state="install"]').input_value(),'12345678901.23')
+  self.assertEqual(self.p.locator('[data-state="install"]').input_value(),'12,345,678,901.23')
   value['v']=.012345
   self.p.goto((ROOT/'index.html').as_uri());self.show();self.fixture();self.open_profile('station')
   self.p.locator('[data-production-system]').click();self.p.wait_for_function('()=>ProductionUI.state.index!==null')
   self.assertEqual(self.p.locator('[data-state="index"]').input_value(),'1.2345')
   self.assertTrue(self.p.locator('[data-state="index"]').evaluate('e=>e.checkValidity()'))
   self.p.evaluate('()=>ProductionUI.setTab("materials")')
-  self.p.wait_for_function('()=>[...document.querySelectorAll(".mm-type-label>img.ti")].every(i=>i.complete&&i.naturalWidth>0)')
+  self.p.wait_for_function('()=>[...document.querySelectorAll("#fp-materials .mm-type-label>img.ti")].every(i=>i.complete&&i.naturalWidth>0)')
   info=self.p.evaluate('''()=>[...document.querySelectorAll('#fp-materials .fp-material')].map(row=>{
    const img=row.querySelector('.mm-type-label>img.ti'),r=img.getBoundingClientRect();
    return {id:row.dataset.id,tid:img.dataset.tid,w:r.width,h:r.height,ok:img.complete&&img.naturalWidth>0,vis:getComputedStyle(img).visibility,insideButton:!!img.closest('button')};})''')
@@ -458,7 +479,7 @@ class ProductionTests(unittest.TestCase):
   stable=self.p.evaluate('''()=>{
    const x0=document.querySelector('.fp-material-toggle').getBoundingClientRect().x;
    const f=document.querySelector('[data-material=owned][data-id="44"]');f.focus();f.value='7000';f.dispatchEvent(new Event('input',{bubbles:true}));
-   const imgs=[...document.querySelectorAll('.mm-type-label>img.ti')];
+   const imgs=[...document.querySelectorAll('#fp-materials .mm-type-label>img.ti')];
    return {n:imgs.length,ok:imgs.every(i=>i.complete&&i.naturalWidth>0),dx:Math.abs(document.querySelector('.fp-material-toggle').getBoundingClientRect().x-x0)};}''')
   self.assertEqual(stable['n'],9);self.assertTrue(stable['ok'],'icons must be painted in the same frame after a re-render');self.assertLess(stable['dx'],.5)
   row=self.p.locator('.fp-material[data-id="44"]')
@@ -484,13 +505,13 @@ class ProductionTests(unittest.TestCase):
  def test_material_icons_load_error_keeps_layout(self):
   self.p.route('https://images.evetech.net/types/*/icon*',self.icon_route)
   self.p.goto((ROOT/'index.html').as_uri());self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
-  self.p.wait_for_function('()=>[...document.querySelectorAll(".mm-type-label>img.ti")].every(i=>i.complete&&i.naturalWidth>0)')
+  self.p.wait_for_function('()=>[...document.querySelectorAll("#fp-materials .mm-type-label>img.ti")].every(i=>i.complete&&i.naturalWidth>0)')
   loaded=self.p.evaluate('()=>[...document.querySelectorAll(".fp-material-toggle")].map(b=>b.getBoundingClientRect().x)')
   self.p.unroute('https://images.evetech.net/types/*/icon*')
   self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.abort())
   self.p.goto((ROOT/'index.html').as_uri());self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
-  self.p.wait_for_function('()=>[...document.querySelectorAll(".mm-type-label>img.ti")].every(i=>i.style.visibility==="hidden")')
-  info=self.p.evaluate('''()=>[...document.querySelectorAll('.mm-type-label')].map(l=>{const i=l.querySelector('img.ti').getBoundingClientRect();return {w:i.width,h:i.height,x:l.querySelector('.fp-material-toggle').getBoundingClientRect().x}})''')
+  self.p.wait_for_function('()=>[...document.querySelectorAll("#fp-materials .mm-type-label>img.ti")].every(i=>i.style.visibility==="hidden")')
+  info=self.p.evaluate('''()=>[...document.querySelectorAll('#fp-materials .mm-type-label')].map(l=>{const i=l.querySelector('img.ti').getBoundingClientRect();return {w:i.width,h:i.height,x:l.querySelector('.fp-material-toggle').getBoundingClientRect().x}})''')
   self.assertEqual(len(info),9)
   for item,x in zip(info,loaded):
    self.assertEqual((item['w'],item['h']),(24,24));self.assertLessEqual(abs(item['x']-x),.5)
@@ -511,3 +532,221 @@ class ProductionTests(unittest.TestCase):
      for cell,base in zip(got['cells'],expected[1]):
       self.assertLessEqual(abs(cell[0]-base[0])+abs(cell[1]-base[1]),2,(kind,width,light,cell,base));self.assertEqual(cell[2],base[2],(kind,width,light))
      self.assertEqual(self.p.locator('#fp-plan .panel:first-child > .fp-fields.mm-form-grid').count(),0)
+
+ # ---------- FB-PERFIL-01: sistema por nombre, seguridad derivada, rigs con nombre y formato legible ----------
+ def set_pref(self,value):
+  # Same event the Settings field emits, so the existing listener persists it.
+  self.p.evaluate('v=>{const f=document.getElementById("cProductionSystem");f.value=v;f.dispatchEvent(new Event("input",{bubbles:true}));}',value)
+ def wait_system(self,system_id,security):
+  self.p.wait_for_function('x=>ProductionUI.state.systemId===x[0]&&ProductionUI.state.security===x[1]',arg=[system_id,security])
+ def output_text(self):return self.p.locator('.fp-security-output').inner_text()
+ def test_settings_system_applies_without_sso(self):
+  base=(ROOT/'index.html').as_uri()
+  for target in ['#produccion/plan','#produccion/resultado']:
+   self.p.goto(base);self.p.evaluate("""()=>localStorage.setItem('gestorVentas.ajustes.v1',JSON.stringify({v:1,f:{cProductionSystem:'HY-RWO'},ui:{light:false}}))""")
+   self.p.goto(base+target);self.p.reload()
+   self.wait_system(30001234,'null')
+   self.p.wait_for_function('()=>ProductionUI.state.index===10')
+   self.assertEqual(self.p.evaluate('ProductionUI.state.index'),10,target)
+  # A hand-written installation does not depend on, or block, the saved system.
+  self.p.goto(base);self.show();self.fixture();self.p.evaluate('()=>{ProductionUI.state.install=123}')
+  self.set_pref('HY-RWO');self.p.evaluate('()=>ProductionUI.setTab("plan")')
+  self.wait_system(30001234,'null')
+  self.assertEqual(self.p.evaluate('ProductionUI.state.install'),123)
+ def test_system_preference_sequence_ends_in_jita_when_cleared(self):
+  self.show();self.wait_system(30000142,'high')
+  for pref,system,security in [('HY-RWO',30001234,'null'),('Jita',30000142,'high'),('HY-RWO',30001234,'null'),('',30000142,'high')]:
+   self.set_pref(pref);self.p.evaluate('()=>ProductionUI.setTab("materials")')
+   self.wait_system(system,security)
+  self.p.wait_for_function('()=>ProductionUI.state.index===5')
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  self.assertEqual(self.output_text(),self.p.evaluate('()=>tx("production.securityValue",{system:"Jita",security:tx("production.high"),mult:1})'))
+ def test_unresolved_name_stays_pending_and_never_uses_x1(self):
+  self.show();self.fixture()
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:2});ProductionUI.render()}')
+  self.set_pref('NOEXISTE');self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  self.p.wait_for_function('()=>/NOEXISTE/.test(document.querySelector("#fp-industry-profile .fp-system-notice").textContent)')
+  self.assertEqual(self.p.evaluate('ProductionUI.state.security'),None)
+  self.assertEqual(self.p.evaluate('ProductionUI.calculate().pending'),'system')
+  self.assertIn('NOEXISTE',self.output_text());self.assertIn(self.p.evaluate('()=>tx("production.securityPending",{system:"NOEXISTE"})'),self.output_text())
+  self.assertEqual(self.p.locator('#fp-plan .fp-validation').inner_text(),self.p.evaluate('()=>tx("production.systemPending",{system:"NOEXISTE"})'))
+  self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.assertEqual(self.p.locator('.fp-material[data-id="44"] .fp-material-row td').nth(1).inner_text(),'—')
+  self.assertEqual(self.p.locator('.fp-material[data-id="44"] .fp-material-row td').nth(3).inner_text(),'—')
+  # A station has no rig bonus: the security never matters there and the estimate still computes.
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"station",rigM:0,rigT:0});ProductionUI.render()}')
+  self.assertIsNone(self.p.evaluate('ProductionUI.calculate().pending'))
+  self.assertEqual(self.p.evaluate('ProductionUI.calculate().rows.find(x=>x.id===44).required'),7200)
+ def test_security_independent_of_index(self):
+  self.industry_fail=True
+  self.show();self.fixture()
+  self.set_pref('HY-RWO');self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:0});ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
+  self.wait_system(30001234,'null')
+  self.p.wait_for_function('()=>document.querySelector("#fp-industry-profile .fp-system-notice").textContent.includes(tx("production.partialData"))')
+  self.assertIsNone(self.p.evaluate('ProductionUI.state.index'))
+  self.assertEqual(self.p.locator('[data-state="index"]').input_value(),'')
+  self.assertEqual(self.p.evaluate('ProductionUI.calculate().rows.find(x=>x.id===44).perJob'),self.p.evaluate('Math.ceil(Math.round(4*200*.9*.99*(1-.024*2.1)*100)/100)'))
+  self.assertIn('×2.1',self.output_text())
+  self.p.evaluate('()=>{ProductionUI.state.install=null;ProductionUI.setTab("result")}')
+  self.assertIsNone(self.p.evaluate('ProductionUI.calculate().install'),'no index and no manual amount: installation stays missing')
+  self.assertEqual(self.p.locator('#fp-result .fp-result-metrics .fp-pending').count(),2)
+ def test_out_of_order_system_responses(self):
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:0});ProductionUI.render()}')
+  self.hold.add(30001234)
+  self.set_pref('HY-RWO');self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
+  self.assertIsNone(self.p.evaluate('ProductionUI.state.security'))
+  self.assertEqual(self.p.evaluate('ProductionUI.calculate().pending'),'system')
+  self.assertEqual(self.p.locator('.fp-material[data-id="44"] .fp-material-row td').nth(1).inner_text(),'—','pending: dash, never a x1 value')
+  # B answers first; the late answer of A must be discarded.
+  self.set_pref('');self.p.evaluate('()=>ProductionUI.setTab("plan")')
+  self.wait_system(30000142,'high');self.p.wait_for_function('()=>ProductionUI.state.index===5')
+  self.release(30001234,0)
+  self.p.wait_for_timeout(300)
+  self.assertEqual(self.p.evaluate('[ProductionUI.state.systemId,ProductionUI.state.security,ProductionUI.state.index]'),[30000142,'high',5])
+  # Same race inside one system: a held answer for HY-RWO arrives after Jita is chosen again.
+  self.hold.add(30001234);self.set_pref('HY-RWO');self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
+  self.release(30001234,0)
+  self.wait_system(30001234,'null')
+  self.assertEqual(self.p.evaluate('ProductionUI.calculate().rows.find(x=>x.id===44).required'),self.p.evaluate('Math.ceil(Math.round(4*200*10*.99*(1-.024*2.1))*1)/10*0+Math.ceil(Math.round(4*200*.9*.99*(1-.024*2.1)*100)/100)*10'))
+ def test_rig_names_and_effective_bonus(self):
+  names={'raitaru':{'rigM':['Standup M-Set Structure Manufacturing Material Efficiency I','Standup M-Set Structure Manufacturing Material Efficiency II'],
+                    'rigT':['Standup M-Set Structure Manufacturing Time Efficiency I','Standup M-Set Structure Manufacturing Time Efficiency II']},
+   'azbel':{'rigM':['Standup L-Set Structure Manufacturing Efficiency I','Standup L-Set Structure Manufacturing Efficiency II']},
+   'sotiyo':{'rigM':['Standup XL-Set Structure and Component Manufacturing Efficiency I','Standup XL-Set Structure and Component Manufacturing Efficiency II']}}
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true}')
+  for facility,rigs in names.items():
+   self.p.locator('[data-state="facility"]').select_option(facility);self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+   self.assertEqual(self.p.locator('#fp-industry-profile [data-state^="rig"]').count(),len(rigs))
+   for key,expected in rigs.items():
+    options=self.p.locator(f'[data-state="{key}"] option').all_text_contents()
+    self.assertEqual(options,[self.p.evaluate('()=>tx("production.noRig")')]+expected,(facility,key))
+  station=self.p.locator('[data-state="facility"]');station.select_option('station');self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  self.assertEqual(self.p.locator('#fp-industry-profile [data-state^="rig"]').count(),1)
+  self.assertTrue(self.p.locator('[data-state="rigM"]').is_disabled())
+  # Bonus label: security-adjusted, absent without a rig or while the security is pending.
+  self.p.locator('[data-state="facility"]').select_option('raitaru');self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  label=lambda key:self.p.locator(f'[data-state="{key}"]').locator('xpath=ancestor::label[1]/span[1]').inner_text()
+  self.assertEqual(label('rigM'),self.p.evaluate('()=>tx("production.rigM")'))
+  self.p.locator('[data-state="rigM"]').select_option('2');self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  self.assertEqual(label('rigM'),self.p.evaluate('()=>tx("production.rigBonus",{label:tx("production.rigM"),pct:"2.4"})'))
+  self.assertEqual(self.p.locator('#fp-industry-profile .fp-rig-pick img.ti').get_attribute('data-tid'),'43874')
+  self.p.locator('[data-state="rigT"]').select_option('1');self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  self.assertEqual(label('rigT'),self.p.evaluate('()=>tx("production.rigBonus",{label:tx("production.rigT"),pct:"20"})'))
+  self.set_pref('HY-RWO');self.p.evaluate('()=>ProductionUI.setTab("plan")');self.wait_system(30001234,'null')
+  self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  self.assertEqual(label('rigM'),self.p.evaluate('()=>tx("production.rigBonus",{label:tx("production.rigM"),pct:"5.04"})'))
+  self.assertEqual(label('rigT'),self.p.evaluate('()=>tx("production.rigBonus",{label:tx("production.rigT"),pct:"42"})'))
+  self.p.locator('[data-state="facility"]').select_option('sotiyo');self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  self.p.locator('[data-state="rigM"]').select_option('2');self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  self.assertEqual(label('rigM'),self.p.evaluate('()=>tx("production.rigBonusCombined",{label:tx("production.rigCombined"),material:"5.04",time:"50.4"})'))
+  self.assertEqual(self.p.evaluate('[ProductionUI.state.rigM,ProductionUI.state.rigT]'),[2,2])
+  self.assertEqual(self.p.locator('#fp-industry-profile .fp-rig-pick img.ti').get_attribute('data-tid'),'43705')
+  self.p.locator('[data-state="rigM"]').select_option('0');self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").open=true}')
+  self.assertEqual(label('rigM'),self.p.evaluate('()=>tx("production.rigCombined")'))
+  self.assertEqual(self.p.locator('#fp-industry-profile .fp-rig-pick img.ti').count(),0)
+  self.assertEqual(self.p.locator('#fp-industry-profile .fp-rig-blank').count(),1)
+ def test_isk_and_percent_formatting(self):
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true}')
+  install=self.p.locator('[data-state="install"]')
+  self.assertEqual(install.get_attribute('type'),'text');self.assertEqual(install.get_attribute('inputmode'),'decimal')
+  self.assertEqual(self.p.locator('#fp-industry-profile .fp-isk-input').count(),2)
+  install.fill('70000000');install.press('Tab')
+  self.assertEqual(self.p.locator('[data-state="install"]').input_value(),'70,000,000');self.assertEqual(self.p.evaluate('ProductionUI.state.install'),70000000)
+  cost=self.p.evaluate('ProductionUI.calculate().install')
+  for bad in ['70,50','70.000.000','70,000.505']:
+   field=self.p.locator('[data-state="install"]');field.fill(bad);field.press('Tab')
+   self.assertFalse(self.p.locator('[data-state="install"]').evaluate('e=>e.checkValidity()'),bad)
+   self.assertEqual(self.p.locator('[data-state="install"]').evaluate('e=>e.validationMessage'),self.p.evaluate('()=>tx("production.iskFormat")'),bad)
+   self.assertEqual(self.p.evaluate('ProductionUI.state.install'),70000000,bad);self.assertEqual(self.p.evaluate('ProductionUI.calculate().install'),cost,bad)
+  field=self.p.locator('[data-state="install"]');field.fill('0');field.press('Tab')
+  self.assertEqual(self.p.evaluate('ProductionUI.state.install'),0);self.assertEqual(self.p.locator('[data-state="install"]').input_value(),'0')
+  field=self.p.locator('[data-state="install"]');field.fill('');field.press('Tab')
+  self.assertIsNone(self.p.evaluate('ProductionUI.state.install'),'empty install means estimate')
+  out=self.p.locator('[data-state="outbound"]');out.fill('1250000.5');out.press('Tab')
+  self.assertEqual(self.p.locator('[data-state="outbound"]').input_value(),'1,250,000.5');self.assertEqual(self.p.evaluate('ProductionUI.state.outbound'),1250000.5)
+  out=self.p.locator('[data-state="outbound"]');out.fill('');out.press('Tab')
+  self.assertEqual(self.p.evaluate('ProductionUI.state.outbound'),0)
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{index:.1+.2,alphaTax:.1+.2,regionTax:.7+.1,sccTax:4,facilityTax:1.1+2.2});ProductionUI.render()}')
+  for key,value in [('index','0.3'),('alphaTax','0.3'),('regionTax','0.8'),('facilityTax','3.3'),('sccTax','4')]:
+   self.assertEqual(self.p.locator(f'[data-state="{key}"]').input_value(),value,key)
+   self.assertEqual(self.p.locator(f'[data-state="{key}"]').get_attribute('step'),'any',key)
+ # ----- composition states of the open (or closed) profile: geometry, focus, contrast, Light/Dark parity, Lote -----
+ def lote_cells(self):
+  return self.p.evaluate('''()=>{const g=document.querySelector('#fp-plan .panel:first-child > .fp-fields'),gr=g.getBoundingClientRect();
+   const cells=[...g.children].filter(e=>e.id!=='fp-industry-profile').map(e=>e.getBoundingClientRect());
+   const ys=[...new Set(cells.map(r=>Math.round(r.y*2)/2))].sort((a,b)=>a-b);
+   return {grid:gr.width,cells:cells.map(r=>[Math.round(r.x-gr.x),Math.round(r.width),ys.indexOf(Math.round(r.y*2)/2)])}}''')
+ def contrast(self,selector):
+  return self.p.evaluate('''selector=>{
+   const el=document.querySelector(selector);if(!el)return null;
+   const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+   const rgba=c=>{ctx.clearRect(0,0,1,1);ctx.fillStyle='#000';ctx.fillStyle=c;ctx.fillRect(0,0,1,1);const d=ctx.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255];};
+   const layers=[];for(let e=el;e;e=e.parentElement){const c=rgba(getComputedStyle(e).backgroundColor);if(c[3]>0)layers.push(c);if(c[3]>=1)break;}
+   let bg=[0,0,0];for(const c of layers.reverse())bg=bg.map((v,i)=>c[i]*c[3]+v*(1-c[3]));
+   const t=rgba(getComputedStyle(el).color),fg=t.slice(0,3).map((v,i)=>v*t[3]+bg[i]*(1-t[3]));
+   const lum=c=>{const [r,g,b]=c.map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);});return .2126*r+.7152*g+.0722*b;};
+   const a=lum(fg),b=lum(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);}''',selector)
+ def check_state(self,label,is_open=True):
+  p=self.p
+  self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(label,'horizontal scroll'))
+  p.keyboard.press('Shift')
+  targets=['#fp-industry-profile>summary']+(['[data-produce-here]:not([disabled])','.fp-security-output','[data-production-system]'] if is_open else [])
+  for selector in targets:
+   loc=p.locator(selector)
+   if loc.count()==0:continue
+   loc.first.focus()
+   style=p.evaluate('()=>{const s=getComputedStyle(document.activeElement);return [s.outlineStyle,parseFloat(s.outlineWidth)]}')
+   self.assertNotEqual(style[0],'none',(label,selector,'focus outline'));self.assertGreaterEqual(style[1],2,(label,selector))
+  p.evaluate('()=>document.activeElement.blur()')
+  if is_open:
+   self.check_profile(label)
+   for selector in ['.fp-security-output','.fp-produce-here:not(:has(input:disabled)) span']:
+    ratio=self.contrast(selector)
+    if ratio is not None:self.assertGreaterEqual(ratio,4.5,(label,selector,'contrast',ratio))
+ def run_state(self,name,is_open=True,widths=(1440,390),shots=None):
+  """Same state in ES/EN x Dark/Light at 1440 and 390: grid, focus, contrast, identical Light/Dark geometry and an untouched Lote."""
+  for lang in ['es','en']:
+   for width in widths:
+    self.p.set_viewport_size({'width':width,'height':1100});geoms={}
+    for light in [False,True]:
+     self.set_theme_lang(lang,light)
+     self.p.evaluate('o=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=o;ProductionUI.render()}',is_open)
+     label=(name,lang,width,light)
+     self.check_state(label,is_open)
+     lote=self.lote_cells();expected=LOTE_BASE[f'BPO-{width}']
+     self.assertLessEqual(abs(lote['grid']-expected[0]),1,(label,'Lote'))
+     for cell,base in zip(lote['cells'],expected[1]):
+      self.assertLessEqual(abs(cell[0]-base[0])+abs(cell[1]-base[1]),2,(label,'Lote',cell,base));self.assertEqual(cell[2],base[2],(label,'Lote'))
+     geoms[light]=self.p.evaluate(GEOM_JS)
+     if width==1440 and lang=='es' and shots:self.p.screenshot(path=str(GRID_OUT/f'{shots}-es-1440-{"light" if light else "dark"}-r2.png'),full_page=True)
+    dark,light_g=geoms[False],geoms[True]
+    self.assertEqual(len(dark),len(light_g),(name,lang,width,'boxes'))
+    for d,l in zip(dark,light_g):
+     for k in d:
+      if k in('x','y','w','h'):self.assertLessEqual(abs(d[k]-l[k]),.5,(name,lang,width,k,d,l))
+      else:self.assertEqual(d[k],l[k],(name,lang,width,k,d,l))
+ def test_profile_composition_states_without_sso(self):
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  self.run_state('closed',is_open=False)
+  self.run_state('open-no-assets',shots='profile-no-assets')
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:1});ProductionUI.render()}')
+  self.run_state('raitaru-two-rigs',shots='profile-raitaru')
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"sotiyo",rigM:2,rigT:2});ProductionUI.render()}')
+  self.run_state('sotiyo',shots='profile-sotiyo')
+  self.set_pref('NOEXISTE');self.p.evaluate('()=>ProductionUI.setTab("plan")')
+  self.p.wait_for_function('()=>document.querySelector(".fp-security-output")?.textContent.includes("NOEXISTE")')
+  self.run_state('unresolved')
+  self.hold.add(30001234);self.set_pref('HY-RWO');self.p.evaluate('()=>ProductionUI.setTab("plan")')
+  self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
+  self.run_state('pending-security')
+  self.release(30001234,0);self.wait_system(30001234,'null')
+  self.run_state('settled-nullsec')
+  # The industrial index request fails on a forced reload: the security stays valid, the index goes empty.
+  self.industry_fail=True;self.p.locator('[data-production-system]').click()
+  self.p.wait_for_function('()=>ProductionUI.state.index===null&&ProductionUI.state.security==="null"')
+  self.run_state('index-absent')
