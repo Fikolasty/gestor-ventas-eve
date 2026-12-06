@@ -251,10 +251,28 @@ class Vigilancia(unittest.TestCase):
         seccion = texto.split("## Controles fuera de `cadena.py`", 1)[1].split("\n## ", 1)[0]
         for frase in ("rev-parse origin/main", "base_sha", "<SHA_revisado>:refs/heads/main",
                       "rechaza", "credential.helper", "gh auth git-credential",
-                      "GIT_CONFIG_COUNT", "Fikolasty"):
+                      "Fikolasty"):
             self.assertIn(frase, seccion)
-        # `APRUEBA` solo se usa si main no avanzó: cadena.py rebasa y publica un SHA sin revisión.
+        # Una única vía: sin `APRUEBA` (cadena.py rebasa y publica un SHA sin revisión).
         self.assertIn("rebasa", seccion)
+        self.assertIn("no uses `APRUEBA`", seccion)
+        self.assertNotIn("Si usas `APRUEBA`", seccion)
+        # Orden expresa del propietario y avance condicionado atómicamente a base_sha.
+        self.assertIn("orden expresa", seccion)
+        self.assertIn("--force-with-lease=refs/heads/main:<base_sha>", seccion)
+        self.assertIn("merge-base --is-ancestor", seccion)
+        self.assertIn("revalida", seccion)
+
+    def test_readme_push_con_gh_funciona_en_powershell_5_1(self):
+        """Revisión 1-2: una variable de entorno vacía se elimina en PowerShell 5.1 (código 128)."""
+        texto = (Path(cadena.__file__).parent / "README.md").read_text(encoding="utf-8")
+        seccion = texto.split("## Controles fuera de `cadena.py`", 1)[1].split("\n## ", 1)[0]
+        self.assertNotIn("GIT_CONFIG_VALUE", seccion)
+        self.assertNotIn("GIT_CONFIG_COUNT", seccion)
+        self.assertIn("-c 'credential.helper='", seccion)
+        self.assertIn("-c 'credential.helper=!gh auth git-credential'", seccion)
+        self.assertIn("gh auth status --hostname github.com", seccion)
+        self.assertIn("git remote get-url origin", seccion)
 
 
 if __name__ == "__main__":
