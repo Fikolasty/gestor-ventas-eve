@@ -38,6 +38,16 @@ PROFILE_JS='''()=>{
    fit:c.isButton?(()=>{const b=c.el,range=document.createRange();range.selectNodeContents(b);const t=range.getBoundingClientRect(),r=b.getBoundingClientRect();
     return {scroll:b.scrollWidth<=b.clientWidth,text:b.textContent.trim(),inside:t.left>=r.left-.5&&t.right<=r.right+.5,ellipsis:getComputedStyle(b).textOverflow,title:b.getAttribute('title')};})():null}))};
 }'''
+# Box model of the open profile and everything inside it, relative to the profile's top-left corner. Colours are not
+# compared: Light and Dark must differ only in colour, never in geometry (AGENTS.md, Light/Dark parity gate).
+GEOM_JS='''()=>{
+ const profile=document.querySelector('#fp-industry-profile'),o=profile.getBoundingClientRect(),r1=n=>Math.round(n*2)/2;
+ return [profile,...profile.querySelectorAll('*')].filter(e=>e.getClientRects().length).map((e,i)=>{
+  const r=e.getBoundingClientRect(),c=getComputedStyle(e),side=p=>['Top','Right','Bottom','Left'].map(k=>c[p+k]);
+  return {i,tag:e.tagName,cls:e.className&&e.className.baseVal===undefined?e.className:'',x:r1(r.left-o.left),y:r1(r.top-o.top),w:r1(r.width),h:r1(r.height),
+   border:['Top','Right','Bottom','Left'].map(k=>c['border'+k+'Width']).concat(['Top','Right','Bottom','Left'].map(k=>c['border'+k+'Style'])),radius:c.borderRadius,padding:side('padding'),margin:side('margin'),display:c.display,fs:c.fontSize,fw:c.fontWeight,lh:c.lineHeight};
+ });
+}'''
 class ProductionTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -319,6 +329,11 @@ class ProductionTests(unittest.TestCase):
      self.assertFalse(profile.evaluate('(e)=>e.open'))
 
  # ---------- FB-SEC-01: rejilla simétrica del perfil, iconos de material e índice limpio ----------
+ def force_profile_width(self,w):
+  # A stylesheet rule, not an inline style: render() replaces the profile node, which would drop an inline width.
+  self.p.evaluate('''w=>{let st=document.querySelector('#mm-test-profile-width');
+   if(!st){st=document.createElement('style');st.id='mm-test-profile-width';document.head.appendChild(st);}
+   st.textContent=w?'#fp-industry-profile{width:'+w+'px !important}':'';}''',w)
  def open_profile(self,facility='station'):
   self.p.evaluate('f=>{ProductionUI.state.facility=f;ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true}',facility)
  def set_theme_lang(self,lang,light):
@@ -359,22 +374,30 @@ class ProductionTests(unittest.TestCase):
     i=order.index(button);self.assertEqual(order[i-2:i],pair,(label,'pair before button'))
     self.assertGreater(byk[button]['top'],max(byk[k]['bottom'] for k in pair),(label,'button below its pair'))
   return info
+ def profile_geometry_case(self,facility,lang,width,forced=None):
+  # Same install/language/width in Dark then Light: each theme must pass the grid checks and have identical geometry.
+  self.p.set_viewport_size({'width':width,'height':1100});geoms={}
+  for light in [False,True]:
+   self.set_theme_lang(lang,light);self.open_profile(facility);self.force_profile_width(forced)
+   label=(facility,lang,light,width) if forced is None else (facility,lang,light,'forced',forced)
+   self.check_profile(label,None if forced is None else (3 if forced>580 else 2))
+   if width==1440 and forced is None and lang=='es' and facility in('raitaru','azbel'):
+    self.p.screenshot(path=str(GRID_OUT/f'profile-{facility}-es-1440-{"light" if light else "dark"}.png'),full_page=True)
+   geoms[light]=self.p.evaluate(GEOM_JS)
+  self.force_profile_width(None)
+  dark,light=geoms[False],geoms[True];case=(facility,lang,width,forced)
+  self.assertGreater(len(dark),20,case)
+  self.assertEqual(len(dark),len(light),(case,'different number of visible boxes in Light and Dark'))
+  for d,l in zip(dark,light):
+   for k in d:
+    if k in('x','y','w','h'):self.assertLessEqual(abs(d[k]-l[k]),.5,(case,k,d,l))
+    else:self.assertEqual(d[k],l[k],(case,k,d,l))
  def test_profile_grid_alignment_and_copy(self):
   self.show();self.fixture()
   for facility in ['station','raitaru','azbel']:
    for lang in ['es','en']:
-    for light in [False,True]:
-     self.set_theme_lang(lang,light);self.open_profile(facility)
-     for width in [1440,980,630,390]:
-      self.p.set_viewport_size({'width':width,'height':1100});self.open_profile(facility)
-      self.check_profile((facility,lang,light,width))
-      if width==1440 and lang=='es' and facility in('raitaru','azbel'):
-       self.p.screenshot(path=str(GRID_OUT/f'profile-{facility}-es-1440-{"light" if light else "dark"}.png'),full_page=True)
-     self.p.set_viewport_size({'width':1440,'height':1100});self.open_profile(facility)
-     for forced,cols in [(581,3),(579,2)]:
-      self.p.evaluate('w=>{document.querySelector("#fp-industry-profile").style.width=w+"px"}',forced)
-      self.check_profile((facility,lang,light,'forced',forced),cols)
-     self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").style.width=""}')
+    for width in [1440,980,630,390]:self.profile_geometry_case(facility,lang,width)
+    for forced in [581,579]:self.profile_geometry_case(facility,lang,1440,forced)
  def test_profile_buttons_keyboard_and_activation(self):
   base=(ROOT/'index.html').as_uri()
   for lang in ['es','en']:
@@ -383,13 +406,16 @@ class ProductionTests(unittest.TestCase):
      self.p.goto(base);self.show();self.fixture()
      requests=[];self.p.on('request',lambda r,acc=requests:acc.append(r.url))
      self.set_theme_lang(lang,light);self.open_profile('station')
-     self.p.evaluate('w=>{document.querySelector("#fp-industry-profile").style.width=w+"px"}',forced)
+     self.force_profile_width(forced)
      label=(lang,light,forced)
+     cols=lambda:self.p.evaluate('()=>getComputedStyle(document.querySelector("#fp-industry-profile .mm-form-grid")).gridTemplateColumns.split(" ").length')
+     self.assertEqual(cols(),3 if forced>580 else 2,(label,'columns before tabbing to skills'))
      self.p.locator('[data-state="advanced"]').focus();self.p.keyboard.press('Tab')
      self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-production-skills]")'),label)
      self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
      self.p.keyboard.press('Space')
      self.assertEqual(self.p.locator('#fp-industry-profile [role=status]').inner_text().lower(),self.p.evaluate('()=>tx("production.noSkills")').lower(),label)
+     self.assertEqual(cols(),3 if forced>580 else 2,(label,'columns before tabbing to system'))
      self.p.locator('[data-state="index"]').focus();self.p.keyboard.press('Tab')
      self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-production-system]")'),label)
      self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
