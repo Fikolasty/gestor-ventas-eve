@@ -23,6 +23,7 @@
   --f-ui:"Anthropic Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --f-serif:"Anthropic Serif","Tiempos Text",Copernicus,ui-serif,Georgia,Cambria,"Times New Roman",serif;
   --r-lg:18px; --r-md:12px; --r-sm:8px;
+  --control-h:40px; --control-fs:14px; --control-gap:7px; /* shared form controls: height, type size, label-to-field gap */
 }
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
@@ -243,7 +244,21 @@ td input{padding:5px 8px;max-width:150px}
 .note{color:var(--dim);font-size:.85rem;margin-top:14px;max-width:none}
 footer{max-width:min(1360px,94vw);margin:0 auto;padding:10px 20px 40px;color:var(--dim);font-size:.82rem}
 
-
+/* ---------- formularios compartidos: rejilla simétrica y rótulo con icono (perfil industrial de Producción) ---------- */
+.mm-form-scope{container:mm-form/inline-size}
+.mm-form-scope>.mm-form-grid{margin-top:16px}
+.mm-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px;align-items:end}
+.mm-form-grid>label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.mm-form-grid input,.mm-form-grid select{height:var(--control-h);min-height:var(--control-h);margin-top:var(--control-gap);font-size:var(--control-fs)}
+.mm-form-grid>.mm-form-action{width:100%;height:var(--control-h);min-height:var(--control-h);padding:0 12px;font-size:var(--control-fs);white-space:nowrap;overflow:visible;text-overflow:clip}
+.mm-form-grid>.mm-form-span2{grid-column:span 2}
+@container mm-form (max-width:580px){
+ .mm-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mm-form-grid>.mm-form-solo,.mm-form-grid>.mm-form-span2,.mm-form-grid>.mm-form-action,.mm-form-grid>.mm-form-wide{grid-column:1/-1}
+}
+.mm-form-grid>.mm-form-wide{grid-column:1/-1}
+.mm-type-label{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.mm-type-label img.ti{width:24px;height:24px;flex:none;margin:0;vertical-align:baseline}
 /* ================= Profundidad (v45) =================
    Sombras en capas (cercana · media · lejana) + filo de luz superior, como placas de casco.
    Números como lecturas iluminadas de consola. */
@@ -6738,9 +6753,9 @@ body .hero>.title>.hero-home-link:focus-visible,body .top.mm-ho-root>a.brand:foc
 #production .fp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 #production .panel{padding:22px;border-radius:11px;background:var(--glass,var(--surface-card));border:1px solid var(--line2);box-shadow:none;margin:0;min-width:0}
 #production .fp-panel-title{font-size:15px;letter-spacing:.025em;margin-bottom:20px}
-#production .fp-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
+#production .fp-fields:not(.mm-form-grid){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
 #production label{font-size:13px;line-height:1.35;color:var(--mut);min-width:0}
-#production label>input,#production label>select{margin-top:7px;min-height:40px;font-size:14px}
+#production label>input,#production label>select{margin-top:var(--control-gap);min-height:var(--control-h);font-size:var(--control-fs)}
 #production .fp-wide{grid-column:1/-1}
 #production .fp-note{font-size:13px;line-height:1.5;color:var(--mut);margin-top:16px}
 #production .fp-overview{display:grid;grid-template-columns:1fr 1fr;gap:24px 16px}
@@ -6779,7 +6794,7 @@ body .hero>.title>.hero-home-link:focus-visible,body .top.mm-ho-root>a.brand:foc
 html.light #production .panel{background:var(--glass,rgba(251,249,245,.95));border-color:var(--line2)}
 html.light #production input,html.light #production select{background:var(--surface-card);color:var(--txt);border-color:var(--line2)}
 @media(max-width:760px){#production .fp-grid{grid-template-columns:1fr}#production .fp-kpis{grid-template-columns:1fr;gap:16px}#production .fp-kpis>div{padding:0;border:0}#production .fp-material-detail{grid-template-columns:1fr 1fr}}
-@media(max-width:520px){#production{padding:0 12px;margin-top:24px}#production .panel{padding:18px 14px}#production .fp-fields{grid-template-columns:1fr 1fr}#production .fp-material-detail{padding:14px 8px;gap:12px}}
+@media(max-width:520px){#production{padding:0 12px;margin-top:24px}#production .panel{padding:18px 14px}#production .fp-fields:not(.mm-form-grid){grid-template-columns:1fr 1fr}#production .fp-material-detail{padding:14px 8px;gap:12px}}
 
 /* Material workspace: native content-sized columns, existing palette. */
 #production .fp-material-card{padding:0;overflow:clip;--fp-fine:var(--line2)}
@@ -6887,7 +6902,7 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production[hidden]{display:none!important}
 #production .fp-material-card{padding:0!important}
 #production .fp-fields details>summary{cursor:pointer;color:var(--txt);font-size:14px;font-weight:600}
-#production .fp-fields button{align-self:end;min-height:40px}
+#production .fp-fields button{align-self:end;min-height:var(--control-h)}
 #production .fp-fields input{max-width:100%}
 
 #production .fp-item-refresh{font:500 11px/1.3 var(--f-ui);color:var(--mut);padding:3px 0;min-height:24px;white-space:nowrap}
@@ -10699,6 +10714,12 @@ const pctQ=v=>(Math.round(v*10000)/100).toString(); // descuento por cantidad co
 const r2=v=>v==null?null:Math.round(v*100)/100;
 const pctS=v=>{const x=v*100;return (Math.round(x*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});};
 const sgn=v=>v==null||isNaN(v)?'':v>0?'pos':v<0?'neg':'';
+// Presentation helpers shared by native forms (v1.0.2xx candidate). Decorative EVE type icon: same
+// img.ti mechanism and image server as the ledger; the global error listener hides a failed icon.
+const typeIconUrl=(id,size=64)=>'https://images.evetech.net/types/'+id+'/icon?size='+size;
+const typeIconHtml=id=>Number.isInteger(id)&&id>0?'<img class="ti" data-tid="'+id+'" src="'+typeIconUrl(id)+'" alt="" width="24" height="24" referrerpolicy="no-referrer">':'';
+// Display-only: drops binary noise (16.869999999999997 -> 16.87) without touching the stored value.
+const cleanDecimal=(v,max=4)=>v==null||!Number.isFinite(+v)?'':String(+(+v).toFixed(max));
 function setText(el,t,cls){el.textContent=t;if(cls!==undefined)el.className=cls;}
 function status(id,msg,cls){const s=$(id);s.textContent=msg;s.className='status'+(cls?' '+cls:'');}
 // v1.0.51: el resumen de Listado de Items Registrados funciona como botón: Ver los N items ▾ / Ocultar los items ▴
@@ -18501,8 +18522,8 @@ const ProductionUI=(()=>{
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=(n,withUnit=true)=>!Number.isFinite(n)?'—':`<span data-value="${n}" class="fp-money ${n>0?'pos':n<0?'neg':''}">${n<0?'−':''}${num(Math.abs(n),!withUnit&&Number.isInteger(n)?0:2)}${withUnit?' ISK':''}</span>`;
  const quantity=(value,label)=>value==null||typeof value==='number'&&!Number.isFinite(value)?'—':`<span class="fp-value fp-quantity" data-copy="${escape(value)}">${label??num(value)}</span>`;
- const input=(key,label,step=1)=>`<label>${label}<input data-state="${key}" type="number" min="0" step="${step}" value="${state[key]??''}"></label>`;
- const pick=(key,label,options)=>`<label>${label}<select data-state="${key}" ${state.facility==='station'&&['rigM','rigT'].includes(key)?'disabled':''}>${options.map(([v,l])=>`<option value="${v}" ${String(state[key])===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>`;
+ const input=(key,label,step=1,show,cls='')=>`<label${cls?` class="${cls}"`:''}>${label}<input data-state="${key}" type="number" min="0" step="${step}" value="${show?show(state[key]):state[key]??''}"></label>`;
+ const pick=(key,label,options,cls='')=>`<label${cls?` class="${cls}"`:''}>${label}<select data-state="${key}" ${state.facility==='station'&&['rigM','rigT'].includes(key)?'disabled':''}>${options.map(([v,l])=>`<option value="${v}" ${String(state[key])===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>`;
  function calculate(plan=state){
   const fuel=fuels.find(f=>f.id===plan.fuel);
   try{
@@ -18677,7 +18698,7 @@ const ProductionUI=(()=>{
    ${renderMaterialSources(modes)}
    <div class="fp-table-scroll" role="region" aria-label="${t('ready')}" tabindex="0">
    <table class="fp-material-table" aria-label="${t('ready')}"><colgroup><col><col><col><col></colgroup><colgroup><col><col></colgroup><colgroup><col><col></colgroup><thead><tr>${['labelMaterial','required','owned','missing'].map(key=>`<th scope="col" rowspan="2">${t(key)}</th>`).join('')}${modeHead}</tr><tr>${modeColumns}</tr></thead>
-   ${m.rows.map((r,i)=>`<tbody class="fp-material" data-id="${r.id}" data-open="${expanded.has(String(r.id))}"><tr class="fp-material-row"><td><button type="button" class="fp-material-toggle" data-material-toggle="${r.id}" aria-expanded="${expanded.has(String(r.id))}" aria-controls="fp-detail-${r.id}" title="${t('labelPriceAndShipping')}">${escape(r.name)}</button></td>
+   ${m.rows.map((r,i)=>`<tbody class="fp-material" data-id="${r.id}" data-open="${expanded.has(String(r.id))}"><tr class="fp-material-row"><td><span class="mm-type-label">${typeIconHtml(r.id)}<button type="button" class="fp-material-toggle" data-material-toggle="${r.id}" aria-expanded="${expanded.has(String(r.id))}" aria-controls="fp-detail-${r.id}" title="${t('labelPriceAndShipping')}">${escape(r.name)}</button></span></td>
    <td class="fp-required-cell"><div class="fp-required-editor">${quantity(r.required)}<button type="button" class="fp-complete" data-complete="${r.id}" ${r.owned>=r.required?'disabled':''} title="${t('completeHint')}" aria-label="${t('completeStock')} · ${escape(r.name)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h12m-4-4 4 4-4 4M20 5v14"/></svg></button></div></td><td class="fp-owned-cell"><div class="fp-owned-editor"><input data-material="owned" data-id="${r.id}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${stockUncertain(r.id)&&!r.owned?'':num(r.owned)}" placeholder="${stockUncertain(r.id)?'—':''}" aria-label="${t('stock')} · ${escape(r.name)}${stockUncertain(r.id)?' · '+t('inventoryPartial'):''}"></div></td><td>${stockUncertain(r.id)&&r.missing?'—':quantity(r.missing)}</td>${modes.map(({estimate})=>`<td class="fp-method-start">${stockUncertain(r.id)&&r.missing?'—':debit(estimate.rows[i]?.cost,false)}</td><td class="fp-method-unit">${money(estimate.rows[i]?.price,false)}</td>`).join('')}</tr>
    <tr class="fp-material-extra" id="fp-detail-${r.id}" ${expanded.has(String(r.id))?'':'hidden'}><td colspan="8"><div class="fp-material-detail">
    <div class="fp-detail-field"><span class="fp-detail-label">${t('labelQuantity')}:</span><div class="fp-detail-value">${quantity(r.used)}</div></div>
@@ -18753,17 +18774,19 @@ const ProductionUI=(()=>{
   const focus=active?.matches('input,select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,value:active.value}:null;
   const tableScroll=root.querySelector('.fp-table-scroll')?.scrollLeft;
   const m=calculate(),modes=purchaseModes(),dt=(m.seconds||0)/3600,hours=Math.floor(dt),mins=Math.floor(((m.seconds||0)%3600)/60);
+  // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
+  const loadedIcons=new Map([...root.querySelectorAll('.mm-type-label>img.ti')].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
   root.innerHTML=`<header class="fp-heading"><h2>${t('title')}</h2></header>
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${['plan','materials','result'].map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
    ${pick('kind',t('kind'),[['BPO',t('labelOriginalBpo')],['BPC',t('labelCopyBpc')]])}${input('me','ME %')}${input('te','TE %')}
    ${input('jobs',t('jobs'))}${input('runs',t('runs'))}${input('slots',t('slots'))}${state.kind==='BPC'?`<div class="fp-wide">${input('available',t('available'))}</div>`:''}
-   <div class="fp-wide">${pick('facility',t('facility'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']])}</div><details id="fp-industry-profile" class="fp-wide fp-rule" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields" style="margin-top:16px">
-   ${pick('security',t('security'),[['high',t('high')],['low',t('low')],['null',t('null')]])}
-   ${pick('rigM',t(['azbel','sotiyo'].includes(state.facility)?'rigCombined':'rigM'),[[0,t('noRig')],[1,'T1'],[2,'T2']])}${['azbel','sotiyo'].includes(state.facility)?'':pick('rigT',t('rigT'),[[0,t('noRig')],[1,'T1'],[2,'T2']])}
-   ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
-   ${input('systemId',t('systemId'))}<button type="button" class="ghost" data-production-system>${t('systemLoad')}</button>${input('index',t('index'),.01)}
+   <div class="fp-wide">${pick('facility',t('facility'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']])}</div><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
+   ${pick('security',t('security'),[['high',t('high')],['low',t('low')],['null',t('null')]],'mm-form-solo')}
+   ${pick('rigM',t(['azbel','sotiyo'].includes(state.facility)?'rigCombined':'rigM'),[[0,t('noRig')],[1,'T1'],[2,'T2']],['azbel','sotiyo'].includes(state.facility)?'mm-form-span2':'')}${['azbel','sotiyo'].includes(state.facility)?'':pick('rigT',t('rigT'),[[0,t('noRig')],[1,'T1'],[2,'T2']])}
+   ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
+   ${input('systemId',t('systemId'))}${input('index',t('index'),'any',cleanDecimal)}<button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
    ${input('facilityTax',t('facilityTax'),.01)}${input('sccTax',t('sccTax'),.01)}${input('alphaTax',t('alphaTax'),.01)}${input('regionTax',t('regionTax'),.01)}
    ${input('install',t('install'),.01)}${input('outbound',t('outbound'),.01)}<p class="fp-note fp-wide">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p></div></details></div><p class="fp-note">${t('profileNote')}</p>${m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
    <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,m.perJobSeconds==null?'—':num(m.perJobSeconds/3600,2)+' h')}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid?quantity(`${hours} h ${mins} min`,`${hours} h ${mins} min`):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button></section></div></section>
@@ -18773,6 +18796,7 @@ const ProductionUI=(()=>{
    <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
    <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
    <section class="panel"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>`;
+  root.querySelectorAll('.mm-type-label>img.ti').forEach(i=>{const old=loadedIcons.get(i.dataset.tid);if(old)i.replaceWith(old);});
   root.querySelectorAll('.fp-money').forEach(span=>{const b=copyBtn(Number(span.dataset.value),span.textContent);b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-value').forEach(span=>{const b=copyBtn(span.dataset.copy,span.textContent);b.classList.remove('cp-n','isk-pos','isk-neg');b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-budget .fp-copy,.fp-result-metrics .fp-money .fp-copy,.fp-profit-value .fp-copy').forEach(copy=>{
