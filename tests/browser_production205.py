@@ -441,12 +441,20 @@ class ProductionTests(unittest.TestCase):
   row.locator('.fp-material-toggle').click();self.assertNotEqual(state(),before)
   row.locator('.fp-material-toggle').click();self.assertEqual(state(),before)
   row.locator('.fp-material-toggle').focus();self.p.keyboard.press('Enter');self.assertNotEqual(state(),before)
+  # Same state in both themes: capture Materiales (same facility, quantities and drawers) for Dark and Light first,
+  # and only then switch to Plan/Azbel. Unique names (-r1) so no stale image is reviewed.
+  self.p.evaluate('()=>{ProductionUI.state.facility="station";ProductionUI.setExpanded([]);ProductionUI.setTab("materials")}')
+  seen={}
   for light in [False,True]:
    self.set_theme_lang('es',light)
-   self.p.evaluate('()=>{ProductionUI.setExpanded([]);ProductionUI.setTab("materials")}')
-   self.p.locator('#fp-materials').screenshot(path=str(GRID_OUT/f'materials-icons-es-1440-{"light" if light else "dark"}.png'))
-   self.p.evaluate('()=>ProductionUI.setTab("plan")');self.open_profile('azbel')
-   self.p.locator('#fp-plan').screenshot(path=str(GRID_OUT/f'plan-azbel-es-1440-{"light" if light else "dark"}.png'))
+   self.p.evaluate('()=>ProductionUI.setTab("materials")')
+   seen[light]=self.p.evaluate('()=>({facility:ProductionUI.state.facility,text:document.querySelector("#fp-materials").innerText,open:[...document.querySelectorAll("#fp-materials .fp-material")].map(r=>r.dataset.open)})')
+   self.p.locator('#fp-materials').screenshot(path=str(GRID_OUT/f'materials-icons-es-1440-{"light" if light else "dark"}-r1.png'))
+  self.assertEqual(seen[False],seen[True],'Materiales: same facility, quantities and drawers in Dark and Light')
+  for light in [False,True]:
+   self.set_theme_lang('es',light)
+   self.open_profile('azbel')
+   self.p.locator('#fp-plan').screenshot(path=str(GRID_OUT/f'plan-azbel-es-1440-{"light" if light else "dark"}-r1.png'))
  def test_material_icons_load_error_keeps_layout(self):
   self.p.route('https://images.evetech.net/types/*/icon*',self.icon_route)
   self.p.goto((ROOT/'index.html').as_uri());self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
