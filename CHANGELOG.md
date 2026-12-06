@@ -8,6 +8,7 @@ Entra en el sitio publicado (build normal):
 - Habilidades: el botón «Copiar Fitting» vuelve a copiar el fitting (antes copiaba el plan mínimo).
 - Refinado (D2): `yieldOf` acepta un perfil opcional; sin perfil es idéntico a main.
 - Textos (D7): se conserva el texto de main; las 45 claves dudosas quedan para revisión del propietario.
+- Producción › Fuel Blocks (FB-SEC-01, candidata local): cada material de la tabla de Materiales muestra su icono oficial (decorativo, fuera del botón del nombre); el perfil industrial usa una rejilla simétrica con controles de 40 px y botones «Usar habilidades ESI» / «Consultar sistema» en la tercera columna de su fila (a ancho completo tras su pareja con menos de 580 px); «Índice industrial %» deja de mostrar ruido binario. Sin cambios de fórmulas, ESI/SSO ni persistencia.
 
 Solo en el build local `--omega-local` (D5), nunca publicado: candidata Plan Omega (15 módulos de dominio, navegación y vista de producto, 263 claves `omega.product.*`), con su aviso de retención ESI (D13: guardar un perfil o escenario ESI conserva ID, niveles y SP en el navegador y en el respaldo exportado). El sitio publicado no lleva su código ejecutable; solo reglas CSS `.omega-product*` inertes.
 

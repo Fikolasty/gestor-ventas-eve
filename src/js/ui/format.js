@@ -48,3 +48,9 @@ const pctQ=v=>(Math.round(v*10000)/100).toString(); // descuento por cantidad co
 const r2=v=>v==null?null:Math.round(v*100)/100;
 const pctS=v=>{const x=v*100;return (Math.round(x*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});};
 const sgn=v=>v==null||isNaN(v)?'':v>0?'pos':v<0?'neg':'';
+// Presentation helpers shared by native forms (v1.0.2xx candidate). Decorative EVE type icon: same
+// img.ti mechanism and image server as the ledger; the global error listener hides a failed icon.
+const typeIconUrl=(id,size=64)=>'https://images.evetech.net/types/'+id+'/icon?size='+size;
+const typeIconHtml=id=>Number.isInteger(id)&&id>0?'<img class="ti" data-tid="'+id+'" src="'+typeIconUrl(id)+'" alt="" width="24" height="24" referrerpolicy="no-referrer">':'';
+// Display-only: drops binary noise (16.869999999999997 -> 16.87) without touching the stored value.
+const cleanDecimal=(v,max=4)=>v==null||!Number.isFinite(+v)?'':String(+(+v).toFixed(max));

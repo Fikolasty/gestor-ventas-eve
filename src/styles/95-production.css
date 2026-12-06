@@ -11,9 +11,9 @@
 #production .fp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 #production .panel{padding:22px;border-radius:11px;background:var(--glass,var(--surface-card));border:1px solid var(--line2);box-shadow:none;margin:0;min-width:0}
 #production .fp-panel-title{font-size:15px;letter-spacing:.025em;margin-bottom:20px}
-#production .fp-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
+#production .fp-fields:not(.mm-form-grid){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
 #production label{font-size:13px;line-height:1.35;color:var(--mut);min-width:0}
-#production label>input,#production label>select{margin-top:7px;min-height:40px;font-size:14px}
+#production label>input,#production label>select{margin-top:var(--control-gap);min-height:var(--control-h);font-size:var(--control-fs)}
 #production .fp-wide{grid-column:1/-1}
 #production .fp-note{font-size:13px;line-height:1.5;color:var(--mut);margin-top:16px}
 #production .fp-overview{display:grid;grid-template-columns:1fr 1fr;gap:24px 16px}
@@ -52,7 +52,7 @@
 html.light #production .panel{background:var(--glass,rgba(251,249,245,.95));border-color:var(--line2)}
 html.light #production input,html.light #production select{background:var(--surface-card);color:var(--txt);border-color:var(--line2)}
 @media(max-width:760px){#production .fp-grid{grid-template-columns:1fr}#production .fp-kpis{grid-template-columns:1fr;gap:16px}#production .fp-kpis>div{padding:0;border:0}#production .fp-material-detail{grid-template-columns:1fr 1fr}}
-@media(max-width:520px){#production{padding:0 12px;margin-top:24px}#production .panel{padding:18px 14px}#production .fp-fields{grid-template-columns:1fr 1fr}#production .fp-material-detail{padding:14px 8px;gap:12px}}
+@media(max-width:520px){#production{padding:0 12px;margin-top:24px}#production .panel{padding:18px 14px}#production .fp-fields:not(.mm-form-grid){grid-template-columns:1fr 1fr}#production .fp-material-detail{padding:14px 8px;gap:12px}}
 
 /* Material workspace: native content-sized columns, existing palette. */
 #production .fp-material-card{padding:0;overflow:clip;--fp-fine:var(--line2)}
@@ -160,7 +160,7 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production[hidden]{display:none!important}
 #production .fp-material-card{padding:0!important}
 #production .fp-fields details>summary{cursor:pointer;color:var(--txt);font-size:14px;font-weight:600}
-#production .fp-fields button{align-self:end;min-height:40px}
+#production .fp-fields button{align-self:end;min-height:var(--control-h)}
 #production .fp-fields input{max-width:100%}
 
 #production .fp-item-refresh{font:500 11px/1.3 var(--f-ui);color:var(--mut);padding:3px 0;min-height:24px;white-space:nowrap}

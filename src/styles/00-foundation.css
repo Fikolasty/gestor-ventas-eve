@@ -15,6 +15,7 @@
   --f-ui:"Anthropic Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --f-serif:"Anthropic Serif","Tiempos Text",Copernicus,ui-serif,Georgia,Cambria,"Times New Roman",serif;
   --r-lg:18px; --r-md:12px; --r-sm:8px;
+  --control-h:40px; --control-fs:14px; --control-gap:7px; /* shared form controls: height, type size, label-to-field gap */
 }
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}

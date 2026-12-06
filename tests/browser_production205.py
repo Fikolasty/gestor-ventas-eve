@@ -1,12 +1,47 @@
 """Production native UI and shared ESI integration; synthetic prices only."""
-import json,pathlib,unittest
+import json,pathlib,struct,unittest,zlib
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/'.qa-audit/production-stock-picker-result-r1'
+GRID_OUT=ROOT/'.qa-audit/production-profile-grid-icons'
+def _png64():
+ # Valid 64x64 RGBA PNG (solid warm grey) built in code so the fixture needs no binary constant.
+ def chunk(tag,data):return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
+ raw=b''.join(b'\x00'+b'\x7a\x6e\x62\xff'*64 for _ in range(64))
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',64,64,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+PNG64=_png64()
+# Lote grid measured on the base commit (profile closed): [width,[x,width,row] per cell]. Only x/width/row are
+# font independent; heights and y depend on the platform fallback font, so they are not pinned.
+LOTE_BASE={'BPO-1440':[603,[[0,603,0],[0,190,1],[206,190,1],[412,190,1],[0,190,2],[206,190,2],[412,190,2],[0,603,3]]],
+ 'BPO-390':[313,[[0,313,0],[0,148,1],[164,148,1],[0,148,2],[164,148,2],[0,148,3],[164,148,3],[0,313,4]]],
+ 'BPC-1440':[603,[[0,603,0],[0,190,1],[206,190,1],[412,190,1],[0,190,2],[206,190,2],[412,190,2],[0,603,3],[0,603,4]]],
+ 'BPC-390':[313,[[0,313,0],[0,148,1],[164,148,1],[0,148,2],[164,148,2],[0,148,3],[164,148,3],[0,313,4],[0,313,5]]]}
+PROFILE_JS='''()=>{
+ const profile=document.querySelector('#fp-industry-profile'),grid=profile.querySelector('.mm-form-grid'),g=grid.getBoundingClientRect();
+ const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+ const cells=[...grid.children].filter(e=>e.tagName!=='P').map(e=>{
+  const c=e.matches('input,select,button')?e:e.querySelector('input,select'),r=e.getBoundingClientRect(),cr=c.getBoundingClientRect();
+  return {el:e,ctl:c,cell:r,control:cr,isButton:e.tagName==='BUTTON',key:e.dataset.productionSystem!==undefined?'system':e.dataset.productionSkills!==undefined?'skills':c.dataset.state};
+ });
+ const rows=[];
+ cells.forEach(c=>{const row=rows.find(x=>Math.abs(x.bottom-c.control.bottom)<1);row?row.cells.push(c):rows.push({bottom:c.control.bottom,cells:[c]});});
+ return {cols,gridW:g.width,containerW:profile.getBoundingClientRect().width,scrollOk:document.documentElement.scrollWidth<=innerWidth+1,
+  rows:rows.map(row=>{
+   const sorted=row.cells.slice().sort((a,b)=>a.cell.left-b.cell.left);
+   return {keys:sorted.map(c=>c.key),
+    first:sorted[0].cell.left-g.left,last:g.right-sorted.at(-1).cell.right,
+    gaps:sorted.slice(1).map((c,i)=>c.cell.left-sorted[i].cell.right),
+    bottoms:sorted.map(c=>c.control.bottom)};
+  }),
+  controls:cells.map(c=>({key:c.key,h:c.control.height,fs:getComputedStyle(c.ctl).fontSize,isButton:c.isButton,bottom:c.control.bottom,top:c.control.top,
+   left:c.cell.left-g.left,width:c.cell.width,
+   fit:c.isButton?(()=>{const b=c.el,range=document.createRange();range.selectNodeContents(b);const t=range.getBoundingClientRect(),r=b.getBoundingClientRect();
+    return {scroll:b.scrollWidth<=b.clientWidth,text:b.textContent.trim(),inside:t.left>=r.left-.5&&t.right<=r.right+.5,ellipsis:getComputedStyle(b).textOverflow,title:b.getAttribute('title')};})():null}))};
+}'''
 class ProductionTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.pw=sync_playwright().start();cls.browser=cls.pw.chromium.launch();OUT.mkdir(parents=True,exist_ok=True)
+  cls.pw=sync_playwright().start();cls.browser=cls.pw.chromium.launch();OUT.mkdir(parents=True,exist_ok=True);GRID_OUT.mkdir(parents=True,exist_ok=True)
  @classmethod
  def tearDownClass(cls):cls.browser.close();cls.pw.stop()
  def setUp(self):
@@ -282,3 +317,163 @@ class ProductionTests(unittest.TestCase):
      if width==1440 and lang=='es':self.p.screenshot(path=str(OUT/f'profile206-open-es-1440-{"light" if light else "dark"}.png'),full_page=True)
      profile.locator('summary').click();self.p.evaluate('()=>ProductionUI.render()')
      self.assertFalse(profile.evaluate('(e)=>e.open'))
+
+ # ---------- FB-SEC-01: rejilla simétrica del perfil, iconos de material e índice limpio ----------
+ def open_profile(self,facility='station'):
+  self.p.evaluate('f=>{ProductionUI.state.facility=f;ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true}',facility)
+ def set_theme_lang(self,lang,light):
+  self.p.evaluate('x=>{setLang(x.lang);document.documentElement.classList.toggle("light",x.light)}',{'lang':lang,'light':light})
+ def check_profile(self,label,cols_expected=None):
+  info=self.p.evaluate(PROFILE_JS)
+  self.assertTrue(info['scrollOk'],(label,'horizontal scroll'))
+  if cols_expected is None:cols_expected=3 if info['containerW']>580 else 2
+  self.assertEqual(info['cols'],cols_expected,(label,info['containerW']))
+  for row in info['rows']:
+   self.assertLessEqual(abs(row['first']),1,(label,'row start',row))
+   self.assertLessEqual(abs(row['last']),1,(label,'row end: incomplete row',row))
+   for gap in row['gaps']:self.assertLessEqual(abs(gap-16),1,(label,'row gap',row))
+  for c in info['controls']:
+   self.assertLessEqual(abs(c['h']-40),.5,(label,'control height',c['key'],c['h']))
+  self.assertEqual({c['fs'] for c in info['controls']},{'14px'},(label,'font size'))
+  names={'skills':self.p.evaluate('()=>tx("production.syncSkills")'),'system':self.p.evaluate('()=>tx("production.systemLoad")')}
+  for c in info['controls']:
+   if not c['isButton']:continue
+   fit=c['fit']
+   self.assertTrue(fit['scroll'],(label,'button text clipped',c['key'],fit))
+   self.assertTrue(fit['inside'],(label,'button text outside its box',c['key'],fit))
+   # The legacy DOM translator capitalizes 'Skills' in EN (base behaviour, not part of this change): compare case-insensitively.
+   self.assertEqual(fit['text'].lower(),names[c['key']].lower(),(label,c['key']))
+   self.assertNotEqual(fit['ellipsis'],'ellipsis',(label,c['key']))
+   self.assertIsNone(fit['title'],(label,c['key']))
+  if info['cols']==3:
+   for row in info['rows']:
+    if 'skills' in row['keys']:self.assertEqual(row['keys'],['industry','advanced','skills'],(label,row))
+    if 'system' in row['keys']:self.assertEqual(row['keys'],['systemId','index','system'],(label,row))
+    self.assertLessEqual(max(row['bottoms'])-min(row['bottoms']),.5,(label,'row bottoms',row))
+  else:
+   byk={c['key']:c for c in info['controls']}
+   for c in info['controls']:
+    if c['isButton']:self.assertLessEqual(abs(c['width']-info['gridW']),1,(label,'button full width',c['key']))
+   order=[c['key'] for c in info['controls']]
+   for button,pair in (('skills',['industry','advanced']),('system',['systemId','index'])):
+    i=order.index(button);self.assertEqual(order[i-2:i],pair,(label,'pair before button'))
+    self.assertGreater(byk[button]['top'],max(byk[k]['bottom'] for k in pair),(label,'button below its pair'))
+  return info
+ def test_profile_grid_alignment_and_copy(self):
+  self.show();self.fixture()
+  for facility in ['station','raitaru','azbel']:
+   for lang in ['es','en']:
+    for light in [False,True]:
+     self.set_theme_lang(lang,light);self.open_profile(facility)
+     for width in [1440,980,630,390]:
+      self.p.set_viewport_size({'width':width,'height':1100});self.open_profile(facility)
+      self.check_profile((facility,lang,light,width))
+      if width==1440 and lang=='es' and facility in('raitaru','azbel'):
+       self.p.screenshot(path=str(GRID_OUT/f'profile-{facility}-es-1440-{"light" if light else "dark"}.png'),full_page=True)
+     self.p.set_viewport_size({'width':1440,'height':1100});self.open_profile(facility)
+     for forced,cols in [(581,3),(579,2)]:
+      self.p.evaluate('w=>{document.querySelector("#fp-industry-profile").style.width=w+"px"}',forced)
+      self.check_profile((facility,lang,light,'forced',forced),cols)
+     self.p.evaluate('()=>{document.querySelector("#fp-industry-profile").style.width=""}')
+ def test_profile_buttons_keyboard_and_activation(self):
+  base=(ROOT/'index.html').as_uri()
+  for lang in ['es','en']:
+   for light in [False,True]:
+    for forced in [581,579]:
+     self.p.goto(base);self.show();self.fixture()
+     requests=[];self.p.on('request',lambda r,acc=requests:acc.append(r.url))
+     self.set_theme_lang(lang,light);self.open_profile('station')
+     self.p.evaluate('w=>{document.querySelector("#fp-industry-profile").style.width=w+"px"}',forced)
+     label=(lang,light,forced)
+     self.p.locator('[data-state="advanced"]').focus();self.p.keyboard.press('Tab')
+     self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-production-skills]")'),label)
+     self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
+     self.p.keyboard.press('Space')
+     self.assertEqual(self.p.locator('#fp-industry-profile [role=status]').inner_text().lower(),self.p.evaluate('()=>tx("production.noSkills")').lower(),label)
+     self.p.locator('[data-state="index"]').focus();self.p.keyboard.press('Tab')
+     self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-production-system]")'),label)
+     self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
+     before=len([u for u in requests if '/industry/systems/' in u])
+     self.p.keyboard.press('Enter')
+     self.p.wait_for_function('()=>ProductionUI.state.index===5')
+     self.assertEqual(len([u for u in requests if '/industry/systems/' in u])-before,1,label)
+ def icon_route(self,route):
+  route.fulfill(status=200,content_type='image/png',body=PNG64)
+ def test_material_icons_visible_and_index_format(self):
+  value={'v':.1687}
+  def systems(route):
+   route.fulfill(json=[{'solar_system_id':30000142,'cost_indices':[{'activity':'manufacturing','cost_index':value['v']}]}])
+  self.p.route('https://images.evetech.net/types/*/icon*',self.icon_route)
+  self.p.route('**/industry/systems/**',systems)
+  self.show();self.fixture();self.open_profile('station')
+  self.p.locator('[data-production-system]').click()
+  self.p.wait_for_function('()=>ProductionUI.state.index!==null')
+  field=self.p.locator('[data-state="index"]')
+  self.assertEqual(field.input_value(),'16.87');self.assertTrue(field.evaluate('e=>e.checkValidity()'))
+  self.assertTrue(self.p.evaluate('()=>Math.abs(ProductionUI.state.index-.1687*100)<1e-12'))
+  self.assertTrue(self.p.evaluate('()=>ProductionUI.state.index!==16.87'),'state keeps the original ESI value')
+  field.fill('7.125');field.press('Tab');self.p.evaluate('()=>ProductionUI.render()')
+  self.assertEqual(self.p.locator('[data-state="index"]').input_value(),'7.125')
+  install=self.p.locator('[data-state="install"]');install.fill('12345678901.23');install.press('Tab');self.p.evaluate('()=>ProductionUI.render()')
+  self.assertEqual(self.p.locator('[data-state="install"]').input_value(),'12345678901.23')
+  value['v']=.012345
+  self.p.goto((ROOT/'index.html').as_uri());self.show();self.fixture();self.open_profile('station')
+  self.p.locator('[data-production-system]').click();self.p.wait_for_function('()=>ProductionUI.state.index!==null')
+  self.assertEqual(self.p.locator('[data-state="index"]').input_value(),'1.2345')
+  self.assertTrue(self.p.locator('[data-state="index"]').evaluate('e=>e.checkValidity()'))
+  self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.p.wait_for_function('()=>[...document.querySelectorAll(".mm-type-label>img.ti")].every(i=>i.complete&&i.naturalWidth>0)')
+  info=self.p.evaluate('''()=>[...document.querySelectorAll('#fp-materials .fp-material')].map(row=>{
+   const img=row.querySelector('.mm-type-label>img.ti'),r=img.getBoundingClientRect();
+   return {id:row.dataset.id,tid:img.dataset.tid,w:r.width,h:r.height,ok:img.complete&&img.naturalWidth>0,vis:getComputedStyle(img).visibility,insideButton:!!img.closest('button')};})''')
+  self.assertEqual(len(info),9)
+  for item in info:
+   self.assertEqual(item['tid'],item['id']);self.assertEqual((item['w'],item['h']),(24,24));self.assertTrue(item['ok']);self.assertEqual(item['vis'],'visible');self.assertFalse(item['insideButton'])
+  stable=self.p.evaluate('''()=>{
+   const x0=document.querySelector('.fp-material-toggle').getBoundingClientRect().x;
+   const f=document.querySelector('[data-material=owned][data-id="44"]');f.focus();f.value='7000';f.dispatchEvent(new Event('input',{bubbles:true}));
+   const imgs=[...document.querySelectorAll('.mm-type-label>img.ti')];
+   return {n:imgs.length,ok:imgs.every(i=>i.complete&&i.naturalWidth>0),dx:Math.abs(document.querySelector('.fp-material-toggle').getBoundingClientRect().x-x0)};}''')
+  self.assertEqual(stable['n'],9);self.assertTrue(stable['ok'],'icons must be painted in the same frame after a re-render');self.assertLess(stable['dx'],.5)
+  row=self.p.locator('.fp-material[data-id="44"]')
+  state=lambda:(row.get_attribute('data-open'),row.locator('.fp-material-toggle').get_attribute('aria-expanded'))
+  before=state();row.locator('img.ti').click();self.assertEqual(state(),before)
+  row.locator('.fp-material-toggle').click();self.assertNotEqual(state(),before)
+  row.locator('.fp-material-toggle').click();self.assertEqual(state(),before)
+  row.locator('.fp-material-toggle').focus();self.p.keyboard.press('Enter');self.assertNotEqual(state(),before)
+  for light in [False,True]:
+   self.set_theme_lang('es',light)
+   self.p.evaluate('()=>{ProductionUI.setExpanded([]);ProductionUI.setTab("materials")}')
+   self.p.locator('#fp-materials').screenshot(path=str(GRID_OUT/f'materials-icons-es-1440-{"light" if light else "dark"}.png'))
+   self.p.evaluate('()=>ProductionUI.setTab("plan")');self.open_profile('azbel')
+   self.p.locator('#fp-plan').screenshot(path=str(GRID_OUT/f'plan-azbel-es-1440-{"light" if light else "dark"}.png'))
+ def test_material_icons_load_error_keeps_layout(self):
+  self.p.route('https://images.evetech.net/types/*/icon*',self.icon_route)
+  self.p.goto((ROOT/'index.html').as_uri());self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.p.wait_for_function('()=>[...document.querySelectorAll(".mm-type-label>img.ti")].every(i=>i.complete&&i.naturalWidth>0)')
+  loaded=self.p.evaluate('()=>[...document.querySelectorAll(".fp-material-toggle")].map(b=>b.getBoundingClientRect().x)')
+  self.p.unroute('https://images.evetech.net/types/*/icon*')
+  self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.abort())
+  self.p.goto((ROOT/'index.html').as_uri());self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  self.p.wait_for_function('()=>[...document.querySelectorAll(".mm-type-label>img.ti")].every(i=>i.style.visibility==="hidden")')
+  info=self.p.evaluate('''()=>[...document.querySelectorAll('.mm-type-label')].map(l=>{const i=l.querySelector('img.ti').getBoundingClientRect();return {w:i.width,h:i.height,x:l.querySelector('.fp-material-toggle').getBoundingClientRect().x}})''')
+  self.assertEqual(len(info),9)
+  for item,x in zip(info,loaded):
+   self.assertEqual((item['w'],item['h']),(24,24));self.assertLessEqual(abs(item['x']-x),.5)
+ def test_lote_panel_geometry_is_unchanged(self):
+  self.show()
+  for kind in ['BPO','BPC']:
+   for width in [1440,390]:
+    for light in [False,True]:
+     self.p.set_viewport_size({'width':width,'height':1100})
+     self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x.light);ProductionUI.state.kind=x.kind;ProductionUI.render()}',{'light':light,'kind':kind})
+     got=self.p.evaluate('''()=>{const g=document.querySelector('#fp-plan .panel:first-child > .fp-fields'),gr=g.getBoundingClientRect();
+      const cells=[...g.children].filter(e=>e.id!=='fp-industry-profile').map(e=>e.getBoundingClientRect());
+      const ys=[...new Set(cells.map(r=>Math.round(r.y*2)/2))].sort((a,b)=>a-b);
+      return {grid:gr.width,cells:cells.map(r=>[Math.round(r.x-gr.x),Math.round(r.width),ys.indexOf(Math.round(r.y*2)/2)])}}''')
+     expected=LOTE_BASE[f'{kind}-{width}']
+     self.assertLessEqual(abs(got['grid']-expected[0]),1,(kind,width,light))
+     self.assertEqual(len(got['cells']),len(expected[1]),(kind,width,light))
+     for cell,base in zip(got['cells'],expected[1]):
+      self.assertLessEqual(abs(cell[0]-base[0])+abs(cell[1]-base[1]),2,(kind,width,light,cell,base));self.assertEqual(cell[2],base[2],(kind,width,light))
+     self.assertEqual(self.p.locator('#fp-plan .panel:first-child > .fp-fields.mm-form-grid').count(),0)
