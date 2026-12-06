@@ -12,7 +12,7 @@ Diseñador (Claude Opus 5.5 High) escribe `DISENO.md` y propone el tamaño. **S*
 
 Topes fijos: una sola revisión del diseño, máximo **2 rondas** de revisión del diff (solo se corrigen P0/P1; P2/P3 van a `docs/INTEGRATION_PENDING.md`) y 3 intentos de gates. Si la ronda 2 encuentra P0/P1, el implementador hace **un último arreglo** (prueba primero) **sin tercera revisión**; `PROPUESTA.md` lo marca en la cabecera como «Último arreglo sin revisión independiente» y lista lo arreglado. Solo si ese arreglo no pasa sus pruebas o los gates, la cadena **para** y te deja un párrafo con la decisión: arreglar (`CAMBIA`), aceptar riesgo (`APRUEBA <slug> riesgo`) o abandonar (`ABANDONA <slug>`).
 
-Si Codex no está disponible (cuota o error), la etapa se **pausa** y te avisa; nunca se sustituye por un revisor Claude. Respondes `reanudar <slug>` cuando vuelva, o `CONTINUA SIN CODEX <slug>` bajo tu responsabilidad (queda anotado en `estado.json` y en `PROPUESTA.md`). S nunca usa Codex. Nada se publica sin `APRUEBA`: fetch, rebase y gates si main avanzó, push fast-forward de una sola ref con `--no-follow-tags`, `gh run watch` (un reintento de jobs fallidos) y hash de Pages idéntico a `index.html` de main. Ante un fallo para y lo explica; nunca revierte sin tu orden.
+Si Codex no está disponible (cuota o error), la etapa se **pausa** y te avisa; nunca se sustituye por un revisor Claude. Respondes `reanudar <slug>` cuando vuelva, o `CONTINUA SIN CODEX <slug>` bajo tu responsabilidad (queda anotado en `estado.json` y en `PROPUESTA.md`). S nunca usa Codex. Nada se publica sin `APRUEBA`: fetch, rebase y gates si main avanzó, push fast-forward de una sola ref con `--no-follow-tags`, `gh run watch` de los runs del commit que detecta (los busca durante unos 4 min tras el push y vuelve a listar 20 s después de vigilar cada tanda; un run que aparezca más tarde no se vigila) y hash de Pages idéntico a `index.html` de main. Si un run falla, relanza una vez sus jobs fallidos (`gh run rerun --failed`); con `AGENTES_SIN_REINTENTO=1` no relanza nada. Si alguno sigue en rojo, para (etapa `fallo_publicacion`), anota en `PUBLICACION.md` qué workflows fallaron, sin su log (míralo con `gh run view <id> --log-failed`), te avisa y nunca revierte sin tu orden. Si no detecta ningún run, da la tarea por publicada sin comprobar Pages: en ese caso comprueba tú los runs del commit.
 
 ## Estado y otras órdenes
 
@@ -20,7 +20,7 @@ Cada tarea vive en `AGENTES_DIR/<slug>/` (por defecto `~/Backups/agentes/<slug>/
 
 - `estado [slug]` muestra en qué etapa está; `reanudar <slug>` continúa si un proceso se cortó; `tamano <slug> S|M|C` cambia el tamaño antes de la revisión.
 - Los agentes usan `hecho <slug>` y `gates <slug>`; no hace falta que los uses tú.
-- Variables opcionales: `AGENTES_DIR`, `AGENTES_CODEX` (ruta de Codex), `AGENTES_QA` (carpeta con `.qa-deps`/`.qa-browsers`; por defecto el checkout principal, en solo lectura), `AGENTES_BASH`, `AGENTES_ORCA_REPO`, `AGENTES_PAGES_URL`, `AGENTES_SIN_REINTENTO=1` (no relanza jobs fallidos: para y diagnostica).
+- Variables opcionales: `AGENTES_DIR`, `AGENTES_CODEX` (ruta de Codex), `AGENTES_QA` (carpeta con `.qa-deps`/`.qa-browsers`; por defecto el checkout principal, en solo lectura), `AGENTES_BASH`, `AGENTES_ORCA_REPO`, `AGENTES_PAGES_URL`, `AGENTES_SIN_REINTENTO=1` (no relanza jobs fallidos; ver publicación).
 
 ## Pruebas
 

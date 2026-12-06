@@ -1,12 +1,14 @@
 """Pruebas del coordinador (sin red, sin tokens). Ejecutar:
 python -m unittest discover -s tools/agentes -p "test_*.py" -v
 """
+import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -154,6 +156,93 @@ class Ordenes(unittest.TestCase):
         with mock.patch.object(cadena.Cadena, "continua_sin_codex") as sigue,                 mock.patch.object(cadena, "EntornoReal", lambda: None):
             self.assertEqual(cadena.main(["CONTINUA SIN CODEX mi-tarea"]), 0)
             sigue.assert_called_once_with("mi-tarea")
+
+
+class Vigilancia(unittest.TestCase):
+    """Caracteriza la vigilancia de Actions tras el push y el README que la describe (OQ-016)."""
+
+    @staticmethod
+    def _entorno(responder):
+        llamadas = []
+
+        def falso(args, **kw):
+            llamadas.append(list(args))
+            return responder(list(args))
+
+        return llamadas, falso
+
+    def test_sin_reintento_no_relanza(self):
+        def responder(args):
+            if args[1:3] == ["run", "watch"]:
+                return SimpleNamespace(returncode=1, stdout="")
+            return SimpleNamespace(returncode=0, stdout="fallo del job")
+        llamadas, falso = self._entorno(responder)
+        e = cadena.EntornoReal.__new__(cadena.EntornoReal)
+        with mock.patch.dict(os.environ, {"AGENTES_SIN_REINTENTO": "1"}), \
+                mock.patch.object(cadena, "ejecutar", side_effect=falso), \
+                mock.patch.object(cadena.time, "sleep"):
+            informe = e._vigilar(".", [{"databaseId": 7, "workflowName": "Versiones"}])
+        self.assertFalse(any(a[1:3] == ["run", "rerun"] for a in llamadas))
+        self.assertEqual(len(informe), 1)
+        self.assertFalse(informe[0]["ok"])
+        self.assertFalse(informe[0]["reintento"])
+        self.assertTrue(informe[0]["log"])
+
+    def test_por_defecto_un_reintento(self):
+        vigilados = []
+
+        def responder(args):
+            if args[1:3] == ["run", "watch"]:
+                vigilados.append(args)
+                return SimpleNamespace(returncode=1 if len(vigilados) == 1 else 0, stdout="")
+            return SimpleNamespace(returncode=0, stdout="")
+        llamadas, falso = self._entorno(responder)
+        e = cadena.EntornoReal.__new__(cadena.EntornoReal)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("AGENTES_SIN_REINTENTO", None)
+            with mock.patch.object(cadena, "ejecutar", side_effect=falso), \
+                    mock.patch.object(cadena.time, "sleep"):
+                informe = e._vigilar(".", [{"databaseId": 7, "workflowName": "Versiones"}])
+        self.assertEqual(llamadas.count(["gh", "run", "rerun", "7", "--failed"]), 1)
+        self.assertEqual(len(informe), 1)
+        self.assertTrue(informe[0]["reintento"])
+        self.assertTrue(informe[0]["ok"])
+
+    def test_cero_runs_devuelve_vacio(self):
+        llamadas, falso = self._entorno(lambda args: SimpleNamespace(returncode=0, stdout="[]"))
+        e = cadena.EntornoReal.__new__(cadena.EntornoReal)
+        with mock.patch.object(cadena, "ejecutar", side_effect=falso), \
+                mock.patch.object(cadena.time, "sleep"):
+            informe = e.esperar_actions(".", "abc123")
+        self.assertEqual(informe, [])
+        self.assertEqual(sum(1 for a in llamadas if a[1:3] == ["run", "list"]), 24)
+
+    def test_run_tardio_no_se_vigila(self):
+        a = {"databaseId": 1, "workflowName": "Verificacion minera"}
+        b = {"databaseId": 2, "workflowName": "Versiones"}
+        listados = [[a], [a], [a, b]]
+        pedidos = []
+
+        def responder(args):
+            if args[1:3] == ["run", "list"]:
+                pedidos.append(args)
+                return SimpleNamespace(returncode=0, stdout=json.dumps(listados[min(len(pedidos), 3) - 1]))
+            return SimpleNamespace(returncode=0, stdout="")
+        _, falso = self._entorno(responder)
+        e = cadena.EntornoReal.__new__(cadena.EntornoReal)
+        with mock.patch.object(cadena, "ejecutar", side_effect=falso), \
+                mock.patch.object(cadena.time, "sleep"):
+            informe = e.esperar_actions(".", "abc123")
+        self.assertEqual([r["run"] for r in informe], ["1"])
+        self.assertEqual(len(pedidos), 2)
+
+    def test_readme_describe_publicacion(self):
+        lineas = (Path(cadena.__file__).parent / "README.md").read_text(encoding="utf-8").splitlines()
+        publicacion = [l for l in lineas if "gh run watch" in l]
+        self.assertEqual(len(publicacion), 1)
+        for frase in ("AGENTES_SIN_REINTENTO=1", "gh run rerun --failed", "--log-failed", "ningún run"):
+            self.assertIn(frase, publicacion[0])
+        self.assertNotIn("diagnostica", "\n".join(lineas))
 
 
 if __name__ == "__main__":
