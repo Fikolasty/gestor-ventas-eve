@@ -275,3 +275,8 @@ Necesita una decisión del propietario; no es parte de la integración.
 - Paso 09s: correcciones de la revisión D10 de la v5 (§4): recorrido con `INCIERTO`, tag reanudado en el checkout, «Reversión manual» con punta fija, y rama `Fikolasty/publicar-1.0.236-v6`.
 - Paso 09t: reversión automática eliminada por decisión del propietario tras la revisión D10 de la v6, checklist con formato estricto y rama `Fikolasty/publicar-1.0.236-v7` (§4).
 - Paso 09u: permiso del bot comprobado antes de avanzar main, checklist por clases de contenido con bloques fijados y rama `Fikolasty/publicar-1.0.236-v8` (§4).
+
+## Cadena de agentes · publicar-main-herramienta-tools-agentes
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `tools/agentes/cadena.py:755`: Si Codex devuelve `0xC000013A` dos veces, `revisar` captura `SubprocesoInterrumpido` como un error ordinario y vuelve a invocarlo. El proceso puede ejecutarse cuatro veces y acabar registrado como Codex no disponible. Además, `git_bytes` llama directamente a `subprocess.run` y omite el reintento.
