@@ -42,6 +42,7 @@ class EntornoSimulado:
         _sh(self.principal, "commit", "--quiet", "-m", "base")
         _sh(self.principal, "push", "--quiet", "origin", "HEAD:main")
         self.slugs = {}
+        self.cuenta_del_push, self.pushes = "Fikolasty", []
         self.cadena = Cadena(self)
 
     # Orca falso ---------------------------------------------------------------
@@ -119,6 +120,13 @@ class EntornoSimulado:
     def cuenta_github(self):
         return "Fikolasty"
 
+    def cuenta_push(self, worktree):
+        return self.cuenta_del_push
+
+    def push(self, worktree, sha):
+        self.pushes.append(sha)
+        git(worktree, "push", "--quiet", "--no-follow-tags", "origin", f"{sha}:refs/heads/main")
+
     def esperar_actions(self, worktree, sha):
         return [{"run": "1", "workflow": "Rebuild (simulado)", "ok": True, "reintento": False}]
 
@@ -189,11 +197,16 @@ def comprobar(nombre, raiz: Path):
         assert "[P2] ronda 1" in pendientes and "[P3] ronda 2" in pendientes, pendientes
         assert "capturas/antes-dark-1440.png" in propuesta
         e.avanzar_main()
-        gates_antes = e.gates_llamadas
-        c.aprueba(slug, [])
+        gates_antes, origen, cabeza = e.gates_llamadas, e.main_remoto(), git(st["worktree"], "rev-parse", "HEAD")
+        try:
+            c.aprueba(slug, [])
+            raise AssertionError("si main cambió, APRUEBA debe parar")
+        except Error as exc:
+            assert "main cambió, hay que re-revisar" in str(exc), exc
         st = c.leer(slug)
-        assert st["etapa"] == "publicada" and e.gates_llamadas == gates_antes + 1, "rebase debe repetir gates"
-        assert e.main_remoto() == git(st["worktree"], "rev-parse", "HEAD")
+        assert st["etapa"] == "fallo_publicacion" and e.pushes == [], "ni push ni publicada"
+        assert e.gates_llamadas == gates_antes and e.main_remoto() == origen, "sin rebase, sin gates, sin push"
+        assert git(st["worktree"], "rev-parse", "HEAD") == cabeza, "prohibido el rebase automático"
     elif nombre == "C":
         # Ronda 2 con P1: último arreglo SIN tercera revisión; pasa los gates y se entrega marcado.
         assert e.codex_llamadas == ["CRITICA", "REVISION-1-1", "REVISION-1-2"], "nunca una 3.ª revisión"

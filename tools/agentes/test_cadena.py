@@ -244,35 +244,149 @@ class Vigilancia(unittest.TestCase):
             self.assertIn(frase, publicacion[0])
         self.assertNotIn("diagnostica", "\n".join(lineas))
 
-    def test_readme_controles_externos_de_publicacion(self):
-        """OQ-017/OQ-018: SHA fijado e identidad del push se acreditan fuera de cadena.py."""
+    def test_readme_sin_controles_externos_ni_push_manual(self):
+        """CAMBIO-2 punto 1: el README ya no lleva la sección de controles externos ni el push manual."""
         texto = (Path(cadena.__file__).parent / "README.md").read_text(encoding="utf-8")
-        self.assertIn("## Controles fuera de `cadena.py`", texto)
-        seccion = texto.split("## Controles fuera de `cadena.py`", 1)[1].split("\n## ", 1)[0]
-        for frase in ("rev-parse origin/main", "base_sha", "<SHA_revisado>:refs/heads/main",
-                      "rechaza", "credential.helper", "gh auth git-credential",
-                      "Fikolasty"):
-            self.assertIn(frase, seccion)
-        # Una única vía: sin `APRUEBA` (cadena.py rebasa y publica un SHA sin revisión).
-        self.assertIn("rebasa", seccion)
-        self.assertIn("no uses `APRUEBA`", seccion)
-        self.assertNotIn("Si usas `APRUEBA`", seccion)
-        # Orden expresa del propietario y avance condicionado atómicamente a base_sha.
-        self.assertIn("orden expresa", seccion)
-        self.assertIn("--force-with-lease=refs/heads/main:<base_sha>", seccion)
-        self.assertIn("merge-base --is-ancestor", seccion)
-        self.assertIn("revalida", seccion)
+        for fuera in ("Controles fuera de", "push manual", "--force-with-lease", "force-with-lease",
+                      "OQ-017", "OQ-018", "GIT_CONFIG_VALUE"):
+            self.assertNotIn(fuera, texto)
+        # El README describe el comportamiento nuevo de APRUEBA.
+        self.assertNotIn("rebase", texto.lower())
+        self.assertIn("main cambió, hay que re-revisar", texto)
 
-    def test_readme_push_con_gh_funciona_en_powershell_5_1(self):
-        """Revisión 1-2: una variable de entorno vacía se elimina en PowerShell 5.1 (código 128)."""
-        texto = (Path(cadena.__file__).parent / "README.md").read_text(encoding="utf-8")
-        seccion = texto.split("## Controles fuera de `cadena.py`", 1)[1].split("\n## ", 1)[0]
-        self.assertNotIn("GIT_CONFIG_VALUE", seccion)
-        self.assertNotIn("GIT_CONFIG_COUNT", seccion)
-        self.assertIn("-c 'credential.helper='", seccion)
-        self.assertIn("-c 'credential.helper=!gh auth git-credential'", seccion)
-        self.assertIn("gh auth status --hostname github.com", seccion)
-        self.assertIn("git remote get-url origin", seccion)
+
+class Publicacion(unittest.TestCase):
+    """CAMBIO-2 puntos 2-4: APRUEBA para si main avanzó, el push comprueba su cuenta y 0xC000013A se reintenta una vez."""
+
+    def setUp(self):
+        self.raiz = Path(tempfile.mkdtemp(prefix="cadena-pub-"))
+        self.previo = os.environ.get("AGENTES_DIR")
+
+    def tearDown(self):
+        if self.previo is None:
+            os.environ.pop("AGENTES_DIR", None)
+        else:
+            os.environ["AGENTES_DIR"] = self.previo
+        shutil.rmtree(self.raiz, onexc=lambda f, p, _: (os.chmod(p, 0o700), f(p)))
+
+    def test_main_cambio_para_sin_rebase(self):
+        """Punto 2: si main avanzó desde la revisión, APRUEBA para, avisa y no rebasa ni publica."""
+        e, slug = simulacion.correr("S", self.raiz)
+        c = e.cadena
+        antes = c.leer(slug)
+        cabeza = cadena.git(antes["worktree"], "rev-parse", "HEAD")
+        e.avanzar_main()
+        origen, gates = e.main_remoto(), e.gates_llamadas
+        with self.assertRaisesRegex(cadena.Error, "main cambió, hay que re-revisar"):
+            c.aprueba(slug, [])
+        st = c.leer(slug)
+        self.assertEqual(st["etapa"], "fallo_publicacion")
+        self.assertIn("main cambió, hay que re-revisar", st["error"])
+        self.assertEqual(cadena.git(st["worktree"], "rev-parse", "HEAD"), cabeza)   # sin rebase
+        self.assertEqual(st["base_sha"], antes["base_sha"])
+        self.assertEqual(e.main_remoto(), origen)                                    # sin push
+        self.assertEqual(e.gates_llamadas, gates)                                    # sin repetir gates
+        self.assertNotIn("publicado_sha", st)
+        self.assertTrue(any("Publicación detenida" in a for a in e.avisos))          # avisa
+
+    def test_push_comprueba_la_cuenta_que_usa_git(self):
+        """Punto 3: la cuenta del push se verifica con la credencial de git, no solo con gh."""
+        # a) Si git empuja con otra cuenta, PARA antes del push (aunque gh sea Fikolasty).
+        e, slug = simulacion.correr("S", self.raiz)
+        e.cuenta_del_push = "otra-cuenta"
+        origen = e.main_remoto()
+        with self.assertRaisesRegex(cadena.Error, "git empuja como «otra-cuenta»"):
+            e.cadena.aprueba(slug, [])
+        self.assertEqual(e.main_remoto(), origen)
+        self.assertEqual(e.cadena.leer(slug)["etapa"], "fallo_publicacion")
+        self.assertEqual(e.pushes, [])
+        # b) Con la cuenta esperada el push se hace una vez y se publica.
+        e.cuenta_del_push = cadena.CUENTA_GITHUB
+        e.cadena.aprueba(slug, [])
+        self.assertEqual(len(e.pushes), 1)
+        self.assertEqual(e.cadena.leer(slug)["etapa"], "publicada")
+        # c) La comprobación real pregunta a git (credential fill con el mismo helper del push)
+        #    y consulta la API con ese token; el push usa exactamente ese helper.
+        real = cadena.EntornoReal.__new__(cadena.EntornoReal)
+        llamadas = []
+
+        def falso(args, **kw):
+            llamadas.append((list(args), kw))
+            if args[1:3] == ["remote", "get-url"]:
+                return SimpleNamespace(returncode=0, stdout="https://github.com/Fikolasty/gestor-ventas-eve.git\n")
+            if "credential" in args:
+                return SimpleNamespace(returncode=0, stdout="protocol=https\nhost=github.com\nusername=x\npassword=tok123\n")
+            return SimpleNamespace(returncode=0, stdout="")
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b'{"login": "otra-cuenta"}'
+        with mock.patch.object(cadena, "ejecutar", side_effect=falso), \
+                mock.patch.object(cadena.urllib.request, "urlopen", return_value=Resp()) as abrir:
+            self.assertEqual(real.cuenta_push("."), "otra-cuenta")
+            real.push(".", "abc123")
+        fill = next(a for a, _ in llamadas if "credential" in a)
+        self.assertEqual(fill[:5], ["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"])
+        self.assertEqual(fill[-2:], ["credential", "fill"])
+        peticion = abrir.call_args[0][0]
+        self.assertEqual(peticion.full_url, "https://api.github.com/user")
+        self.assertEqual(peticion.get_header("Authorization"), "Bearer tok123")
+        push = next(a for a, _ in llamadas if "push" in a)
+        self.assertEqual(push[:5], fill[:5])
+        self.assertIn("--no-follow-tags", push)
+        self.assertEqual(push[-2:], ["origin", "abc123:refs/heads/main"])
+        # d) Un remoto que no es HTTPS de github.com no se acredita: PARA.
+        with mock.patch.object(cadena, "ejecutar", side_effect=lambda a, **kw: SimpleNamespace(
+                returncode=0, stdout="git@github.com:Fikolasty/x.git\n")):
+            with self.assertRaisesRegex(cadena.Error, "HTTPS"):
+                real.cuenta_push(".")
+
+    def test_codigo_0xC000013A_un_reintento_y_para_sin_gates_fail(self):
+        """Punto 4: 0xC000013A (con y sin signo) se reintenta una sola vez; si se repite, PARA sin «gates FAIL»."""
+        sin_signo, con_signo = 0xC000013A, 0xC000013A - 2 ** 32
+        self.assertEqual(con_signo, -1073741510)
+        for codigo in (sin_signo, con_signo):
+            respuestas = [SimpleNamespace(returncode=codigo, stdout="", stderr=""),
+                          SimpleNamespace(returncode=0, stdout="bien", stderr="")]
+            with mock.patch.object(cadena.subprocess, "run", side_effect=respuestas) as ejecutado:
+                r = cadena.ejecutar(["cmd", "a", "b"], comprobar=False, entrada="x")
+            self.assertEqual((r.returncode, r.stdout), (0, "bien"))
+            self.assertEqual(ejecutado.call_count, 2)
+            self.assertEqual(ejecutado.call_args_list[0], ejecutado.call_args_list[1])   # el mismo comando
+        # Otros códigos de error no se reintentan.
+        with mock.patch.object(cadena.subprocess, "run", return_value=SimpleNamespace(
+                returncode=1, stdout="", stderr="")) as ejecutado:
+            self.assertEqual(cadena.ejecutar(["cmd"], comprobar=False).returncode, 1)
+        self.assertEqual(ejecutado.call_count, 1)
+        # Si vuelve a ocurrir, para con un error propio: ni FAIL ni tercer intento.
+        with mock.patch.object(cadena.subprocess, "run", return_value=SimpleNamespace(
+                returncode=con_signo, stdout="", stderr="")) as ejecutado:
+            with self.assertRaises(cadena.SubprocesoInterrumpido):
+                cadena.ejecutar(["cmd"], comprobar=False)
+        self.assertEqual(ejecutado.call_count, 2)
+        # La cadena no marca «gates FAIL»: no cuenta intento, no guarda resultados y avisa.
+        os.environ["AGENTES_DIR"] = str(self.raiz / "estado")
+        avisos = []
+
+        class Entorno:
+            def gates(self, *a):
+                raise cadena.SubprocesoInterrumpido("bash terminó con 0xC000013A dos veces")
+
+            def notificar(self, titulo, texto):
+                avisos.append(texto)
+        c = cadena.Cadena(Entorno())
+        st = {"slug": "t", "etapa": "implementando", "ui": False, "intentos_gates": 0, "gates": None,
+              "worktree": ".", "historial": []}
+        (self.raiz / "estado" / "t").mkdir(parents=True)
+        with mock.patch.object(cadena, "git", return_value="abc123"):
+            with self.assertRaises(cadena.SubprocesoInterrumpido):
+                c.asegurar_gates(st)
+        self.assertEqual(st["intentos_gates"], 0)
+        self.assertIsNone(st["gates"])
+        self.assertEqual(st["etapa"], "implementando")
+        self.assertFalse(any("FAIL" in h["nota"] for h in st["historial"]))
+        self.assertTrue(avisos and "0xC000013A" in avisos[0])
 
 
 if __name__ == "__main__":

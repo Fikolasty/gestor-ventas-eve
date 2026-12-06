@@ -37,6 +37,10 @@ MAX_GATES = 3           # intentos de gates fallidos antes de parar
 RAMA_PREFIJO = "Fikolasty/tarea-"
 CUENTA_GITHUB = "Fikolasty"
 TAMANOS = ("S", "M", "C")
+# STATUS_CONTROL_C_EXIT: con y sin signo según cómo lo informe Windows.
+CODIGOS_INTERRUMPIDO = (0xC000013A, 0xC000013A - 2 ** 32)
+# Helper de credenciales del push: vacía los helpers heredados y usa solo la sesión de gh.
+HELPER_PUSH = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
 BLOQUEANTES = ("P0", "P1")
 # Rutas que obligan a tamaño C aunque el diseñador proponga menos.
 RUTAS_C = re.compile(r"^(\.github/workflows/|build\.py$|src/js/(auth|services|domain)/|.*persistence)")
@@ -75,6 +79,10 @@ class Error(Exception):
     """Fallo esperado: se muestra al usuario sin traza."""
 
 
+class SubprocesoInterrumpido(Error):
+    """Un subproceso terminó dos veces con 0xC000013A (STATUS_CONTROL_C_EXIT): no es un fallo de la tarea."""
+
+
 class CodexNoDisponible(Error):
     """Cuota agotada, ejecutable ausente o sin veredicto: la etapa se pausa."""
 
@@ -84,8 +92,14 @@ def ahora() -> str:
 
 
 def ejecutar(cmd, cwd=None, entrada=None, env=None, timeout=None, comprobar=True):
-    r = subprocess.run([str(c) for c in cmd], cwd=cwd, input=entrada, env=env, timeout=timeout,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    for intento in (1, 2):   # 0xC000013A: un solo reintento del mismo comando
+        r = subprocess.run([str(c) for c in cmd], cwd=cwd, input=entrada, env=env, timeout=timeout,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode not in CODIGOS_INTERRUMPIDO:
+            break
+        if intento == 2:
+            raise SubprocesoInterrumpido(f"{' '.join(map(str, cmd[:4]))}… terminó dos veces con 0xC000013A "
+                                         "(proceso interrumpido, p. ej. cierre de consola); no es un fallo del código.")
     if comprobar and r.returncode:
         raise Error(f"Falló {' '.join(map(str, cmd[:4]))}…: {(r.stderr or r.stdout).strip()[-800:]}")
     return r
@@ -245,6 +259,25 @@ class EntornoReal:
     # Publicación --------------------------------------------------------------
     def cuenta_github(self):
         return ejecutar(["gh", "api", "user", "--jq", ".login"]).stdout.strip()
+
+    def cuenta_push(self, worktree):
+        """Cuenta con la que git empujará de verdad: pide a git la credencial (mismo helper que el push) y se la
+        pregunta a la API de GitHub. gh api user no basta: git puede autenticar con otro gestor de credenciales."""
+        remoto = ejecutar(["git", "remote", "get-url", "origin"], cwd=worktree).stdout.strip()
+        if not remoto.startswith("https://github.com/"):
+            raise Error(f"El remoto origin debe ser una URL HTTPS de github.com para acreditar la cuenta del push ({remoto}).")
+        r = ejecutar(["git", *HELPER_PUSH, "credential", "fill"], cwd=worktree, entrada="protocol=https\nhost=github.com\n\n",
+                     env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+        token = dict(l.split("=", 1) for l in r.stdout.splitlines() if "=" in l).get("password")
+        if not token:
+            raise Error("Git no obtiene ninguna credencial de gh para github.com; el push no se hace.")
+        peticion = urllib.request.Request("https://api.github.com/user", headers={
+            "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "agentes-cadena"})
+        with urllib.request.urlopen(peticion, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8")).get("login", "")
+
+    def push(self, worktree, sha):
+        ejecutar(["git", *HELPER_PUSH, "push", "--no-follow-tags", "origin", f"{sha}:refs/heads/main"], cwd=worktree)
 
     def esperar_actions(self, worktree, sha):
         """Vigila con gh run watch los runs del commit; un solo reintento de jobs fallidos."""
@@ -526,7 +559,14 @@ class Cadena:
         if previo.get("sha") == sha and previo.get("ok") and previo.get("ui") == st["ui"]:
             return True
         print(f"[{st['slug']}] ejecutando gates sobre {sha[:8]} (copia LF)…")
-        resultados = self.e.gates(st["worktree"], sha, st["ui"], self.dir(st["slug"]) / "gates")
+        try:
+            resultados = self.e.gates(st["worktree"], sha, st["ui"], self.dir(st["slug"]) / "gates")
+        except SubprocesoInterrumpido as exc:   # no es un resultado de los gates: ni intento gastado ni «FAIL»
+            st["interrumpido"] = {"sha": sha, "fecha": ahora(), "detalle": str(exc)[:300]}
+            self.guardar(st, f"PARADA: subproceso interrumpido (0xC000013A) dos veces en los gates de {sha[:8]}")
+            self.e.notificar("Market Moves+", f"{st['slug']}: proceso interrumpido (0xC000013A) dos veces; "
+                             "repite la etapa cuando la consola esté estable. No es un fallo de los gates.")
+            raise
         ok = all(r["estado"] in ("PASS", "NOT_APPLICABLE") for r in resultados)
         st["gates"] = {"sha": sha, "ok": ok, "ui": st["ui"], "fecha": ahora(), "resultados": resultados}
         for r in resultados:
@@ -649,6 +689,8 @@ class Cadena:
         if etapa == "propuesta":
             try:
                 self.asegurar_gates(st, contar=False)
+            except SubprocesoInterrumpido:
+                raise   # avanzar() deja constancia y avisa; la etapa no cambia
             except Error as exc:
                 st["etapa"], st["motivo_parada"] = "parada", f"gates finales FAIL: {str(exc)[:200]}"
                 self.guardar(st, "PARADA: gates finales")
@@ -800,7 +842,7 @@ class Cadena:
                    f"Abre `{Path(wt) / 'index.html'}` tras `python build.py <versión>` o la copia "
                    f"`{self.dir(slug) / 'gates' / 'despues.html'}`. Al terminar: `APRUEBA {slug} probado`.", ""]
         md += ["## Qué puedes responder", "", f"- `APRUEBA {slug}`" + (" probado" if st["tamano"] == "C" else "")
-               + (" riesgo" if parada else "") + " — publica en main (fetch, rebase si hace falta, gates, push ff, Actions, Pages).",
+               + (" riesgo" if parada else "") + " — publica en main (fetch; si main cambió, para sin rebasar; gates, cuenta del push, push ff, Actions, Pages).",
                f"- `CAMBIA {slug}: <texto>` — el implementador aplica tu cambio y la cadena vuelve a entregar.",
                f"- `ABANDONA {slug}` — se archiva sin publicar."]
         self.escribir(slug, "PROPUESTA.md", "\n".join(md))
@@ -885,19 +927,19 @@ class Cadena:
         self.guardar(st, "APRUEBA recibido: orden explícita de publicar en main")
         try:
             git(wt, "fetch", "--quiet", "--no-tags", "origin", "main")
-            if not es_ancestro(wt, "origin/main", "HEAD"):
-                r = ejecutar(["git", "rebase", "--quiet", "origin/main"], cwd=wt, comprobar=False)
-                if r.returncode:
-                    ejecutar(["git", "rebase", "--abort"], cwd=wt, comprobar=False)
-                    raise Error("main avanzó y el rebase tiene conflictos; rebase abortado, nada publicado.")
-                st["base_sha"] = git(wt, "rev-parse", "origin/main")
-                self.guardar(st, "main avanzó: rebase hecho, se repiten los gates")
+            main = git(wt, "rev-parse", "origin/main")
+            if main != st["base_sha"] or not es_ancestro(wt, "origin/main", "HEAD"):
+                raise Error(f"main cambió, hay que re-revisar: origin/main es {main[:8]} y lo revisado partía de "
+                            f"{st['base_sha'][:8]}. Nada se rebasa ni se publica.")
             tocados = self.archivos_cambiados(st)
             if any(f in RUTAS_BOT for f in tocados):
                 raise Error("La rama cambia archivos del bot (index.html/QA_STATUS); no publico.")
             self.asegurar_gates(st, contar=False)
             sha = git(wt, "rev-parse", "HEAD")
-            git(wt, "push", "--no-follow-tags", "origin", f"{sha}:refs/heads/main")
+            empuja = self.e.cuenta_push(wt)
+            if empuja != CUENTA_GITHUB:
+                raise Error(f"git empuja como «{empuja}»; solo se publica con {CUENTA_GITHUB}. Nada publicado.")
+            self.e.push(wt, sha)
             st["publicado_sha"] = sha
             self.guardar(st, f"push fast-forward de main a {sha[:8]}")
             actions = self.e.esperar_actions(wt, sha)
@@ -920,7 +962,7 @@ class Cadena:
                           + "\n".join(f"## {a['workflow']} ({a['run']})\n\n```\n{a.get('log', '')}\n```"
                                       for a in st.get("actions", []) if not a["ok"])
                           + "\n\nNo se revierte nada sin tu orden expresa.")
-            self.e.notificar("Market Moves+", f"Publicación detenida: {slug}")
+            self.e.notificar("Market Moves+", f"Publicación detenida: {slug}: {str(exc)[:100]}")
             raise Error(f"Publicación detenida: {exc}") from exc
 
     def comprobar_pages(self, st):
