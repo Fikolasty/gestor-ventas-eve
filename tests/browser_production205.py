@@ -29,10 +29,20 @@ FIT_JS='''()=>{
   return [...box.querySelectorAll('*')].filter(e=>visible(e)&&!e.closest('option')).filter(e=>{const r=e.getBoundingClientRect();return r.left<o.left-.5||r.right>o.right+.5;}).map(e=>e.tagName+'.'+e.className);});
  const cards=[...card.querySelectorAll('.fp-material')].map(e=>e.getBoundingClientRect());
  const root=card.querySelector('.fp-root-card').getBoundingClientRect(),grid=card.querySelector('.fp-material-grid').getBoundingClientRect();
+ // Painted layout of the three figures of every card, read from their boxes rather than from the grid attribute.
+ const layouts=[...new Set([...card.querySelectorAll('.fp-mat-stats')].map(s=>{
+  const r=[...s.querySelectorAll(':scope>[data-cell]')].map(e=>e.getBoundingClientRect());
+  if(r.every((x,i)=>!i||x.top>=r[i-1].bottom-.5&&Math.abs(x.left-r[0].left)<=.5))return 'stack';
+  return r.every((x,i)=>!i||x.left>=r[i-1].right-.5&&Math.abs(x.bottom-r[0].bottom)<=.5)?'row':'mixed';}))];
  return {cut,outside,count:cards.length,tops:cards.slice(0,3).map(r=>Math.round(r.top)),lefts:[...new Set(cards.map(r=>Math.round(r.left)))].length,
   axis:Math.abs((root.left+root.right)/2-(grid.left+grid.right)/2),page:document.documentElement.scrollWidth<=innerWidth+1,
-  stats:card.querySelector('.fp-material-grid').dataset.stats};
+  stats:card.querySelector('.fp-material-grid').dataset.stats,layouts};
 }'''
+# document.fonts.check() is true in Chromium even for a family that does not exist, so availability is measured:
+# a missing family renders exactly like the generic fallback it is paired with.
+FONT_INSTALLED_JS='''family=>{const ctx=document.createElement('canvas').getContext('2d');
+ const width=stack=>{ctx.font='700 15px '+stack;return ctx.measureText('mmmmmlliWW 999,999,999,999').width;};
+ return ['monospace','serif'].some(generic=>width(family+','+generic)!==width(generic));}'''
 MATERIALS_GEOM_JS='''()=>{const o=document.querySelector('.fp-material-card').getBoundingClientRect();
  return [...document.querySelectorAll('.fp-material-card,.fp-material-card *')].filter(e=>e.getClientRects().length&&!e.closest('option')).map(e=>{const r=e.getBoundingClientRect();
   return [e.tagName,Math.round(r.left-o.left),Math.round(r.top-o.top),Math.round(r.width),Math.round(r.height)];});}'''
@@ -51,6 +61,7 @@ def check_materials(test,page,state,out):
     test.assertTrue(info['page'],(label,'horizontal scroll'))
     test.assertEqual((info['cut'],info['outside']),([],[]),label)
     test.assertEqual(info['count'],9,label)
+    test.assertEqual(info['layouts'],[info['stats']],(label,'every card switches together'))
     if width>=980:test.assertEqual((len(set(info['tops'])),info['lefts']),(1,3),(label,'three columns'))
     else:test.assertEqual((len(set(info['tops'])),info['lefts']),(3,1),(label,'one column'))
     test.assertLessEqual(info['axis'],1,(label,'root and grid share the centre'))
@@ -1034,25 +1045,31 @@ class ProductionNavMaterialsTests(unittest.TestCase):
   self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
   for width in [1440,1024]:
    self.p.set_viewport_size({'width':width,'height':1100});self.p.evaluate('()=>ProductionUI.render()')
-   info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['cut'],info['outside']),('row',[],[]),width)
+   info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['layouts'],info['cut'],info['outside']),('row',['row'],[],[]),width)
   # 999,999,999,999 owned and missing (the requirement is the sum of both).
   self.p.evaluate("""()=>{const s=ProductionUI.state,recipe=FUEL_RECIPES.find(f=>f.id===s.fuel);window.__base=recipe.materials.map(m=>m.quantity);
    Object.assign(s,{jobs:1,runs:1,me:0});recipe.materials.forEach(m=>{m.quantity=1999999999998;s.owned[m.id]=999999999999;});ProductionUI.render();}""")
   self.assertEqual(self.p.locator('.fp-material[data-id="44"] [data-cell="missing"] .fp-v').inner_text(),'999,999,999,999')
+  # A system font that is not installed (Verdana on Linux) falls back to a narrower one where the row can fit: only a
+  # font that really renders requires the stacked layout. Nothing cut and one shared layout are required in all cases.
+  self.assertEqual([self.p.evaluate(FONT_INSTALLED_JS,f) for f in ['monospace','NoSuchFont123']],[True,False],'font detection')
   for width in [1440,1024,630,390]:
    self.p.set_viewport_size({'width':width,'height':1100})
-   for font in ['Arial','Verdana','monospace']:
+   for font in ['Arial','Verdana','monospace','NoSuchFont123']:
+    installed=self.p.evaluate(FONT_INSTALLED_JS,font)
     self.p.evaluate('f=>{document.querySelector("#production").style.setProperty("--f-ui",f);ProductionUI.render()}',font)
-    info=self.p.evaluate(FIT_JS)
-    self.assertEqual((info['stats'],info['cut'],info['outside'],info['page']),('stack',[],[],True),(width,font))
+    info=self.p.evaluate(FIT_JS);label=(width,font,'installed' if installed else 'not installed',info['stats'])
+    self.assertEqual((info['cut'],info['outside'],info['page']),([],[],True),label)
+    self.assertIn(info['stats'],['stack'] if installed else ['stack','row'],label)
+    self.assertEqual((info['layouts'],info['count']),([info['stats']],9),(label,'every card switches together'))
   self.p.evaluate('()=>document.querySelector("#production").style.removeProperty("--f-ui")')
   check_materials(self,self.p,'long-figures',NAV_OUT)
   self.p.evaluate("""()=>{const s=ProductionUI.state,recipe=FUEL_RECIPES.find(f=>f.id===s.fuel);recipe.materials.forEach((m,i)=>{m.quantity=window.__base[i];delete s.owned[m.id];});
    Object.assign(s,{jobs:10,runs:200,me:10});ProductionUI.render();}""")
-  self.assertEqual(self.p.evaluate(FIT_JS)['stats'],'row')
+  info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['layouts']),('row',['row']))
   # The layout also follows a quantity typed by hand, without losing the caret.
   field=self.p.locator('[data-material="owned"][data-id="44"]');field.fill('999999999999999')
-  self.assertEqual(self.p.evaluate(FIT_JS)['stats'],'stack')
+  info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['layouts']),('stack',['stack']))
   self.assertTrue(field.evaluate('e=>e===document.activeElement&&e.selectionStart===e.value.length'))
   # Batch figures of the root card never get cut either.
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{jobs:10000,runs:1000000});ProductionUI.render()}')
