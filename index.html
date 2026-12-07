@@ -6830,8 +6830,9 @@ html.light #production input,html.light #production select{background:var(--surf
 
 
 /* Section seam: the existing warm, centre-lit Sales divider, not a gold grid. */
-#production{--fp-seam:#ab775a}
-html.light #production{--fp-seam:#a56d4b}
+#production{--fp-seam:var(--prod-blue)}
+#production #fp-result{--fp-seam:#ab775a}
+html.light #production #fp-result{--fp-seam:#a56d4b}
 #production .fp-section-head,#production .fp-material-footer{position:relative}
 #production .fp-material-footer{border-top-color:transparent}
 #production .fp-section-head::after,#production .fp-material-footer::before{
@@ -6893,7 +6894,7 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 /* Optional personal inventory import and explicit stock controls. */
 
 #production .fp-complete{display:inline-flex!important;align-items:center;justify-content:center;width:28px!important;min-width:28px!important;flex:none;height:28px!important;min-height:28px!important;padding:5px!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--mut)!important;font:600 11px/1.2 var(--f-ui)!important;white-space:nowrap}
-#production .fp-complete:hover:not(:disabled){color:var(--clay)!important}
+#production .fp-complete:hover:not(:disabled){color:var(--prod-blue-text)!important}
 #production .fp-complete:disabled{opacity:.35;cursor:default}
 #production .fp-complete:focus-visible{outline:2px solid var(--ion);outline-offset:3px}
 @media(max-width:520px){#production .fp-complete{width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important}}
@@ -6985,8 +6986,8 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production .fp-budget small{color:inherit}
 #production .fp-budget .fp-copy{display:inline-flex!important;align-items:baseline;white-space:nowrap}
 #production .fp-budget .fp-money,#production .fp-budget .fp-copy{color:var(--txt)!important}
-/* An amount to pay is an outgoing charge (red); zero has no tone and stays neutral. */
-#production .fp-budget-order .fp-copy.isk-pos{color:var(--loss)!important}
+/* Materials speak in the section blue, never in status colours; zero has no tone and stays neutral. */
+#production .fp-budget-order .fp-copy.isk-pos{color:var(--prod-blue-text)!important}
 
 #production .fp-root-card{box-sizing:border-box;width:calc(100% - 44px);max-width:452px;margin:18px auto 0;padding:16px;border:1px solid var(--line2);border-top:2px solid var(--prod-blue);border-radius:12px;background:var(--surface-card);text-align:center;container:fp-root/inline-size}
 #production .fp-root-icon{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:8px;background:var(--prod-blue-bg2)}
@@ -7008,19 +7009,19 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production .fp-tree-link::after{content:"";position:absolute;left:16.66%;right:16.66%;bottom:0;height:1px;background:var(--line2)}
 
 #production .fp-material-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:14px;padding:0 18px 18px}
-#production .fp-material{--fp-status:var(--mut);position:relative;box-sizing:border-box;min-width:0;padding:14px 10px 12px;border:1px solid var(--line2);border-top:2px solid var(--fp-status);border-radius:12px;background:var(--surface-card);text-align:center;container:fp-card/inline-size}
-#production .fp-material[data-status=complete]{--fp-status:var(--gain)}
-#production .fp-material[data-status=partial]{--fp-status:var(--thrust)}
-#production .fp-material:is([data-status=most],[data-status=none]){--fp-status:var(--loss)}
+#production .fp-material{--fp-status:var(--prod-blue);position:relative;box-sizing:border-box;min-width:0;padding:14px 10px 12px;border:1px solid var(--line2);border-top:2px solid var(--fp-status);border-radius:12px;background:var(--surface-card);text-align:center;container:fp-card/inline-size}
 #production .fp-material .mm-type-label{display:flex;flex-direction:column;align-items:center;gap:8px;padding-inline:30px}
 #production .fp-material-toggle{margin:0;padding:0;color:var(--txt);font:700 14px/1.35 var(--f-ui);text-align:center;white-space:normal}
 #production .fp-material-toggle:hover{color:var(--prod-blue-text)}
-#production .fp-mat-status{margin:2px 0 10px;color:var(--fp-status);font-size:11px;font-weight:650;line-height:1.4}
+#production .fp-mat-status{margin:2px 0 10px;color:var(--prod-blue-text);font-size:11px;font-weight:650;line-height:1.4}
+/* Every status shares the blue, so «Complete» is told apart by its tick, not by colour. */
+#production .fp-material[data-status=complete] .fp-mat-status::before{content:"\2714\FE0E  "}
 #production .fp-material>.fp-complete{position:absolute;top:8px;right:8px}
 #production .fp-mat-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:6px;max-width:360px;margin-inline:auto}
 #production .fp-mat-stats>[data-cell]{min-width:0}
 #production .fp-mat-stats input{box-sizing:border-box;display:block;width:100%;min-width:0;height:30px;min-height:30px;margin:0;padding:0 6px;border:1px solid var(--line2);border-radius:6px;background:transparent;color:var(--txt);font:700 15px/28px var(--f-ui);font-variant-numeric:tabular-nums;text-align:center}
-#production .fp-v.fp-lack{color:var(--loss)}
+#production [data-cell=missing] .fp-v{color:var(--mut)}
+#production .fp-v.fp-lack{color:var(--prod-blue-text)}
 /* fitMaterialStats() measures and switches every card together when the three figures do not fit. */
 #production .fp-material-grid[data-stats=stack] .fp-mat-stats{grid-template-columns:minmax(0,1fr);gap:4px}
 #production .fp-material-grid[data-stats=stack] .fp-mat-stats>[data-cell]{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
@@ -7029,12 +7030,12 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production .fp-material-grid[data-stats=stack] .fp-material{padding-inline:6px}
 #production .fp-material-grid[data-stats=stack] .fp-mat-stats>[data-cell=owned]{flex-wrap:wrap;row-gap:2px}
 #production .fp-material-grid[data-stats=stack] .fp-mat-stats input{flex:1 1 calc(21ch + 6px);width:auto;padding-inline:2px;text-align:right}
-#production .fp-mat-bar{height:4px;margin:14px 0 10px;border-radius:2px;background:var(--line2);overflow:hidden}
-#production .fp-mat-bar>span{display:block;height:100%;background:var(--fp-status)}
+#production .fp-mat-bar{height:4px;margin:14px 0 10px;border-radius:2px;background:color-mix(in srgb,var(--txt) 22%,transparent);overflow:hidden}
+#production .fp-mat-bar>span{display:block;height:100%;background:var(--prod-blue)}
 #production .fp-cost{margin:0;font-size:13px;font-weight:700;line-height:1.5}
 #production .fp-cost .fp-money,#production .fp-cost .fp-copy,#production .fp-unit .fp-copy{white-space:nowrap}
 #production .fp-cost .fp-money{color:inherit}
-#production .fp-cost .fp-copy.isk-pos{color:var(--loss)!important}
+#production .fp-cost .fp-copy.isk-pos{color:var(--prod-blue-text)!important}
 #production .fp-unit{margin:0;color:var(--mut);font-size:11px;line-height:1.5}
 #production .fp-unit .fp-money,#production .fp-unit .fp-copy.isk-pos{color:var(--mut)!important}
 
@@ -7130,13 +7131,13 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
 #production .fp-job-time{font-size:13px;font-weight:600;line-height:17px;font-variant-numeric:tabular-nums}
 #production .fp-job-state{font-size:11px;line-height:15px;color:var(--mut)}
 #production .fp-job-actions{grid-area:actions;display:flex;justify-content:flex-end;gap:6px;min-width:0}
-#production .fp-job-bar{position:absolute;left:0;bottom:0;height:2px;border-radius:0 0 0 8px;background:var(--clay)}
-#production .fp-job[data-status=active] .fp-job-state{color:var(--clay)}
-#production .fp-job[data-status=ready] :is(.fp-job-state,.fp-job-time){color:var(--gain)}
+#production .fp-job-bar{position:absolute;left:0;bottom:0;height:2px;border-radius:0 0 0 8px;background:var(--prod-blue)}
+#production .fp-job[data-status=active] .fp-job-state{color:var(--prod-blue-text)}
+#production .fp-job[data-status=ready] :is(.fp-job-state,.fp-job-time){color:var(--prod-blue-text)}
 /* Finished and cancelled dim only the icon and the name; the state text keeps full contrast. */
 #production .fp-job:is([data-status=done],[data-status=cancelled])>img.ti{opacity:.45}
 #production .fp-job:is([data-status=done],[data-status=cancelled]) .fp-job-name{color:var(--mut)}
-#production .fp-job[data-status=cancelled] .fp-job-state{color:var(--loss)}
+#production .fp-job[data-status=cancelled] .fp-job-state{color:var(--prod-blue-text)}
 #production .fp-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 #production .fp-pager button{width:32px;height:28px;min-height:28px;margin:0;padding:0;line-height:1}
 #production .fp-jobs>.fp-note{margin-top:8px;font-size:12px;line-height:1.45}
@@ -8208,7 +8209,7 @@ html.light body.is-jita #verdict .jita-control-line .sw-t::after{background:#151
 html.light body .hero>.title>#salesUtilityRow>.hero-referral-pill{background:linear-gradient(90deg,transparent,rgba(240,237,229,0.6) 20%,rgba(240,237,229,0.6) 80%,transparent)!important}
 html.light body .hero>.title>#salesUtilityRow>.hero-referral-pill:hover{background:linear-gradient(90deg,transparent,rgba(240,237,229,0.6) 20%,rgba(240,237,229,0.6) 80%,transparent)!important}
 html.light{--prod-blue:#2a65a2;--prod-blue-text:#2364a9;--prod-blue-bg:#e6eaf0;--prod-blue-bg2:#e6eaef}
-html.light #production{--fp-seam:#845e48}
+html.light #production #fp-result{--fp-seam:#845e48}
 @supports (appearance:base-select){html.light #production select::picker(select){box-shadow:0 8px 20px rgba(0,0,0,0.035)}}
 html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,0.056);border-color:rgba(31,30,29,0.133)}
 html.light #mining .mn-spotlight-card{background:#e7e6e1;color:#1c1c1a}
