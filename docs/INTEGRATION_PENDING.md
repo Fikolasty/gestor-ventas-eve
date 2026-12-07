@@ -294,3 +294,9 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 2 `src/js/ui/production.js:460`: Si falla la resolución del nombre al entrar directamente en Resultado, recuperar la conexión y pulsar «Consultar Costo de Instalación» solo vuelve a pedir los precios ajustados. La comprobación focalizada confirmó que la resolución del sistema no se reintenta y la instalación sigue pendiente.
 - [P2] ronda 2 `src/js/services/production.js:161`: Una respuesta de índices con `cost_indices` como objeto hace que `productionSystem()` lance un `TypeError` aunque ESI haya devuelto seguridad válida. Con un rig seleccionado, este fallo deja pendientes las cifras que ya podrían calcularse.
 - [P3] ronda 2 `src/js/ui/production.js:515`: La fecha de la consulta se guarda como texto en el idioma activo cuando llega la respuesta. Al cambiar de idioma sigue en el formato anterior. Las capturas ES del perfil marcado muestran la fecha con `PM`.
+
+## Cadena de agentes · produccion-fuel-blocks-1-mostrar
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/ui/production.js:466`: El pintado y la decisión de detener el intervalo consultan el reloj por separado. Reproduje que, si el último trabajo vence entre ambas consultas, la tarjeta queda «En curso» con el intervalo detenido hasta otro repintado.
+- [P2] ronda 1 `src/js/ui/production.js:367`: Un conflicto sobre un trabajo descarta otras marcas pendientes del mismo lote. Reproduje que A conserva en memoria la marca del trabajo 0 tras fallar el guardado, B termina el trabajo 1 y A intenta cancelar el 1 desde su vista desactualizada. La marca del trabajo 0 desaparece y el aviso de guardado se reemplaza por el de cambio entre pestañas.
