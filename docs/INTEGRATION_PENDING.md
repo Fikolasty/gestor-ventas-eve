@@ -302,3 +302,9 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/js/ui/production.js:367`: Un conflicto sobre un trabajo descarta otras marcas pendientes del mismo lote. Reproduje que A conserva en memoria la marca del trabajo 0 tras fallar el guardado, B termina el trabajo 1 y A intenta cancelar el 1 desde su vista desactualizada. La marca del trabajo 0 desaparece y el aviso de guardado se reemplaza por el de cambio entre pestañas.
 - [P2] ronda 2 `src/js/ui/production.js:508`: El clic aplica la acción de la tarjeta sin comprobar su estado al momento de guardar. Con un trabajo válido de 180,61344 s, el tic de los 180 s todavía ofrece «Cancelar» y la mutación guarda esa marca a los 180,807 s, cuando el calendario ya da «Lista».
 - [P2] ronda 2 `src/js/ui/production-jobs.js:14`: La lectura acepta un valor finito de perJob cuyo calendario desborda. Con perJob de 1e306, reproduje un lote aceptado cuyo primer trabajo queda «En curso» con tiempo y progreso NaN y mantiene activo el intervalo.
+
+## Cadena de agentes · produccion-fuel-blocks-menu-superior
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/ui/production.js:296`: El estado recibe `stockUncertain(r.id) && r.missing`. Si el inventario incluye una ubicación sin resolver para un material cuyo stock conocido ya cubre el lote, la tarjeta muestra «Completo» y una barra del 100 %. El diseño aprobado da prioridad a «Inventario incompleto» y a una barra vacía siempre que el stock sea incierto.
+- [P2] ronda 1 `src/js/ui/production.js:116`: Sin autorización de inventario, el selector muestra literalmente la preferencia guardada. Si se configuró el sistema mediante un ID numérico válido como `30000142`, Materiales muestra ese ID como texto visible. La prueba de nombres cubre las opciones del catálogo, pero deja fuera este marcador.
