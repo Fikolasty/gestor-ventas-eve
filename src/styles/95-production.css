@@ -397,12 +397,11 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
 #production .fp-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 #production .fp-pager button{width:32px;height:28px;min-height:28px;margin:0;padding:0;line-height:1}
 #production .fp-jobs>.fp-note{margin-top:8px;font-size:12px;line-height:1.45}
-/* Narrow column (two-column desktop below ~1280px and phones): time and state share a line, actions take the second. */
+/* Narrow column (two-column desktop below ~1280px and phones): time stacks over state as on desktop, actions take their own row. */
 @container fp-jobs (max-width:519px){
- #production .fp-job{grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"icon name clock" "icon meta actions";column-gap:8px;padding-inline:8px}
+ #production .fp-job{grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"icon name clock" "icon meta clock" ". actions actions";column-gap:8px;padding-inline:8px}
  #production .fp-job[data-status=planned]{grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"icon name clock" "icon meta clock"}
  #production .fp-job[data-status=planned] .fp-job-actions{display:none}
- #production .fp-job:not([data-status=planned]) .fp-job-clock{flex-direction:row;align-items:baseline;justify-content:flex-end;gap:6px;min-width:0}
- #production .fp-job:not([data-status=planned]) .fp-job-actions{min-height:21px;gap:4px}
+ #production .fp-job:not([data-status=planned]) .fp-job-actions{min-height:21px;gap:4px;margin-top:2px}
  #production .fp-jobs .fp-job-actions button.small{height:21px;min-height:21px;padding:0 7px;font-size:11px}
 }

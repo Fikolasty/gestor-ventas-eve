@@ -1199,6 +1199,38 @@ class ProductionJobsTests(unittest.TestCase):
     self.assertEqual(set(self.statuses(page)),{'ready','active','queued','done','cancelled'})
    else:page.locator('[data-jobs-page="next"]').click()
 
+ def test_narrow_job_clock_stacks_like_desktop(self):
+  page=self.paused();self.jobs_state(page,'active')
+  read='''es=>es.map(e=>{
+   const box=s=>e.querySelector(s).getBoundingClientRect();
+   return {card:e.getBoundingClientRect(),clock:box('.fp-job-clock'),time:box('.fp-job-time'),state:box('.fp-job-state'),actions:box('.fp-job-actions')};})'''
+  # The semantic colour is compared against the token resolved on the same element.
+  clay='''e=>{const probe=document.createElement('i');probe.style.color='var(--clay)';e.append(probe);
+   const expected=getComputedStyle(probe).color;probe.remove();return [getComputedStyle(e).color,expected];}'''
+  for lang in ['es','en']:
+   page.evaluate('setLang',lang)
+   for width in [1440,630,390]:
+    page.set_viewport_size({'width':width,'height':1100})
+    for light in [False,True]:
+     page.evaluate('light=>document.documentElement.classList.toggle("light",light)',light)
+     for status in ['active','queued','ready']:
+      label=(lang,width,light,status)
+      cards=page.locator(f'.fp-job[data-status={status}]').evaluate_all(read)
+      self.assertTrue(cards,label)
+      for c in cards:
+       self.assertGreaterEqual(c['state']['top'],c['time']['bottom']-.5,label)
+       for line in ('time','state'):
+        self.assertAlmostEqual(c[line]['right'],c['clock']['right'],delta=1,msg=str((label,line)))
+       if width<1440:
+        self.assertGreaterEqual(c['actions']['top'],c['clock']['bottom']-.5,label)
+        self.assertLessEqual(c['actions']['right'],c['card']['right']+.5,label)
+        self.assertLessEqual(c['card']['height'],84,label)
+     if width==630:
+      state=page.locator('.fp-job[data-status=active] .fp-job-state').first
+      colour,expected=state.evaluate(clay)
+      self.assertEqual(colour,expected,(lang,light))
+      self.assertGreaterEqual(state.evaluate(CONTRAST_JS),4.5,(lang,light))
+
  def test_visual_matrix_of_the_job_panel(self):
   page=self.paused()
   cards={'preview':10,'invalid':0,'pending':0,'active':11,'second':2,'unreadable':10}
@@ -1218,7 +1250,7 @@ class ProductionJobsTests(unittest.TestCase):
        self.assertTrue(page.evaluate('''()=>{const box=document.querySelector('.fp-jobs'),o=box.getBoundingClientRect();
         return [...box.querySelectorAll('*')].filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=o.left-.5&&r.right<=o.right+.5;});}'''),(label,'overflow inside the panel'))
        heights=page.locator('.fp-job').evaluate_all('es=>es.map(e=>e.getBoundingClientRect().height)')
-       self.assertTrue(all(h<=(48 if width>=980 else 84) for h in heights),(label,heights))
+       self.assertTrue(all(h<=(48 if width>=1440 else 84) for h in heights),(label,heights))
        if state in ('invalid','pending'):
         self.assertEqual(page.locator('.fp-jobs-empty').inner_text(),self.text(page,'jobsEmpty'),label)
         self.assertTrue(page.locator('[data-jobs-start]').is_disabled(),label)

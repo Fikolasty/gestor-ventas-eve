@@ -189,3 +189,22 @@ test('FB-JOBS-01 job panel copy is bilingual, short, in normal case and keeps it
  assert.match(messages['production.jobsNote'].es,/este navegador.*no lee tus trabajos del juego/);
  assert.match(messages['production.jobsNote'].en,/this browser.*does not read your in-game jobs/);
 });
+
+test('privacy footer and Guide name Production jobs in ES and EN',()=>{
+ const shell=fs.readFileSync(path.join(src,'shell.html'),'utf8');
+ const en=JSON.parse(fs.readFileSync(path.join(src,'i18n/en.json'),'utf8'));
+ // The EN bridge matches the exact visible text, so both keys come from the HTML.
+ const footer=shell.match(/<p class="foot-sec">(?:<span[^>]*><\/span>)?([^<]*)<\/p>/)?.[1];
+ const guide=[...shell.matchAll(/<p>([^<]*)<\/p>/g)].map(match=>match[1])
+  .find(text=>text.includes('inventario pegado no se conserva'));
+ for(const [name,es] of [['footer',footer],['guide',guide]]){
+  assert.ok(es,name+' privacy paragraph');
+  assert.match(es,/trabajos de Producción/,name);
+  assert.doesNotMatch(es,/^Solo|Solo tus Ajustes/,name);
+  assert.ok(en[es],name+' EN entry');
+  assert.match(en[es],/Production jobs/,name);
+  assert.doesNotMatch(en[es],/Only your Settings/,name);
+ }
+ assert.equal(en['Tu inventario no se guarda: al cerrar o recargar se borra. Solo tus Ajustes quedan en este navegador.'],undefined);
+ assert.equal(en['Los Ajustes y el tema se guardan en este navegador. El inventario pegado no se conserva al recargar.'],undefined);
+});

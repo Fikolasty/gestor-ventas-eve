@@ -3377,3 +3377,5 @@ Tamaño C (persistencia por el mecanismo existente y seguridad derivada de ESI).
 
 Duraciones en `d h m`; panel «Trabajos» bajo «Revisar materiales» (tarjetas `--surface-card` sobre `--glass`, divisor de 1 px, estados con `--clay`/`--gain`/`--loss`, páginas de 11) y temporizador guardado solo en este navegador (`mm.production.jobs.v1`). Se acepta que la fila de Plan crezca hasta +640 px y que «Tu lote» se estire con ella. No lee trabajos del juego: el informe ESI y el contrato completo están en [PRODUCTION_205](PRODUCTION_205.md). Sin cambios de fórmulas, ESI/SSO ni ajustes. No es LIVE: sin revisión independiente, Fiko, Actions ni HTTPS.
 
+
+**Pulido FB-JOBS-01-P (2026-12-07, candidata local):** en la columna estrecha de «Trabajos» el estado va debajo del tiempo, como en escritorio, y las acciones en una fila propia; el pie y la Guía nombran los trabajos de Producción. Detalle y alturas en [PRODUCTION_205](PRODUCTION_205.md). Sin revisión independiente ni publicación.
