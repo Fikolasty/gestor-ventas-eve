@@ -219,7 +219,9 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production .fp-material-card{container:fp-mat/inline-size}
 #production .fp-material-card .fp-section-head{padding-block:14px}
 #production .fp-head-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px 18px;min-width:0;margin-inline-start:auto}
-#production .fp-head-actions [data-production-refresh]{min-height:40px;white-space:nowrap}
+/* Authorize/Retry and Update prices wrap as one pair, so the first stays left of the second. */
+#production .fp-head-buttons{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+#production .fp-head-buttons>button{min-height:40px;white-space:nowrap}
 #production .fp-material-card .fp-section-head>.fp-source-status{flex-basis:100%;margin:0;text-align:right}
 #production .fp-budget{min-width:0;max-width:100%;text-align:right;color:var(--txt)}
 #production .fp-budget h4{margin:0;color:var(--mut);font:600 11px/1.4 var(--f-ui);letter-spacing:.08em;text-transform:uppercase}
@@ -299,7 +301,6 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production .fp-source-panels{background:transparent}
 /* Two equal selectors, centred at the mockup width so a very wide panel does not stretch them. */
 #production .fp-import-system-form{max-width:1060px;margin-inline:auto}
-#production .fp-import-system-form>button{grid-column:1/-1;justify-self:center}
 #production .fp-source-panel>.fp-source-status,#production .fp-source-panel [data-import-structures]{text-align:center}
 #production .fp-source-panel [data-import-structures]{display:block;margin-inline:auto}
 
@@ -313,6 +314,7 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
  #production .fp-import-system-form{grid-template-columns:minmax(0,1fr)}
  #production .fp-material-card .fp-section-head{justify-content:center;text-align:center}
  #production .fp-head-actions{justify-content:center;margin-inline-start:0}
+ #production .fp-head-buttons{justify-content:center}
  #production .fp-budget{text-align:center}
  #production .fp-material-card .fp-section-head>.fp-source-status{text-align:center}
  #production .fp-material-card .fp-material-controls>label{grid-template-columns:minmax(0,1fr);gap:8px;padding-inline:4px}

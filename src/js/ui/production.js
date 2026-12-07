@@ -140,9 +140,8 @@ const ProductionUI=(()=>{
    systemLabel(inventory.system.id)+' · '+t(inventory.unknown.size?'inventoryPartial':'inventoryLoaded'):unresolved?t('inventoryPartial'):'';
   return `<div class="fp-source-panels">
    <section class="fp-source-panel" aria-label="${t('inventorySystemHeading')}" aria-busy="${importBusy}">
-    <form class="fp-import-system-form" data-import-form>
+    <form class="fp-import-system-form" id="fp-import-form" data-import-form>
      ${systemStationSelects('import')}
-     ${!pilot?.assets||importError==='inventoryFailed'?`<button type="submit" class="ghost" data-import-fetch ${importBusy?'disabled':''}>${t(pilot?.assets?'inventoryRetry':'inventoryAuthorize')}</button>`:''}
     </form>
     <p class="fp-source-status ${inventory&&!inventory.unknown.size&&!importBusy&&!importError?'fp-stock-status-quiet':''}" role="status">${escape(status)}</p>
     ${pilot?.assets&&!pilot.structures&&unresolved?`<button type="button" class="ghost" data-import-structures>${tx('sso.authorizeSettings')}</button>`:''}
@@ -327,10 +326,12 @@ const ProductionUI=(()=>{
   const dataTime=Math.max(0,...m.rows.map(row=>row.queriedAt||0));
   const quoteHelp=dataTime?t('updated')+' '+new Date(dataTime).toLocaleString(t('labelEnUs')):t('estimate');
   const {estimate}=modes[0];
+  const pilot=importAuth()?.identity();
   return `<section role="tabpanel" id="fp-materials" aria-labelledby="fp-tab-materials" ${state.tab!=='materials'?'hidden':''}><section class="panel fp-material-card">
    <header class="fp-section-head"><h3 class="fp-panel-title">${t('materialsHeading')}</h3>
     <div class="fp-head-actions"><div class="fp-budget fp-budget-order" aria-busy="${loading}"><h4>${t('toBuyOrder')}</h4><strong>${estimate.priceComplete?money(estimate.purchases):pending()}</strong></div>
-     <button type="button" class="ghost" data-production-refresh title="${escape(quoteHelp)}" ${loading?'disabled':''}>${t(loading?'loading':'update')}</button></div>
+     <div class="fp-head-buttons">${!pilot?.assets||importError==='inventoryFailed'?`<button type="submit" form="fp-import-form" class="ghost" data-import-fetch ${importBusy?'disabled':''}>${t(pilot?.assets?'inventoryRetry':'inventoryAuthorize')}</button>`:''}
+      <button type="button" class="ghost" data-production-refresh title="${escape(quoteHelp)}" ${loading?'disabled':''}>${t(loading?'loading':'update')}</button></div></div>
     <p class="fp-source-status" role="status">${escape(priceNotice)}</p></header>
    ${renderMaterialSources()}
    ${renderRootCard(m)}

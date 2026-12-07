@@ -150,6 +150,7 @@ class InventoryTests(base.unittest.TestCase):
   self.login([SKILLS,ASSETS])
   self.p.evaluate('()=>{ProductionUI.state.owned[44]=123;ProductionUI.render()}')
   self.wait_inventory()
+  self.assertEqual(self.p.locator('.fp-section-head [data-import-fetch]').inner_text(),self.p.evaluate('tx("production.inventoryRetry")'),'retry shares the header button')
   self.p.locator('#fp-materials [data-import-fetch]').click();self.wait_inventory()
   self.assertEqual(self.row(44)['owned'],123)
   self.asset_fail=False

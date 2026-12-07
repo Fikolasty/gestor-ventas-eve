@@ -73,6 +73,15 @@ test('Materials keeps the structures authorization and the price notice',()=>{
   assert.ok(materials().includes('data-import-structures'));
   assert.ok(materials().includes('priceNotice'));
 });
+test('authorize/retry sits in the header, left of Update prices, and still submits the source form',()=>{
+  const sources=block('function renderMaterialSources','function inventorySources');
+  assert.doesNotMatch(sources,/data-import-fetch/);
+  assert.match(sources,/<form class="fp-import-system-form" id="fp-import-form" data-import-form>/);
+  const html=block('function renderMaterials(','function renderManufacturing');
+  const fetch=html.indexOf('<button type="submit" form="fp-import-form" class="ghost" data-import-fetch');
+  assert.ok(fetch>html.indexOf('class="fp-head-buttons"')&&fetch<html.indexOf('data-production-refresh'));
+  assert.match(html,/!pilot\?\.assets\|\|importError==='inventoryFailed'\?/);
+});
 
 test('the Production tab is a disclosure trigger, not an ARIA menu button',()=>{
   const trigger=shell.match(/<button[^>]*id="mmTabProduction"[^>]*>/)?.[0]??'';

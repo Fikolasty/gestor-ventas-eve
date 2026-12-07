@@ -59,6 +59,17 @@ def check_materials(test,page,state,out):
    test.assertEqual(geometry[0],geometry[1],(state,lang,width,'theme geometry'))
  page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light")}')
  page.set_viewport_size({'width':1440,'height':1100})
+# Materials header buttons and the two source selectors, relative to the panel.
+HEAD_JS='''()=>{
+ const card=document.querySelector('.fp-material-card'),head=card.querySelector('.fp-section-head'),panel=card.querySelector('.fp-source-panel');
+ const fetch=card.querySelector('[data-import-fetch]'),refresh=card.querySelector('[data-production-refresh]');
+ const o=card.getBoundingClientRect(),box=e=>{const r=e.getBoundingClientRect();return {left:r.left-o.left,right:r.right-o.left,top:r.top-o.top,bottom:r.bottom-o.top,width:r.width,height:r.height};};
+ const style=e=>{const s=getComputedStyle(e);return ['borderTopLeftRadius','borderTopWidth','borderTopStyle','borderTopColor','backgroundColor','color','fontFamily','fontSize','fontWeight','paddingLeft','paddingTop','boxShadow'].map(k=>s[k]);};
+ return {fetch:box(fetch),refresh:box(refresh),head:box(head),panel:box(panel),selects:[...panel.querySelectorAll('select')].map(box),
+  fetchStyle:style(fetch),refreshStyle:style(refresh),
+  below:[...panel.querySelectorAll('button')].filter(e=>!e.closest('select')&&e.getClientRects().length).length,
+  cut:[...head.querySelectorAll('*')].filter(e=>e.getClientRects().length&&e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>e.tagName+'.'+e.className)};
+}'''
 NAV_OUT=ROOT/'.qa-audit/production-nav-materials-r1'
 PROFILE_JS='''()=>{
  const profile=document.querySelector('#fp-industry-profile'),grid=profile.querySelector('.mm-form-grid'),g=grid.getBoundingClientRect();
@@ -1084,6 +1095,44 @@ class ProductionNavMaterialsTests(unittest.TestCase):
   self.p.evaluate('()=>{document.documentElement.classList.remove("light");document.querySelector("#production").style.removeProperty("--f-ui");setLang("es")}')
   self.p.set_viewport_size({'width':980,'height':1100});self.p.evaluate('()=>ProductionUI.render()')
   check_materials(self,self.p,'largest-stock',NAV_OUT)
+
+ def test_authorize_button_sits_in_the_header_left_of_update_prices(self):
+  self.show();self.fixture();self.p.evaluate('ProductionUI.setTab("materials")');self.p.mouse.move(0,0)
+  NAV_OUT.mkdir(parents=True,exist_ok=True)
+  self.assertEqual(self.p.locator('.fp-section-head [data-import-fetch]').count(),1)
+  self.assertEqual(self.p.locator('.fp-source-panels [data-import-fetch]').count(),0)
+  for lang in ['es','en']:
+   self.p.evaluate('setLang',lang)
+   for width in [1440,1024,630,390]:
+    self.p.set_viewport_size({'width':width,'height':1100})
+    geometry=[]
+    for light in [False,True]:
+     label=(lang,width,'light' if light else 'dark')
+     self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x);ProductionUI.render()}',light)
+     info=self.p.evaluate(HEAD_JS)
+     fetch,refresh,head=info['fetch'],info['refresh'],info['head']
+     self.assertEqual(info['fetchStyle'],info['refreshStyle'],(label,'same secondary style'))
+     self.assertAlmostEqual(fetch['height'],refresh['height'],delta=.5,msg=label)
+     self.assertEqual(info['cut'],[],label)
+     for box in [fetch,refresh]:self.assertTrue(box['left']>=head['left'] and box['right']<=head['right'] and box['bottom']<=head['bottom'],(label,box,head))
+     if width>=630:
+      self.assertAlmostEqual(fetch['top'],refresh['top'],delta=.5,msg=(label,'same row'))
+      self.assertLessEqual(fetch['right'],refresh['left'],(label,'left of Update prices'))
+     elif abs(fetch['top']-refresh['top'])>.5:
+      # Narrower than the pair: it stacks in the same order, on the same centre.
+      self.assertLessEqual(fetch['bottom'],refresh['top'],label)
+      self.assertAlmostEqual(fetch['left']+fetch['right'],refresh['left']+refresh['right'],delta=1,msg=label)
+     system,station,panel=info['selects'][0],info['selects'][1],info['panel']
+     self.assertAlmostEqual(system['width'],station['width'],delta=.5,msg=label)
+     self.assertAlmostEqual(system['height'],station['height'],delta=.5,msg=label)
+     self.assertAlmostEqual(system['left']-panel['left'],panel['right']-station['right'],delta=1,msg=(label,'symmetric margins'))
+     if width>=1024:self.assertAlmostEqual(system['top'],station['top'],delta=.5,msg=label)
+     else:self.assertAlmostEqual(system['left'],station['left'],delta=.5,msg=label)
+     self.assertEqual(info['below'],0,(label,'no button under the selectors'))
+     self.assertLessEqual(panel['bottom']-max(system['bottom'],station['bottom']),4.5,(label,'no gap under the selectors'))
+     geometry.append([fetch,refresh,system,station])
+     self.p.locator('.fp-material-card').screenshot(path=str(NAV_OUT/f'fbnav-authorize-{lang}-{width}-{label[2]}.png'))
+    self.assertEqual(geometry[0],geometry[1],(lang,width,'theme geometry'))
 
  def test_materials_composition_without_sso(self):
   self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.fulfill(body=PNG64,content_type='image/png'))
