@@ -18,11 +18,12 @@ function readJobsBatch(raw){
 }
 // Read-modify-write over what is stored now, never over the memory copy. Only outcome 'ok' may be written
 // (next===null deletes); any other outcome leaves storage alone and next is the batch to show instead.
+// op.replace is the unreadable raw value the user agreed to discard: it authorizes that content and no other.
 function mutateJobsBatch(raw,expectId,op){
  const {batch=null,unreadable}=readJobsBatch(raw);
  if(op.start){
   if(batch)return {next:batch,outcome:'adopted'};
-  return unreadable&&!op.replace?{next:null,outcome:'unreadable'}:{next:op.start,outcome:'ok'};
+  return unreadable&&op.replace!==raw?{next:null,outcome:'unreadable'}:{next:op.start,outcome:'ok'};
  }
  if(!batch||batch.id!==expectId)return {next:batch,outcome:'stale'};
  if(op.close)return {next:null,outcome:'ok'};
@@ -30,8 +31,9 @@ function mutateJobsBatch(raw,expectId,op){
  if(current&&current!==op.value)return {next:batch,outcome:'stale'};
  return {next:{...batch,marks:{...batch.marks,[op.mark]:op.value}},outcome:'ok'};
 }
-// The raw value this tab must trust. raw is undefined when storage cannot be read. local describes what could not be
-// persisted: unsaved 'new' (the batch never got in) or 'changed' (a mark did not), closedId (a delete that failed).
+// The value this tab shows and builds marks on; whether storage may be written is decided from a real read.
+// raw is undefined when storage cannot be read. local describes what could not be persisted:
+// unsaved 'new' (the batch never got in) or 'changed' (a mark did not), closedId (a delete that failed).
 function jobsSource(raw,{batch,unsaved,closedId}){
  if(raw===undefined)return batch?JSON.stringify(batch):null;
  let stored=readJobsBatch(raw).batch??null;

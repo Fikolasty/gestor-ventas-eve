@@ -209,8 +209,11 @@ class ProductionTests(unittest.TestCase):
   self.p.locator('[data-id="44"].fp-material .fp-material-row td:nth-child(4) button.copy').click()
   self.assertEqual(self.p.evaluate('window.__copied'),'200')
   self.p.evaluate('()=>ProductionUI.setTab("plan")')
-  self.p.locator('.fp-overview .fp-value[data-copy="1d 14h 24m"] button.copy').click()
-  self.assertEqual(self.p.evaluate('window.__copied'),'1d 14h 24m')
+  # The label reads like the game; the clipboard keeps the plain number of hours.
+  per_job=self.p.locator('.fp-overview .fp-value[data-copy="38.4"] button.copy')
+  self.assertEqual(per_job.inner_text(),'1d 14h 24m')
+  per_job.click()
+  self.assertEqual(self.p.evaluate('window.__copied'),'38.4')
   self.p.locator('[data-state="facility"]').select_option('azbel')
   self.p.locator('#fp-plan details').evaluate('(e)=>e.open=true')
   self.p.locator('[data-state="rigM"]').select_option('2')
@@ -822,6 +825,11 @@ JOBS_OUT=ROOT/'.qa-audit/production-jobs-r1'
 JOBS_KEY='mm.production.jobs.v1'
 EPOCH=1_700_000_000          # Playwright's Python clock takes seconds; ticks are milliseconds.
 PER_JOB=138240               # Default plan: 200 runs, TE 20, Industry I, NPC station.
+# window.__fail names the Storage methods that throw for the job key only.
+FAIL_JS='''for(const name of ['getItem','setItem','removeItem']){const real=Storage.prototype[name];
+ Storage.prototype[name]=function(key,...rest){if(key==='mm.production.jobs.v1'&&(window.__fail||[]).includes(name))throw new DOMException('fixture','QuotaExceededError');return real.call(this,key,...rest);};}'''
+# A tab that never hears about the writes of the others.
+DEAF_JS="window.addEventListener('storage',e=>e.stopImmediatePropagation(),true)"
 # Text colour against the composited backgrounds below it (WCAG contrast ratio).
 CONTRAST_JS=r'''e=>{
  const parse=c=>{const n=c.match(/[\d.]+/g).map(Number);return c.startsWith('color(srgb')?[n[0]*255,n[1]*255,n[2]*255,n[3]??1]:[n[0],n[1],n[2],n[3]??1];};
@@ -860,7 +868,8 @@ class ProductionJobsTests(unittest.TestCase):
   page=self.context.new_page()
   page.on('pageerror',lambda e:self.errors.append(str(e)))
   page.on('console',lambda m:self.errors.append(m.text) if m.type=='error' and 'Failed to load resource' not in m.text else None)
-  page.on('dialog',lambda d:(self.dialogs.append(d.message),d.accept() if self.answer else d.dismiss()))
+  page.mm_answer=lambda d:(self.dialogs.append(d.message),d.accept() if self.answer else d.dismiss())
+  page.on('dialog',page.mm_answer)
   if init:page.add_init_script(init)
   page.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
   page.locator('#mmTabProduction').click()
@@ -869,7 +878,10 @@ class ProductionJobsTests(unittest.TestCase):
   page=self.open(init);self.context.clock.pause_at(EPOCH+60);return page
  def plan(self,page,**values):
   page.evaluate('v=>{Object.assign(ProductionUI.state,v);ProductionUI.render()}',values)
- def start(self,page):page.locator('[data-jobs-start]').click()
+ def start(self,page):page.locator('[data-jobs-start]').click();self.settle(page)
+ def close(self,page):page.locator('[data-jobs-close]').click();self.settle(page)
+ # A confirmed dialog is applied one task later; this waits behind it (the fake clock does not hold it).
+ def settle(self,page):page.evaluate('()=>new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=()=>done();c.port2.postMessage(0);})')
  def statuses(self,page):return page.locator('.fp-job').evaluate_all('es=>es.map(e=>e.dataset.status)')
  def left(self,page,i):return page.locator(f'.fp-job[data-job="{i}"] [data-job-left]').inner_text()
  def act(self,page,i,what):page.locator(f'.fp-job[data-job="{i}"] [data-jobs-{what}]').click()
@@ -922,14 +934,14 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.stored(page)['marks'],{'0':'done','1':'cancel'})
   self.assertEqual(page.locator('.fp-job[data-job="0"] button,.fp-job[data-job="1"] button').count(),0)
   # With a job still queued, closing asks first.
-  self.answer=False;page.locator('[data-jobs-close]').click()
+  self.answer=False;self.close(page)
   self.assertEqual(self.dialogs,[self.text(page,'jobsCloseConfirm')])
   self.assertEqual(self.statuses(page),['done','cancelled','queued'])
-  self.act(page,2,'cancel');page.locator('[data-jobs-close]').click()
+  self.act(page,2,'cancel');self.close(page)
   self.assertEqual(len(self.dialogs),1,'nothing queued or running: no confirmation')
   self.assertIsNone(self.stored(page))
   self.assertEqual(self.statuses(page)[0],'planned')
-  self.plan(page,jobs=1);self.start(page);self.answer=True;page.locator('[data-jobs-close]').click()
+  self.plan(page,jobs=1);self.start(page);self.answer=True;self.close(page)
   self.assertEqual(len(self.dialogs),2);self.assertIsNone(self.stored(page))
 
  def test_queued_job_starts_by_itself_and_hidden_views_recalculate(self):
@@ -961,7 +973,7 @@ class ProductionJobsTests(unittest.TestCase):
   a=self.paused();self.plan(a,jobs=4,slots=4)
   b=self.open();self.start(a)
   b.wait_for_selector('.fp-job[data-status=active]')   # storage event: B follows without reloading
-  deaf="window.addEventListener('storage',e=>e.stopImmediatePropagation(),true)"
+  deaf=DEAF_JS
   c=self.open(deaf)
   self.act(a,0,'done');self.act(c,1,'cancel')          # C never heard about A's mark
   for page in (a,c):
@@ -970,24 +982,24 @@ class ProductionJobsTests(unittest.TestCase):
   b.wait_for_selector('.fp-job[data-job="1"][data-status=cancelled]')
   # C keeps showing batch X while A replaces it with Y.
   first=self.stored(a)['id']
-  a.locator('[data-jobs-close]').click();self.plan(a,jobs=2,slots=1);self.start(a)
+  self.close(a);self.plan(a,jobs=2,slots=1);self.start(a)
   second=self.stored(a)['id'];self.assertNotEqual(first,second)
   self.assertEqual(c.locator('.fp-job').count(),4)
-  c.locator('[data-jobs-close]').click()
+  self.close(c)
   self.assertEqual(self.stored(c)['id'],second)
   self.assertEqual(c.locator('.fp-job').count(),2)
   self.assertEqual(self.note(c),self.text(c,'jobsChanged'))
   # A stale mark does not write either.
-  a.locator('[data-jobs-close]').click();self.start(a);third=self.stored(a)
+  self.close(a);self.start(a);third=self.stored(a)
   self.act(c,0,'done')
   self.assertEqual(self.stored(c),third);self.assertEqual(self.note(c),self.text(c,'jobsChanged'))
   # A deaf tab that still shows the preview adopts the stored batch instead of overwriting it.
-  a.locator('[data-jobs-close]').click()
+  self.close(a)
   d=self.open(deaf);self.start(a);fourth=self.stored(a)
   self.start(d)
   self.assertEqual(self.stored(d),fourth);self.assertEqual(self.note(d),self.text(d,'jobsChanged'))
   self.assertEqual(d.locator('.fp-job[data-status=active]').count(),1)
-  a.locator('[data-jobs-close]').click()
+  self.close(a)
   b.wait_for_selector('.fp-job[data-status=planned]')
 
  def test_only_the_job_key_changes_in_storage(self):
@@ -996,7 +1008,7 @@ class ProductionJobsTests(unittest.TestCase):
   others='k=>JSON.stringify(Object.keys(localStorage).filter(x=>x!==k).sort().map(x=>[x,localStorage.getItem(x)]))'
   before=page.evaluate(others,JOBS_KEY);session=page.evaluate('JSON.stringify(sessionStorage)')
   self.plan(page,jobs=3,slots=3);self.start(page);self.act(page,0,'done');self.act(page,1,'cancel')
-  page.locator('[data-jobs-close]').click()
+  self.close(page)
   self.assertEqual(page.evaluate(others,JOBS_KEY),before)
   self.assertEqual(page.evaluate('JSON.stringify(sessionStorage)'),session)
   self.assertIsNone(self.stored(page))
@@ -1017,9 +1029,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.statuses(page)[0],'active')
 
  def test_storage_failures_are_explained_and_the_batch_keeps_working(self):
-  fail='''for(const name of ['getItem','setItem','removeItem']){const real=Storage.prototype[name];
-   Storage.prototype[name]=function(key,...rest){if(key==='mm.production.jobs.v1'&&(window.__fail||[]).includes(name))throw new DOMException('fixture','QuotaExceededError');return real.call(this,key,...rest);};}'''
-  page=self.paused(fail);self.plan(page,jobs=3,slots=3)
+  page=self.paused(FAIL_JS);self.plan(page,jobs=3,slots=3)
   failing=lambda *names:page.evaluate('x=>window.__fail=x',list(names))
   def revisit():
    page.locator('#fp-tab-materials').click();page.locator('#fp-tab-plan').click()
@@ -1031,7 +1041,7 @@ class ProductionJobsTests(unittest.TestCase):
    self.assertEqual(self.statuses(page),['done','active','active'])
    self.assertEqual(self.note(page),self.text(page,'jobsSaveFail'))
    self.context.clock.run_for(1000);self.assertEqual(self.left(page,1),'1d 14h 23m 59s')
-   page.locator('[data-jobs-close]').click()
+   self.close(page)
    self.assertEqual((self.statuses(page),self.note(page)),(['planned']*3,''))
    failing();self.assertIsNone(self.stored(page))
    self.context.clock.pause_at(EPOCH+120+len(names)*60)
@@ -1042,15 +1052,82 @@ class ProductionJobsTests(unittest.TestCase):
   failing();self.act(page,0,'done')
   self.assertEqual((self.stored(page)['marks'],self.note(page)),({'0':'done','1':'cancel'},''))
   # A delete that fails returns to the preview and warns that the batch may come back.
-  failing('removeItem');page.locator('[data-jobs-close]').click();revisit()
+  failing('removeItem');self.close(page);revisit()
   self.assertEqual((self.statuses(page),self.note(page)),(['planned']*3,self.text(page,'jobsClearFail')))
-  # Storage turns read-only after that: a new batch still lives in memory across views.
+  # The batch is still stored, so starting again adopts it instead of writing over it.
   failing('setItem','removeItem');self.start(page);revisit()
-  self.assertEqual((self.statuses(page),self.note(page)),(['active']*3,self.text(page,'jobsSaveFail')))
-  page.locator('[data-jobs-close]').click();revisit()
+  self.assertEqual((self.statuses(page),self.note(page)),(['done','cancelled','active'],self.text(page,'jobsChanged')))
+  self.close(page);revisit()
   self.assertEqual((self.statuses(page),self.note(page)),(['planned']*3,self.text(page,'jobsClearFail')))
   page.reload();page.locator('#mmTabProduction').click()
   self.assertEqual(self.statuses(page),['done','cancelled','active'])
+
+ def raw(self,page):return page.evaluate('k=>localStorage.getItem(k)',JOBS_KEY)
+
+ def test_a_tab_that_cannot_read_storage_never_writes_or_deletes(self):
+  a=self.paused(DEAF_JS+';'+FAIL_JS);self.plan(a,jobs=3,slots=3);self.start(a)
+  b=self.open()
+  self.close(b);self.plan(b,jobs=2,slots=2);self.start(b);other=self.raw(b)
+  a.evaluate('window.__fail=["getItem"]')
+  self.act(a,0,'done')
+  self.assertEqual(self.raw(b),other)
+  self.assertEqual((self.statuses(a),self.note(a)),(['done','active','active'],self.text(a,'jobsSaveFail')))
+  self.close(a)
+  self.assertEqual(self.raw(b),other)
+  self.assertEqual((self.statuses(a),self.note(a)),(['planned']*3,self.text(a,'jobsClearFail')))
+  self.start(a)
+  self.assertEqual(self.raw(b),other)
+  self.assertEqual((self.statuses(a),self.note(a)),(['active']*3,self.text(a,'jobsSaveFail')))
+  # Once it can read again, the other tab's batch is what this one shows.
+  a.evaluate('window.__fail=[]');a.locator('#fp-tab-materials').click();a.locator('#fp-tab-plan').click()
+  self.assertEqual(self.statuses(a),['active']*2)
+
+ def test_a_batch_whose_delete_failed_is_adopted_with_the_marks_of_other_tabs(self):
+  a=self.paused(DEAF_JS+';'+FAIL_JS);self.plan(a,jobs=3,slots=3);self.start(a)
+  b=self.open()
+  a.evaluate('window.__fail=["removeItem"]');self.close(a)
+  self.assertEqual((self.statuses(a),self.note(a)),(['planned']*3,self.text(a,'jobsClearFail')))
+  self.act(b,0,'done');marked=self.raw(b)
+  a.evaluate('window.__fail=[]');self.start(a)
+  self.assertEqual(self.raw(b),marked)
+  self.assertEqual((self.statuses(a),self.note(a)),(['done','active','active'],self.text(a,'jobsChanged')))
+
+ def test_the_replacement_confirmation_only_covers_the_value_that_was_shown(self):
+  page=self.paused(FAIL_JS);other=self.open()
+  put=lambda target,value:target.evaluate('x=>localStorage.setItem(x[0],x[1])',[JOBS_KEY,value])
+  shown,newer,newest=['{"v":%d,"id":"future"}'%v for v in (2,3,4)]
+  put(page,shown);page.reload();page.locator('#mmTabProduction').click()
+  # Another tab stores something else while the dialog is open.
+  during=[newer]
+  def answer(dialog):
+   if during:put(other,during.pop())
+   page.mm_answer(dialog)
+  page.remove_listener('dialog',page.mm_answer);page.on('dialog',answer)
+  self.start(page)
+  self.assertEqual(self.raw(page),newer)
+  self.assertEqual(self.statuses(page),['planned']*10)
+  self.assertEqual(self.note(page),self.text(page,'jobsChanged')+' '+self.text(page,'jobsUnreadable'))
+  # Deciding again, now about the newer value, but it cannot be saved: the retry must not widen the permission.
+  page.evaluate('window.__fail=["setItem"]');self.start(page)
+  self.assertEqual(len(self.dialogs),2)
+  self.assertEqual((self.raw(page),self.note(page)),(newer,self.text(page,'jobsSaveFail')))
+  put(other,newest);page.evaluate('window.__fail=[]');self.act(page,0,'done')
+  self.assertEqual(self.raw(page),newest)
+  self.assertEqual((self.statuses(page)[0],self.note(page)),('done',self.text(page,'jobsSaveFail')))
+  # The confirmed value itself may still be replaced by the retry.
+  page.reload();page.locator('#mmTabProduction').click()
+  page.evaluate('window.__fail=["setItem"]');self.start(page)
+  page.evaluate('window.__fail=[]');self.act(page,0,'done')
+  self.assertEqual(self.stored(page)['marks'],{'0':'done'})
+
+ def test_closing_never_deletes_a_batch_stored_while_the_dialog_was_open(self):
+  page=self.paused();other=self.open();self.plan(page,jobs=3,slots=3);self.start(page)
+  newer=json.dumps({**self.stored(page),'id':'from-another-tab','jobs':2,'slots':2})
+  def answer(dialog):
+   other.evaluate('x=>localStorage.setItem(x[0],x[1])',[JOBS_KEY,newer]);page.mm_answer(dialog)
+  page.remove_listener('dialog',page.mm_answer);page.on('dialog',answer)
+  self.close(page)
+  self.assertEqual((self.raw(page),self.statuses(page),self.note(page)),(newer,['active']*2,self.text(page,'jobsChanged')))
 
  def test_keyboard_focus_survives_ticks_transitions_actions_and_pages(self):
   page=self.paused()
@@ -1071,7 +1148,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.focused(page),['0','jobsDone'])
   page.keyboard.press('Enter')
   self.assertEqual(self.focused(page),['0','job'])
-  page.locator('[data-jobs-head]').focus();page.keyboard.press('Enter')
+  page.locator('[data-jobs-head]').focus();page.keyboard.press('Enter');self.settle(page)
   self.assertEqual(self.focused(page),[None,'jobsStart'])
   # Pager: at an edge the focus jumps to the other button and the page text is a polite live region.
   self.plan(page,jobs=13)

@@ -352,43 +352,61 @@ const ProductionUI=(()=>{
  const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-skills]','#fp-industry-profile>summary','.fp-security-output'];
  // ---------- Local job timer (FB-JOBS-01). Only PRODUCTION_JOBS_KEY is read or written; no ESI. ----------
  // unsaved/closedId remember what the browser refused to persist, so a failed write never loses the view.
- const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,note:'',page:0,timer:0,signature:''};
+ const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,replaced:null,note:'',page:0,timer:0,signature:''};
  const jobStates={planned:'jobPlanned',queued:'jobQueued',active:'jobActive',ready:'jobReady',done:'jobDone',cancelled:'jobCancelled'};
- const jobsRaw=()=>{let raw;try{raw=localStorage.getItem(PRODUCTION_JOBS_KEY);}catch(e){}return jobsSource(raw,jobs);};
+ // The real stored value (undefined when it cannot be read) decides writes; jobsSource() only builds the view.
+ const jobsStored=()=>{try{return localStorage.getItem(PRODUCTION_JOBS_KEY);}catch(e){}};
  function adoptJobs(batch){if(batch?.id!==jobs.batch?.id)jobs.page=0;jobs.batch=batch;}
  function syncJobs(){
-  const read=readJobsBatch(jobsRaw()),next=read.batch??null;
+  const read=readJobsBatch(jobsSource(jobsStored(),jobs)),next=read.batch??null;
   if(next?.id!==jobs.batch?.id){jobs.unsaved=null;jobs.note='';}
   adoptJobs(next);jobs.unreadable=!!read.unreadable;
  }
  function commitJobs(op){
-  const shown=jobs.batch?.id??null,{next,outcome}=mutateJobsBatch(jobsRaw(),shown,op);
+  const shown=op.expect??jobs.batch?.id??null,stored=jobsStored(),readable=stored!==undefined;
+  // Starting looks at storage itself, so a batch this tab failed to delete is adopted, never written over.
+  const source=op.start&&readable?stored:jobsSource(stored,jobs),{next,outcome}=mutateJobsBatch(source,shown,op);
   // Another tab got there first: write nothing and show what is stored.
-  if(outcome!=='ok'){jobs.unsaved=null;syncJobs();jobs.note='jobsChanged';return;}
+  if(outcome!=='ok'){if(outcome==='adopted')jobs.closedId=null;jobs.unsaved=null;syncJobs();jobs.note='jobsChanged';return;}
   jobs.unreadable=false;jobs.note='';
+  if(op.start)jobs.replaced=op.replace??null;
+  const storedId=readJobsBatch(stored??null).batch?.id;
   if(next){
-   try{localStorage.setItem(PRODUCTION_JOBS_KEY,JSON.stringify(next));jobs.unsaved=null;jobs.closedId=null;}
-   catch(e){jobs.unsaved=op.start||jobs.unsaved==='new'?'new':'changed';jobs.note='jobsSaveFail';}
-  }else if(jobs.unsaved!=='new'){
-   // A batch that never reached storage has nothing to delete (and must not delete what it could not replace).
+   // Write only over nothing, this same batch or the exact value the user agreed to replace. Otherwise stay in memory.
+   let saved=false;
+   if(readable&&(stored===null||stored===jobs.replaced||storedId===next.id))
+    try{localStorage.setItem(PRODUCTION_JOBS_KEY,JSON.stringify(next));saved=true;}catch(e){}
+   if(saved){jobs.unsaved=null;jobs.closedId=null;jobs.replaced=null;}
+   else{jobs.unsaved=op.start||jobs.unsaved==='new'?'new':'changed';jobs.note='jobsSaveFail';}
+  }else if(!readable&&jobs.unsaved!=='new'){jobs.closedId=shown;jobs.note='jobsClearFail';}
+  else if(storedId===shown){
    try{localStorage.removeItem(PRODUCTION_JOBS_KEY);jobs.closedId=null;}
    catch(e){jobs.closedId=shown;jobs.note='jobsClearFail';}
+  // A batch that never reached storage has nothing to delete (and must not delete what it could not replace).
   }else if(jobs.closedId)jobs.note='jobsClearFail';
   if(!next)jobs.unsaved=null;
   adoptJobs(next);
   if(!next)syncJobs();
  }
+ // What other tabs stored while a dialog was open is only readable from the next task on.
+ function commitAfterDialog(op){
+  const next=new MessageChannel();
+  next.port1.onmessage=()=>{next.port1.close();commitJobs(op);paintJobs();};
+  next.port2.postMessage(null);
+ }
  function startJobs(){
   const estimate=calculate();
   if(!estimate.valid||estimate.pending)return;
-  const replace=!!readJobsBatch(jobsRaw()).unreadable;
-  if(replace&&!confirm(t('jobsReplaceConfirm')))return;
+  const stored=jobsStored(),replace=stored!==undefined&&readJobsBatch(stored).unreadable?stored:null;
+  if(replace!==null&&!confirm(t('jobsReplaceConfirm')))return;
   const now=Date.now(),id=crypto.randomUUID?.()??now+'-'+Math.random();
-  commitJobs({start:jobsBatchFrom(state,estimate,estimate.fuel,now,id),replace});
+  const op={start:jobsBatchFrom(state,estimate,estimate.fuel,now,id),replace};
+  if(replace===null)commitJobs(op);else commitAfterDialog(op);
  }
  function closeJobs(){
-  if(jobsView(jobs.batch,Date.now()).hasPending&&!confirm(t('jobsCloseConfirm')))return;
-  commitJobs({close:true});
+  const op={close:true,expect:jobs.batch.id};
+  if(!jobsView(jobs.batch,Date.now()).hasPending)commitJobs(op);
+  else if(confirm(t('jobsCloseConfirm')))commitAfterDialog(op);
  }
  // Without a batch the cards preview the plan being edited; with one they show its snapshot.
  function jobsModel(estimate){
@@ -517,7 +535,7 @@ const ProductionUI=(()=>{
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
    ${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}
    ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
-   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:formatDuration(m.perJobSeconds),formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button>${jobsPanel()}</section></div></section>
+   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button>${jobsPanel()}</section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderManufacturing(modes)}${renderSaleComparison(m.fuel)}
    <details class="fp-disclosure fp-sale-analysis" id="fp-sale-analysis" ${open('fp-sale-analysis')}><summary>${t('compareSaleAnalysis')}</summary>

@@ -97,7 +97,7 @@ test('a stale tab neither marks nor deletes another batch',()=>{
  assert.deepEqual(plain(closed),{next:null,outcome:'ok'});
 });
 
-test('starting adopts a stored batch and replaces an unreadable one only on request',()=>{
+test('starting adopts a stored batch and replaces only the unreadable value the user confirmed',()=>{
  const mine=batch({id:'lot-new'});
  const adopted=jobs.mutateJobsBatch(raw(),null,{start:mine});
  assert.equal(adopted.outcome,'adopted');
@@ -105,8 +105,11 @@ test('starting adopts a stored batch and replaces an unreadable one only on requ
  assert.deepEqual(plain(jobs.mutateJobsBatch(null,null,{start:mine})),{next:mine,outcome:'ok'});
  const future=raw({v:2});
  assert.deepEqual(plain(jobs.mutateJobsBatch(future,null,{start:mine})),{next:null,outcome:'unreadable'});
- assert.deepEqual(plain(jobs.mutateJobsBatch(future,null,{start:mine,replace:true})),{next:mine,outcome:'ok'});
- assert.equal(jobs.mutateJobsBatch(raw(),null,{start:mine,replace:true}).outcome,'adopted','a readable batch is never replaced');
+ assert.deepEqual(plain(jobs.mutateJobsBatch(future,null,{start:mine,replace:future})),{next:mine,outcome:'ok'});
+ // The confirmation covers the value that was shown, not whatever is stored by the time it is accepted.
+ assert.deepEqual(plain(jobs.mutateJobsBatch(raw({v:3}),null,{start:mine,replace:future})),{next:null,outcome:'unreadable'});
+ assert.deepEqual(plain(jobs.mutateJobsBatch('',null,{start:mine,replace:''})),{next:mine,outcome:'ok'});
+ assert.equal(jobs.mutateJobsBatch(raw(),null,{start:mine,replace:raw()}).outcome,'adopted','a readable batch is never replaced');
 });
 
 test('what the tab trusts: storage, plus whatever it could not save or delete',()=>{
