@@ -63,6 +63,7 @@ JS_PARTS = (
     ("/*__MODULE_TRANSLATOR__*/", ("js", "i18n", "translator.js")),
     ("/*__MODULE_SETTINGS_PERSISTENCE__*/", ("js", "app", "settings-persistence.js")),
     ("/*__MODULE_EVE_SSO__*/", ("js", "auth", "eve-sso.js")),
+    ("/*__MODULE_PRODUCTION_JOBS__*/", ("js", "ui", "production-jobs.js")),
     ("/*__MODULE_PRODUCTION_UI__*/", ("js", "ui", "production.js")),
 )
 

@@ -5479,5 +5479,105 @@
   "omega.product.reprocessing.implant": {
     "es": "Implante de reproceso",
     "en": "Reprocessing implant"
+  },
+  "production.jobsTitle": {
+    "es": "Trabajos",
+    "en": "Jobs"
+  },
+  "production.jobsStart": {
+    "es": "Iniciar lote",
+    "en": "Start batch"
+  },
+  "production.jobsClose": {
+    "es": "Cerrar lote",
+    "en": "Close batch"
+  },
+  "production.jobsCloseConfirm": {
+    "es": "¿Cerrar el lote? Quedan trabajos en cola o en curso.",
+    "en": "Close the batch? Some jobs are still queued or running."
+  },
+  "production.jobsEmpty": {
+    "es": "Completa el plan para ver los trabajos",
+    "en": "Complete the plan to see the jobs"
+  },
+  "production.jobLabel": {
+    "es": "Trabajo {n}",
+    "en": "Job {n}"
+  },
+  "production.jobRuns": {
+    "es": "{runs} runs",
+    "en": "{runs} runs"
+  },
+  "production.jobPlanned": {
+    "es": "Sin iniciar",
+    "en": "Not started"
+  },
+  "production.jobQueued": {
+    "es": "En cola",
+    "en": "Queued"
+  },
+  "production.jobActive": {
+    "es": "En curso",
+    "en": "In progress"
+  },
+  "production.jobReady": {
+    "es": "Lista",
+    "en": "Ready"
+  },
+  "production.jobDone": {
+    "es": "Terminado",
+    "en": "Finished"
+  },
+  "production.jobCancelled": {
+    "es": "Cancelado",
+    "en": "Cancelled"
+  },
+  "production.jobFinish": {
+    "es": "Terminar",
+    "en": "Finish"
+  },
+  "production.jobCancel": {
+    "es": "Cancelar",
+    "en": "Cancel"
+  },
+  "production.jobsPages": {
+    "es": "Páginas de trabajos",
+    "en": "Job pages"
+  },
+  "production.jobsPrev": {
+    "es": "Página anterior",
+    "en": "Previous page"
+  },
+  "production.jobsNext": {
+    "es": "Página siguiente",
+    "en": "Next page"
+  },
+  "production.jobsPageOf": {
+    "es": "Página {page} de {pages}",
+    "en": "Page {page} of {pages}"
+  },
+  "production.jobsNote": {
+    "es": "El temporizador solo se guarda en este navegador y sigue el plan; no lee tus trabajos del juego.",
+    "en": "The timer is only saved in this browser and follows the plan; it does not read your in-game jobs."
+  },
+  "production.jobsChanged": {
+    "es": "El lote cambió en otra pestaña; se muestra el actual.",
+    "en": "The batch changed in another tab; showing the current one."
+  },
+  "production.jobsUnreadable": {
+    "es": "Hay un lote guardado que esta versión no puede leer; no se ha modificado.",
+    "en": "There is a saved batch this version cannot read; it has not been changed."
+  },
+  "production.jobsReplaceConfirm": {
+    "es": "¿Sustituir el lote guardado que no se puede leer?",
+    "en": "Replace the saved batch that cannot be read?"
+  },
+  "production.jobsSaveFail": {
+    "es": "Este cambio no se guardó en el navegador y se perderá al recargar.",
+    "en": "This change was not saved in the browser and will be lost on reload."
+  },
+  "production.jobsClearFail": {
+    "es": "No se pudo borrar el lote guardado; puede reaparecer al recargar.",
+    "en": "The saved batch could not be deleted; it may reappear on reload."
   }
 }

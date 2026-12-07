@@ -160,3 +160,25 @@ test('FB-PERFIL-01 profile copy is bilingual, short and has no System ID wording
  assert.match(messages['production.specialHelp'].es,/estaci[oó]n/i);
  assert.match(messages['production.specialHelp'].en,/station/i);
 });
+
+test('FB-JOBS-01 job panel copy is bilingual, short, in normal case and keeps its placeholders',()=>{
+ const keys=['jobsTitle','jobsStart','jobsClose','jobsCloseConfirm','jobsEmpty','jobLabel','jobRuns','jobPlanned','jobQueued','jobActive','jobReady','jobDone','jobCancelled','jobFinish','jobCancel','jobsPages','jobsPrev','jobsNext','jobsPageOf','jobsNote','jobsChanged','jobsUnreadable','jobsReplaceConfirm','jobsSaveFail','jobsClearFail'];
+ const acronyms=new Set(['ISK','ESI','SCC','NPC','ID']);
+ const long=new Set(['jobsNote','jobsUnreadable']);
+ for(const key of keys){
+  for(const lang of ['es','en']){
+   const text=messages['production.'+key]?.[lang];
+   assert.ok(text?.trim(),`production.${key} ${lang}`);
+   assert.ok(text.length<=(long.has(key)?200:90),`production.${key} ${lang} is too long: ${text.length}`);
+   const shouting=(text.match(/[A-ZÁÉÍÓÚÑ]{3,}/g)||[]).filter(word=>!acronyms.has(word));
+   assert.deepEqual(shouting,[],`production.${key} ${lang} has capitals outside headings`);
+   assert.doesNotMatch(text,/[Íí]tems?/,`production.${key} ${lang}`);
+  }
+ }
+ for(const [key,params] of [['jobLabel',['n']],['jobRuns',['runs']],['jobsPageOf',['page','pages']]]){
+  for(const lang of ['es','en'])for(const param of params)assert.ok(messages['production.'+key][lang].includes('{'+param+'}'),`${key} ${lang} {${param}}`);
+ }
+ // The panel must not be mistaken for the player's real industry jobs.
+ assert.match(messages['production.jobsNote'].es,/este navegador.*no lee tus trabajos del juego/);
+ assert.match(messages['production.jobsNote'].en,/this browser.*does not read your in-game jobs/);
+});

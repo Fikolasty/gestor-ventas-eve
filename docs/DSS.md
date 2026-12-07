@@ -3372,3 +3372,8 @@ Tamaño C (persistencia por el mecanismo existente y seguridad derivada de ESI).
 - **Rejilla.** Mismas reglas FB-SEC-01 (3 columnas / 2 por debajo de 580 px de contenedor, controles de 40 px). Filas: `Sistema | Estación | ☐ Producir aquí`, `Índice | Seguridad · bono | [Consultar sistema]`, rigs a ancho completo, `Industry | Advanced | [Habilidades]`, `Tasa | SCC | Alpha`, `Regional | Instalación | Envío`. El foco del `summary` y de la casilla se restaura tras cada repintado.
 - **Evidencia (local, fixtures sintéticos):** `tests/production.test.cjs` (helper, matriz fijada), `tests/production-ui-helpers.test.cjs`, `tests/production-services.test.cjs`, `tests/ui-copy-quality.test.cjs`, `tests/browser_production205.py` (sincronización, pendiente, orden de respuestas, rigs, formato, estados de composición) y `tests/browser_inventory207.py` (casilla, borrador, cantidades manuales, sin assets, foco, estados con SSO).
 - **Pendiente:** gate completo de CI, revisión independiente y orden expresa del propietario para publicar.
+
+## Producción: duraciones como en el juego y trabajos con temporizador local — FB-JOBS-01 (2026-12-07, candidata local)
+
+Duraciones en `d h m`; panel «Trabajos» bajo «Revisar materiales» (tarjetas `--surface-card` sobre `--glass`, divisor de 1 px, estados con `--clay`/`--gain`/`--loss`, páginas de 11) y temporizador guardado solo en este navegador (`mm.production.jobs.v1`). Se acepta que la fila de Plan crezca hasta +640 px y que «Tu lote» se estire con ella. No lee trabajos del juego: el informe ESI y el contrato completo están en [PRODUCTION_205](PRODUCTION_205.md). Sin cambios de fórmulas, ESI/SSO ni ajustes. No es LIVE: sin revisión independiente, Fiko, Actions ni HTTPS.
+

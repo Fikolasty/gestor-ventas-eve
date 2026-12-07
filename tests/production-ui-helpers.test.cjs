@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const helpers=vm.runInNewContext(read('src/js/ui/format.js')+'\n({cleanDecimal,typeIconHtml,typeIconUrl,formatIskInput,parseIskInput})');
+const helpers=vm.runInNewContext(read('src/js/ui/format.js')+'\n({cleanDecimal,typeIconHtml,typeIconUrl,formatIskInput,parseIskInput,formatDuration})');
 const rigs=vm.runInNewContext(read('src/js/domain/production-data.js')+'\nPRODUCTION_RIGS');
 const production=read('src/js/ui/production.js');
 
@@ -88,4 +88,24 @@ test('shared form tokens and components exist once',()=>{
   const foundation=read('src/styles/00-foundation.css'),components=read('src/styles/10-components.css');
   for(const token of ['--control-h:40px','--control-fs:14px','--control-gap:7px'])assert.ok(foundation.includes(token),token);
   for(const selector of ['.mm-form-scope','.mm-form-grid','.mm-form-action','.mm-form-span2','.mm-form-solo','.mm-type-label','@container mm-form'])assert.ok(components.includes(selector),selector);
+});
+test('durations read like the game client: days, hours and minutes, truncated to the minute',()=>{
+  const f=helpers.formatDuration;
+  assert.equal(f(164628),'1d 21h 43m');
+  assert.equal(f(138240),'1d 14h 24m');
+  assert.equal(f(138239.99999999997),'1d 14h 24m','binary noise must not drop a minute');
+  assert.equal(f(86400),'1d 0h 0m');
+  assert.equal(f(3600),'1h 0m');
+  assert.equal(f(2580),'43m');
+  assert.equal(f(59),'0m');
+  assert.equal(f(0),'0m');
+  assert.equal(f(-5),'0m');
+  assert.equal(f(90061,{seconds:true}),'1d 1h 1m 1s');
+  assert.equal(f(42.9,{seconds:true}),'0m 42s');
+  for(const bad of [NaN,null,undefined,Infinity,'60'])assert.equal(f(bad),'—',String(bad));
+});
+test('Production shows both planned durations in that format',()=>{
+  assert.match(production,/formatDuration\(m\.perJobSeconds\)/);
+  assert.match(production,/formatDuration\(m\.seconds\)/);
+  assert.doesNotMatch(production,/num\(m\.perJobSeconds\/3600,2\)|\} h \$\{mins\} min/);
 });

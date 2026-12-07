@@ -1,4 +1,5 @@
 // Native Fuel Blocks workspace. Session-only plan and stock; shared ESI and market settings.
+// The only thing persisted here is the local job timer (PRODUCTION_JOBS_KEY).
 const ProductionUI=(()=>{
  const fuels=FUEL_RECIPES;
  const state={fuel:4247,jobs:10,runs:200,me:10,te:20,slots:1,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
@@ -349,16 +350,158 @@ const ProductionUI=(()=>{
  // ISK drafts whose change Chrome fired while being detached by a repaint: they are confirmed when the field is left.
  let repainting=false;const iskDrafts=new WeakSet();
  const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-skills]','#fp-industry-profile>summary','.fp-security-output'];
+ // ---------- Local job timer (FB-JOBS-01). Only PRODUCTION_JOBS_KEY is read or written; no ESI. ----------
+ // unsaved/closedId remember what the browser refused to persist, so a failed write never loses the view.
+ const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,note:'',page:0,timer:0,signature:''};
+ const jobStates={planned:'jobPlanned',queued:'jobQueued',active:'jobActive',ready:'jobReady',done:'jobDone',cancelled:'jobCancelled'};
+ const jobsRaw=()=>{let raw;try{raw=localStorage.getItem(PRODUCTION_JOBS_KEY);}catch(e){}return jobsSource(raw,jobs);};
+ function adoptJobs(batch){if(batch?.id!==jobs.batch?.id)jobs.page=0;jobs.batch=batch;}
+ function syncJobs(){
+  const read=readJobsBatch(jobsRaw()),next=read.batch??null;
+  if(next?.id!==jobs.batch?.id){jobs.unsaved=null;jobs.note='';}
+  adoptJobs(next);jobs.unreadable=!!read.unreadable;
+ }
+ function commitJobs(op){
+  const shown=jobs.batch?.id??null,{next,outcome}=mutateJobsBatch(jobsRaw(),shown,op);
+  // Another tab got there first: write nothing and show what is stored.
+  if(outcome!=='ok'){jobs.unsaved=null;syncJobs();jobs.note='jobsChanged';return;}
+  jobs.unreadable=false;jobs.note='';
+  if(next){
+   try{localStorage.setItem(PRODUCTION_JOBS_KEY,JSON.stringify(next));jobs.unsaved=null;jobs.closedId=null;}
+   catch(e){jobs.unsaved=op.start||jobs.unsaved==='new'?'new':'changed';jobs.note='jobsSaveFail';}
+  }else if(jobs.unsaved!=='new'){
+   // A batch that never reached storage has nothing to delete (and must not delete what it could not replace).
+   try{localStorage.removeItem(PRODUCTION_JOBS_KEY);jobs.closedId=null;}
+   catch(e){jobs.closedId=shown;jobs.note='jobsClearFail';}
+  }else if(jobs.closedId)jobs.note='jobsClearFail';
+  if(!next)jobs.unsaved=null;
+  adoptJobs(next);
+  if(!next)syncJobs();
+ }
+ function startJobs(){
+  const estimate=calculate();
+  if(!estimate.valid||estimate.pending)return;
+  const replace=!!readJobsBatch(jobsRaw()).unreadable;
+  if(replace&&!confirm(t('jobsReplaceConfirm')))return;
+  const now=Date.now(),id=crypto.randomUUID?.()??now+'-'+Math.random();
+  commitJobs({start:jobsBatchFrom(state,estimate,estimate.fuel,now,id),replace});
+ }
+ function closeJobs(){
+  if(jobsView(jobs.batch,Date.now()).hasPending&&!confirm(t('jobsCloseConfirm')))return;
+  commitJobs({close:true});
+ }
+ // Without a batch the cards preview the plan being edited; with one they show its snapshot.
+ function jobsModel(estimate){
+  if(jobs.batch)return {fuel:jobs.batch.fuel,runs:jobs.batch.runs,list:jobsView(jobs.batch,Date.now()).list};
+  const m=estimate??calculate();
+  if(!m.valid||m.pending)return {list:null};
+  return {fuel:state.fuel,runs:state.runs,list:Array.from({length:state.jobs},(_,index)=>({index,status:'planned',left:m.perJobSeconds,progress:0}))};
+ }
+ const jobsSignature=list=>(list??[]).map(x=>x.status[0]).join('');
+ const jobTime=x=>x.status==='active'?formatDuration(x.left,{seconds:true}):x.status==='ready'?formatDuration(0):x.left==null?'—':formatDuration(x.left);
+ const jobWidth=x=>(x.progress*100).toFixed(2)+'%';
+ function jobCard(x,model){
+  const recipe=fuels.find(f=>f.id===model.fuel),name=escape(recipe.name+' Blueprint'),label=t('jobLabel',{n:x.index+1});
+  const action=(act,key)=>`<button type="button" class="ghost small" data-jobs-${act} aria-label="${t(key)} · ${label}">${t(key)}</button>`;
+  const actions=(x.status==='active'||x.status==='ready'?action('done','jobFinish'):'')+(x.status==='queued'||x.status==='active'?action('cancel','jobCancel'):'');
+  return `<li class="fp-job" data-job="${x.index}" data-status="${x.status}" tabindex="-1"><img class="ti" src="https://images.evetech.net/types/${recipe.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer">
+   <div class="fp-job-name" title="${name}">${name}</div><div class="fp-job-meta">${label} · ${t('jobRuns',{runs:num(model.runs)})}</div>
+   <div class="fp-job-clock"><span class="fp-job-time" data-job-left>${jobTime(x)}</span><span class="fp-job-state">${t(jobStates[x.status])}</span></div>
+   <div class="fp-job-actions">${actions}</div>${x.status==='active'?`<span class="fp-job-bar" aria-hidden="true" style="width:${jobWidth(x)}"></span>`:''}</li>`;
+ }
+ // Stable skeleton: paintJobs() fills it, so the pager and the live regions survive partial repaints.
+ const jobsPanel=()=>`<div class="fp-jobs no-tr" role="group" aria-labelledby="fp-jobs-title">
+   <div class="fp-jobs-head"><h4 id="fp-jobs-title" tabindex="-1">${t('jobsTitle')}</h4><button type="button" class="ghost small" data-jobs-head></button></div>
+   <p class="fp-jobs-status" role="status"></p><p class="fp-quiet fp-jobs-empty" hidden>${t('jobsEmpty')}</p><ol class="fp-jobs-list"></ol>
+   <nav class="fp-pager" aria-label="${t('jobsPages')}" hidden><button type="button" class="ghost" data-jobs-page="prev" aria-label="${t('jobsPrev')}">‹</button><span aria-live="polite"></span><button type="button" class="ghost" data-jobs-page="next" aria-label="${t('jobsNext')}">›</button></nav>
+   <p class="fp-note">${t('jobsNote')}</p></div>`;
+ function jobsFocus(){
+  const el=document.activeElement;
+  if(!el||!root.contains(el)||!el.closest('.fp-jobs'))return null;
+  if(el.dataset.jobsPage)return {pager:el.dataset.jobsPage};
+  const card=el.closest('.fp-job');
+  if(card)return {job:card.dataset.job,act:el.hasAttribute('data-jobs-done')?'done':el.hasAttribute('data-jobs-cancel')?'cancel':null};
+  return {head:true};
+ }
+ // Same control if it survives; else the card's first action, then the card; the other pager button at an edge.
+ function restoreJobsFocus(saved){
+  if(!saved)return;
+  const box=root.querySelector('.fp-jobs'),find=selector=>box.querySelector(selector),usable=el=>el&&!el.disabled&&!el.closest('nav[hidden]');
+  let target;
+  if(saved.pager)target=[saved.pager,saved.pager==='prev'?'next':'prev'].map(side=>find(`[data-jobs-page="${side}"]`)).find(usable);
+  else if(saved.job!=null){
+   const card=find(`.fp-job[data-job="${saved.job}"]`);
+   target=card&&saved.act?card.querySelector(`[data-jobs-${saved.act}]`)??card.querySelector('button')??card:card;
+  }
+  if(!usable(target))target=find('[data-jobs-head]');
+  if(!usable(target))target=find('#fp-jobs-title');
+  target.focus({preventScroll:true});
+ }
+ function paintJobs(estimate,focus=jobsFocus()){
+  const box=root.querySelector('.fp-jobs');
+  if(!box)return;
+  const model=jobsModel(estimate),view=jobsPage(model.list??[],jobs.page),running=!!jobs.batch;
+  jobs.page=view.page;jobs.signature=jobsSignature(model.list);
+  const head=box.querySelector('[data-jobs-head]');
+  head.textContent=t(running?'jobsClose':'jobsStart');
+  head.toggleAttribute('data-jobs-close',running);head.toggleAttribute('data-jobs-start',!running);
+  head.disabled=!running&&!model.list;
+  const status=[jobs.note&&t(jobs.note),jobs.unreadable&&!running&&t('jobsUnreadable')].filter(Boolean).join(' ');
+  const note=box.querySelector('.fp-jobs-status');if(note.textContent!==status)note.textContent=status;
+  const list=box.querySelector('.fp-jobs-list');
+  list.innerHTML=view.items.map(x=>jobCard(x,model)).join('');list.hidden=!model.list;
+  box.querySelector('.fp-jobs-empty').hidden=!!model.list;
+  const pager=box.querySelector('.fp-pager'),label=pager.querySelector('span'),text=t('jobsPageOf',{page:view.page+1,pages:view.pages});
+  pager.hidden=view.pages<2;
+  pager.querySelector('[data-jobs-page=prev]').disabled=view.page===0;
+  pager.querySelector('[data-jobs-page=next]').disabled=view.page===view.pages-1;
+  if(label.textContent!==text)label.textContent=text;
+  restoreJobsFocus(focus);
+  scheduleJobs();
+ }
+ // The tick only runs while the list is on screen and some job is still queued or running.
+ const jobsVisible=()=>!root.hidden&&state.tab==='plan'&&document.visibilityState!=='hidden';
+ function stopJobsTimer(){clearInterval(jobs.timer);jobs.timer=0;}
+ function scheduleJobs(){
+  if(!jobsVisible()||!jobs.batch||!jobsView(jobs.batch,Date.now()).hasPending)stopJobsTimer();
+  else if(!jobs.timer)jobs.timer=setInterval(tickJobs,1000);
+ }
+ function tickJobs(){
+  if(!jobsVisible()||!jobs.batch){stopJobsTimer();return;}
+  const view=jobsView(jobs.batch,Date.now());
+  // A status change repaints the list; otherwise only the visible countdowns and bars move.
+  if(jobsSignature(view.list)!==jobs.signature){paintJobs();return;}
+  for(const card of root.querySelectorAll('.fp-job[data-status=active]')){
+   const x=view.list[Number(card.dataset.job)];
+   card.querySelector('[data-job-left]').textContent=jobTime(x);
+   card.querySelector('.fp-job-bar').style.width=jobWidth(x);
+  }
+  if(!view.hasPending)stopJobsTimer();
+ }
+ function refreshJobs(){syncJobs();paintJobs();}
+ window.addEventListener('storage',e=>{if(e.key===null||e.key===PRODUCTION_JOBS_KEY)refreshJobs();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopJobsTimer();else if(!root.hidden)refreshJobs();});
+ root.addEventListener('click',e=>{
+  const button=e.target.closest('.fp-jobs button');
+  if(!button||button.disabled)return;
+  if(button.dataset.jobsPage)jobs.page+=button.dataset.jobsPage==='next'?1:-1;
+  else if(button.hasAttribute('data-jobs-start'))startJobs();
+  else if(button.hasAttribute('data-jobs-close'))closeJobs();
+  else commitJobs({mark:Number(button.closest('.fp-job').dataset.job),value:button.hasAttribute('data-jobs-done')?'done':'cancel'});
+  paintJobs();
+ });
+ syncJobs();
  function render(){
   lang=S.lang==='en'?'en':'es';
   // Read the native disclosure before replacing its DOM; user choice wins.
   const profileOpen=!!root.querySelector('#fp-industry-profile')?.open;
   const active=root.contains(document.activeElement)?document.activeElement:null;
+  const jobsFocused=jobsFocus();
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
   const retainedOwned=active?.matches('[data-material=owned],[data-isk]')?active:null;
   const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,value:active.value}:null;
   const tableScroll=root.querySelector('.fp-table-scroll')?.scrollLeft;
-  const m=calculate(),modes=purchaseModes(),dt=(m.seconds||0)/3600,hours=Math.floor(dt),mins=Math.floor(((m.seconds||0)%3600)/60);
+  const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
   const loadedIcons=new Map([...root.querySelectorAll('.mm-type-label>img.ti')].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
   const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
@@ -374,7 +517,7 @@ const ProductionUI=(()=>{
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
    ${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}
    ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
-   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,m.perJobSeconds==null?'—':num(m.perJobSeconds/3600,2)+' h')}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(`${hours} h ${mins} min`,`${hours} h ${mins} min`):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button></section></div></section>
+   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:formatDuration(m.perJobSeconds),formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button>${jobsPanel()}</section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderManufacturing(modes)}${renderSaleComparison(m.fuel)}
    <details class="fp-disclosure fp-sale-analysis" id="fp-sale-analysis" ${open('fp-sale-analysis')}><summary>${t('compareSaleAnalysis')}</summary>
@@ -398,6 +541,7 @@ const ProductionUI=(()=>{
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
   else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});retainedOwned.setSelectionRange?.(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  paintJobs(m,jobsFocused);
   // An open profile needs the catalog (systems/stations) once assets are authorized.
   if(root.querySelector('#fp-industry-profile')?.open)queueMicrotask(ensureCatalog);
 
@@ -444,6 +588,7 @@ const ProductionUI=(()=>{
  function setTab(tab,writeRoute=true){
   if(!Object.hasOwn(productionRoutes,tab))return;
   state.tab=tab;
+  syncJobs();
   syncProductionSystem();
   render();
   resumeInventory();

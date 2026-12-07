@@ -52,6 +52,13 @@ const sgn=v=>v==null||isNaN(v)?'':v>0?'pos':v<0?'neg':'';
 // img.ti mechanism and image server as the ledger; the global error listener hides a failed icon.
 const typeIconUrl=(id,size=64)=>'https://images.evetech.net/types/'+id+'/icon?size='+size;
 const typeIconHtml=id=>Number.isInteger(id)&&id>0?'<img class="ti" data-tid="'+id+'" src="'+typeIconUrl(id)+'" alt="" width="24" height="24" referrerpolicy="no-referrer">':'';
+// Durations as the game's industry window writes them (1d 21h 43m), truncated; d/h/m/s are the same in ES and EN.
+// Seconds are only for countdowns. The epsilon keeps binary noise (138239.99999999997) from dropping a minute.
+function formatDuration(seconds,{seconds:withSeconds=false}={}){
+  if(!Number.isFinite(seconds))return '—';
+  const total=Math.floor(Math.max(0,seconds)+1e-6),d=Math.floor(total/86400),h=Math.floor(total%86400/3600);
+  return (d?d+'d ':'')+(d||h?h+'h ':'')+Math.floor(total%3600/60)+'m'+(withSeconds?' '+total%60+'s':'');
+}
 // Display-only: drops binary noise (16.869999999999997 -> 16.87) without touching the stored value.
 const cleanDecimal=(v,max=4)=>v==null||!Number.isFinite(+v)?'':String(+(+v).toFixed(max));
 // ISK entry fields: show en-US thousands (max 2 decimals) and parse only unambiguous text.
