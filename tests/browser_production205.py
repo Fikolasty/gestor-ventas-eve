@@ -1024,12 +1024,19 @@ class ProductionNavMaterialsTests(unittest.TestCase):
   status=lambda:(card.get_attribute('data-status'),card.locator('.fp-mat-status').inner_text(),card.locator('.fp-mat-bar>span').evaluate('e=>e.style.width'))
   required=self.p.evaluate('ProductionUI.calculate().rows.find(x=>x.id===44).required')
   self.assertEqual(status(),('none',self.p.evaluate('tx("production.statusNone")'),'0%'))
+  # Every status is drawn in the section blue: accent, status text and bar fill; only the text and the tick tell them apart.
+  blue='''e=>{const probe=document.createElement('i');e.append(probe);const tok=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color;};
+   const r=[getComputedStyle(e).borderTopColor,getComputedStyle(e.querySelector('.fp-mat-status')).color,getComputedStyle(e.querySelector('.fp-mat-bar>span')).backgroundColor,
+    getComputedStyle(e.querySelector('.fp-mat-status'),'::before').content],t=[tok('--prod-blue'),tok('--prod-blue-text'),tok('--prod-blue')];probe.remove();return [r,t];}'''
+  seen,expected=card.evaluate(blue);self.assertEqual((seen[:3],seen[3]),(expected,'none'),'none')
   field=card.locator('[data-material="owned"]')
   field.fill(str(required//100));self.assertEqual(status()[0],'most');self.assertAlmostEqual(value(),purchases())
   field.fill(str(required//2));self.assertEqual(status(),('partial',self.p.evaluate('tx("production.statusPartial")'),'50%'))
   self.assertEqual(card.locator('.fp-mat-bar').get_attribute('aria-label'),self.p.evaluate('tx("production.haveShare",{pct:50})'))
   card.locator('[data-complete]').click()
   self.assertEqual(status(),('complete',self.p.evaluate('tx("production.statusComplete")'),'100%'))
+  seen,expected=card.evaluate(blue);self.assertEqual(seen[:3],expected,'complete');self.assertIn('\u2714',seen[3])
+  self.assertEqual(card.locator('[data-cell="missing"] .fp-v').evaluate('e=>getComputedStyle(e).color'),card.locator('.fp-unit').evaluate('e=>getComputedStyle(e).color'),'zero missing is muted')
   self.assertEqual(card.locator('[data-cell="missing"] .fp-v').inner_text(),'0')
   self.assertEqual(card.locator('[data-cell="cost"] button').evaluate('b=>[b.classList.contains("isk-pos"),b.classList.contains("isk-neg")]'),[False,False])
   self.p.evaluate('()=>{const s=ProductionUI.state;ProductionUI.calculate().rows.forEach(r=>s.owned[r.id]=r.required);ProductionUI.render()}')
@@ -1528,8 +1535,8 @@ class ProductionJobsTests(unittest.TestCase):
   read='''es=>es.map(e=>{
    const box=s=>e.querySelector(s).getBoundingClientRect();
    return {card:e.getBoundingClientRect(),clock:box('.fp-job-clock'),time:box('.fp-job-time'),state:box('.fp-job-state'),actions:box('.fp-job-actions')};})'''
-  # The semantic colour is compared against the token resolved on the same element.
-  clay='''e=>{const probe=document.createElement('i');probe.style.color='var(--clay)';e.append(probe);
+  # Production speaks in its section blue (no status colours); compared against the token resolved on the same element.
+  clay='''e=>{const probe=document.createElement('i');probe.style.color='var(--prod-blue-text)';e.append(probe);
    const expected=getComputedStyle(probe).color;probe.remove();return [getComputedStyle(e).color,expected];}'''
   for lang in ['es','en']:
    page.evaluate('setLang',lang)

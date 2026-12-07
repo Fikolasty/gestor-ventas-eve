@@ -195,7 +195,7 @@ class InventoryTests(base.unittest.TestCase):
      self.assertEqual(budgets.count(),1)
      self.assertTrue(budgets.first.evaluate('''e=>{
       const probe=document.createElement('span');
-      probe.style.color='var(--loss)';
+      probe.style.color='var(--prod-blue-text)';
       e.parentElement.append(probe);
       const matches=getComputedStyle(e).color===getComputedStyle(probe).color;
       probe.remove();
