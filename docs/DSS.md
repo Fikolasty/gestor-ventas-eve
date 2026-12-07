@@ -3379,3 +3379,7 @@ Duraciones en `d h m`; panel «Trabajos» bajo «Revisar materiales» (tarjetas 
 
 
 **Pulido FB-JOBS-01-P (2026-12-07, candidata local):** en la columna estrecha de «Trabajos» el estado va debajo del tiempo, como en escritorio, y las acciones en una fila propia; el pie y la Guía nombran los trabajos de Producción. Detalle y alturas en [PRODUCTION_205](PRODUCTION_205.md). Sin revisión independiente ni publicación.
+
+## Producción: menú Producción ⌄, tabs azules y Materiales en esquema vertical — FB-NAV-MAT-01 (2026-12-07, candidata local)
+
+Dirección aprobada por el propietario (menú y esquema de Materiales). El azul de Producción (`--prod-blue`, `--prod-blue-text`, `--prod-blue-bg`, `--prod-blue-bg2`; valores Light en `themes/light-components.css`) se usa en la lista de productos, las pestañas internas y el esquema; el naranja queda para la barra global. Materiales: tarjeta raíz centrada, conector y 3×3 desde 720 px de panel (una columna por debajo), tarjetas `--surface-card` sobre `--glass`, borde superior con el color del estado, importes por pagar en `--loss` y 0 neutro. Fuel Blocks es el molde para futuros productos. Contrato y evidencia en [PRODUCTION_205](PRODUCTION_205.md). No es LIVE: sin revisión independiente, Fiko, Actions ni HTTPS.

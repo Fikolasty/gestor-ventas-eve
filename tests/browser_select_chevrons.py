@@ -4,6 +4,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 from omega_build import omega_page
+from browser_production205 import open_production
 
 # Normal build; the Plan Omega candidate variant uses the --omega-local build (D5, step 05).
 INDEX = Path(__file__).resolve().parents[1] / "index.html"
@@ -39,7 +40,7 @@ class SelectChevronTests(unittest.TestCase):
                             self.assertIn(position, ("calc(100% - 8px) 50%", "right 8px 50%"), name)
                             self.assertEqual(native, "none", name)
 
-            page.locator("#mmTabProduction").click()
+            open_production(page)
             for stage in ("plan", "materials", "result"):
                 page.locator(f"#fp-tab-{stage}").click()
                 check(f"#fp-{stage}")

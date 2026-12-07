@@ -3,6 +3,7 @@ from pathlib import Path
 import unittest
 
 from playwright.sync_api import sync_playwright, expect
+from browser_production205 import open_production
 
 INDEX = Path(__file__).resolve().parents[1] / "index.html"
 
@@ -41,7 +42,7 @@ class GlobalBrandTests(unittest.TestCase):
                             page.locator('#mining .guide-areas a[href="#habilidades"]').click()
                             expect(page.locator("#skills")).to_be_visible()
                             check("Habilidades")
-                            page.locator("#mmTabProduction").click()
+                            open_production(page)
                             for stage in ("plan", "materials", "result"):
                                 page.locator(f"#fp-tab-{stage}").click()
                                 check(stage)

@@ -92,10 +92,14 @@
     <button type="button" class="mm-mod on" data-mm-module="ventas" role="tab" aria-controls="salesBody" aria-selected="true" id="mmTabVentas" title="Ventas" aria-label="Ventas"><span class="mm-mod-label">Ventas</span></button>
     <button type="button" class="mm-mod" data-mm-module="jita" role="tab" aria-controls="salesBody" aria-selected="false" id="mmTabJita"><span class="mm-mod-label">Jita</span></button>
     <button type="button" class="mm-mod" data-mm-module="mining" role="tab" aria-controls="mining" aria-selected="false" id="mmTabMining" title="Guías" aria-label="Guías" data-i18n-title="lunar.label0" data-i18n-aria-label="lunar.label0"><span class="mm-mining-icon" aria-hidden="true"><img class="mm-eve-hulk-icon" src="__HULK_ICON__" alt="" width="28" height="26"></span><span class="mm-mod-label" data-i18n="lunar.label0">Guías</span></button>
-    <button type="button" class="mm-mod" data-mm-module="production" role="tab" aria-controls="production" aria-selected="false" id="mmTabProduction"><span class="mm-mod-label" data-i18n="module.production">Producción</span></button>
+    <button type="button" class="mm-mod" data-mm-module="production" role="tab" aria-controls="production mmProductionMenu" aria-expanded="false" aria-selected="false" id="mmTabProduction"><span class="mm-mod-label" data-i18n="module.production">Producción</span><span class="mm-prod-chevron" aria-hidden="true">⌄</span></button>
     <!-- PI temporalmente fuera de navegación; conservar para reactivar más adelante.
     <button type="button" class="mm-mod" data-mm-module="pi" role="tab" aria-controls="pi" aria-selected="false" id="mmTabPi">Industria Planetaria · PI</button>
     -->
+    </div>
+    <div id="mmProductionMenu" class="mm-prod-menu" role="group" aria-label="Productos de Producción" data-i18n-aria-label="production.menuLabel" hidden>
+      <button type="button" data-production-product="fuel-blocks"><span data-i18n="production.menuFuelBlocks">Fuel Blocks</span><span class="mm-prod-check" aria-hidden="true" hidden>✔</span></button>
+      <button type="button" data-production-product="components" disabled><span data-i18n="production.menuComponents">Componentes</span><small data-i18n="production.menuSoon">Próximamente</small></button>
     </div>
   </nav>
   <!-- v104: introducción + recordatorio visible a la derecha. Los botones comparten

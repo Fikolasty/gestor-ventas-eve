@@ -3360,8 +3360,88 @@
     "en": "Pending"
   },
   "production.compareOptions": {
-    "es": "Envío de Materiales",
-    "en": "Materials Shipping"
+    "es": "Envío de materiales",
+    "en": "Materials shipping"
+  },
+  "production.menuLabel": {
+    "es": "Productos de Producción",
+    "en": "Production products"
+  },
+  "production.menuFuelBlocks": {
+    "es": "Fuel Blocks",
+    "en": "Fuel Blocks"
+  },
+  "production.menuComponents": {
+    "es": "Componentes",
+    "en": "Components"
+  },
+  "production.menuSoon": {
+    "es": "Próximamente",
+    "en": "Coming soon"
+  },
+  "production.materialsHeading": {
+    "es": "Materiales necesarios para el lote",
+    "en": "Materials needed for the batch"
+  },
+  "production.toBuyOrder": {
+    "es": "Falta por comprar · Orden",
+    "en": "Left to buy · Buy order"
+  },
+  "production.needed": {
+    "es": "Se necesitan",
+    "en": "Needed"
+  },
+  "production.have": {
+    "es": "Tienes",
+    "en": "You have"
+  },
+  "production.lack": {
+    "es": "Faltan",
+    "en": "Missing"
+  },
+  "production.lackIsk": {
+    "es": "Falta ≈ {amount}",
+    "en": "Missing ≈ {amount}"
+  },
+  "production.eachUnit": {
+    "es": "{price} c/u",
+    "en": "{price} each"
+  },
+  "production.haveShare": {
+    "es": "Tienes {pct} %",
+    "en": "You have {pct} %"
+  },
+  "production.rootKind": {
+    "es": "Fabricación · ME {me} · TE {te}",
+    "en": "Manufacturing · ME {me} · TE {te}"
+  },
+  "production.produced": {
+    "es": "Producidos",
+    "en": "Produced"
+  },
+  "production.perJobShort": {
+    "es": "Por trabajo",
+    "en": "Per job"
+  },
+  "production.namePending": {
+    "es": "Nombre pendiente",
+    "en": "Name pending"
+  },
+  "production.statusComplete": {
+    "es": "Completo",
+    "en": "Complete"
+  },
+  "production.statusPartial": {
+    "es": "Parcial",
+    "en": "Partial"
+  },
+  "production.statusMost": {
+    "es": "Falta casi todo",
+    "en": "Almost all missing"
+  },
+  "production.statusNone": {
+    "es": "Sin existencias",
+    "en": "None in stock"
   },
   "production.compareSaleMode": {
     "es": "Compra de Materiales",
@@ -3448,8 +3528,8 @@
     "en": "Sale Analysis"
   },
   "production.update": {
-    "es": "Actualizar Precios",
-    "en": "Update Prices"
+    "es": "Actualizar precios",
+    "en": "Update prices"
   },
   "production.loading": {
     "es": "Consultando ESI…",

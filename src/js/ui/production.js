@@ -93,6 +93,15 @@ const ProductionUI=(()=>{
   else if(requested||configuredSystem||productionPreference())importError='inventorySystemMissing';
   render();
  }
+ // Materials never shows a raw ID: the resolved name, else the one Settings resolved, else "name pending",
+ // numbered in list order when several places lack a name. Option values keep the IDs.
+ function placeLabels(kind,ids){
+  const known=id=>kind==='station'?catalog?.names[id]:
+   catalog?.systemNames[id]||(defaultSystem?.id===id&&defaultSystem.name!==String(id)?defaultSystem.name:'');
+  const missing=ids.filter(id=>!known(id));
+  return new Map(ids.map(id=>[id,known(id)||t('namePending')+(missing.length>1?' · '+(missing.indexOf(id)+1):'')]));
+ }
+ const systemLabel=id=>placeLabels('system',[...new Set([...inventorySystems().map(system=>system.id),id])]).get(id);
  // One maqueta for Materials (stock filter) and the profile (draft): only the data-* attributes and state differ.
  function systemStationSelects(scope){
   const site=scope==='site',pilot=importAuth()?.identity(),attr=site?'data-site':'data-import';
@@ -106,21 +115,29 @@ const ProductionUI=(()=>{
   const placeholder=site?(importBusy?t('loading'):effective?.name||t('chooseInventorySystem'))
    :!pilot?.assets&&productionPreference()?productionPreference():t(importBusy?'loading':systems.length?'chooseInventorySystem':'inventorySystemsEmpty');
   const showPlaceholder=site?systemOff||selected==='':selected==='';
+  // Only the Materials filter swaps unresolved names; the profile draft keeps its own labels.
+  let options=systems,stationLabels=new Map(stations.map(id=>[id,catalog.names[id]||t('locationId')+' '+id]));
+  if(!site){
+   const labels=placeLabels('system',systems.map(system=>system.id)),pendingName=system=>labels.get(system.id).startsWith(t('namePending'));
+   options=systems.map(({id})=>({id,name:labels.get(id)})).sort((a,b)=>pendingName(a)-pendingName(b));
+   stationLabels=placeLabels('station',stations);
+  }
+  const stationTitle=!site&&station?stationLabels.get(station):'';
   return `<label><span>${t('chooseInventorySystem')}</span><select ${attr}-system ${systemOff?'disabled':''} ${site?`aria-busy="${importBusy}"`:''}>
       <option value="" disabled ${showPlaceholder?'selected':''}>${escape(placeholder)}</option>
-      ${systems.map(({id,name})=>`<option value="${id}" ${!showPlaceholder&&String(id)===selected?'selected':''}>${escape(name)}</option>`).join('')}
+      ${options.map(({id,name})=>`<option value="${id}" ${!showPlaceholder&&String(id)===selected?'selected':''}>${escape(name)}</option>`).join('')}
      </select></label>
-     <label><span>${t('chooseInventoryStation')}</span><select ${attr}-station ${stationOff?'disabled':''}>
+     <label><span>${t('chooseInventoryStation')}</span><select ${attr}-station ${stationOff?'disabled':''}${stationTitle?` title="${escape(stationTitle)}"`:''}>
       <button><selectedcontent></selectedcontent></button>
       <option value="">${t('inventoryAllStations')}</option>
-      ${stations.map(id=>`<option value="${id}" ${id===station?'selected':''}>${escape(catalog.names[id]||t('locationId')+' '+id)}</option>`).join('')}
+      ${stations.map(id=>`<option value="${id}" ${id===station?'selected':''}>${escape(stationLabels.get(id))}</option>`).join('')}
      </select></label>`;
  }
- function renderMaterialSources(modes){
+ function renderMaterialSources(){
   const pilot=importAuth()?.identity();
   const unresolved=catalog?.locations.some(group=>!catalog.systemIds[group.root]);
   const status=importError?t(importError):inventory?
-   inventory.system.name+' · '+t(inventory.unknown.size?'inventoryPartial':'inventoryLoaded'):unresolved?t('inventoryPartial'):'';
+   systemLabel(inventory.system.id)+' · '+t(inventory.unknown.size?'inventoryPartial':'inventoryLoaded'):unresolved?t('inventoryPartial'):'';
   return `<div class="fp-source-panels">
    <section class="fp-source-panel" aria-label="${t('inventorySystemHeading')}" aria-busy="${importBusy}">
     <form class="fp-import-system-form" data-import-form>
@@ -130,16 +147,13 @@ const ProductionUI=(()=>{
     <p class="fp-source-status ${inventory&&!inventory.unknown.size&&!importBusy&&!importError?'fp-stock-status-quiet':''}" role="status">${escape(status)}</p>
     ${pilot?.assets&&!pilot.structures&&unresolved?`<button type="button" class="ghost" data-import-structures>${tx('sso.authorizeSettings')}</button>`:''}
    </section>
-   <section class="fp-source-panel fp-budget-panel" aria-label="${t('ready')}" aria-busy="${loading}">
-    <div class="fp-budgets">${modes.map(({label,estimate},index)=>`<div class="fp-budget ${index===0?'fp-budget-order':''}"><h4>${label}</h4><strong>${estimate.priceComplete?money(estimate.purchases):pending()}</strong></div>`).join('')}</div>
-    <p class="fp-source-status" role="status">${escape(priceNotice)}</p>
-   </section>
   </div>`;
  }
  function inventorySources(id){
   if(!inventory||inventoryOverrides.has(id))return '';
+  const stationNames=placeLabels('station',stationsInSystem(inventory.system.id));
   const places=inventory.locations.filter(g=>g.stock[id]>0).map(g=>{
-   const root=inventory.names[g.root]||t('locationId')+' '+g.root;
+   const root=stationNames.get(g.root)??t('namePending');
    const bin=g.container?(inventory.names[g.container]||t('containerId')+' '+g.container):t('personalHangar');
    return `<li>${escape(root+' · '+bin)} · ${quantity(g.stock[id])}</li>`;
   });
@@ -261,19 +275,42 @@ const ProductionUI=(()=>{
   }
  }catch(e){}
 
- function renderMaterials(m,modes){
-  const dataTime=Math.max(0,...m.rows.map(row=>row.queriedAt||0));
-  const quoteHelp=dataTime?t('updated')+' '+new Date(dataTime).toLocaleString(t('labelEnUs')):t('estimate');
-  const modeHead=modes.map(({label})=>`<th class="fp-method-head" scope="colgroup" colspan="2">${label}</th>`).join('');
-  const modeColumns=modes.map(()=>`<th class="fp-method-start" scope="col">${t('compareCost')}</th><th scope="col">${t('compareUnit')}</th>`).join('');
-  return `<section role="tabpanel" id="fp-materials" aria-labelledby="fp-tab-materials" ${state.tab!=='materials'?'hidden':''}><section class="panel fp-material-card">
-   <header class="fp-section-head"><h3 class="fp-panel-title">${t('ready')}</h3><button type="button" class="ghost" data-production-refresh title="${escape(quoteHelp)}" ${loading?'disabled':''}>${t(loading?'loading':'update')}</button></header>
-   ${renderMaterialSources(modes)}
-   <div class="fp-table-scroll" role="region" aria-label="${t('ready')}" tabindex="0">
-   <table class="fp-material-table" aria-label="${t('ready')}"><colgroup><col><col><col><col></colgroup><colgroup><col><col></colgroup><colgroup><col><col></colgroup><thead><tr>${['labelMaterial','required','owned','missing'].map(key=>`<th scope="col" rowspan="2">${t(key)}</th>`).join('')}${modeHead}</tr><tr>${modeColumns}</tr></thead>
-   ${m.rows.map((r,i)=>`<tbody class="fp-material" data-id="${r.id}" data-open="${expanded.has(String(r.id))}"><tr class="fp-material-row"><td><span class="mm-type-label">${typeIconHtml(r.id)}<button type="button" class="fp-material-toggle" data-material-toggle="${r.id}" aria-expanded="${expanded.has(String(r.id))}" aria-controls="fp-detail-${r.id}" title="${t('labelPriceAndShipping')}">${escape(r.name)}</button></span></td>
-   <td class="fp-required-cell"><div class="fp-required-editor">${quantity(r.required)}<button type="button" class="fp-complete" data-complete="${r.id}" ${r.owned>=r.required?'disabled':''} title="${t('completeHint')}" aria-label="${t('completeStock')} · ${escape(r.name)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h12m-4-4 4 4-4 4M20 5v14"/></svg></button></div></td><td class="fp-owned-cell"><div class="fp-owned-editor"><input data-material="owned" data-id="${r.id}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${stockUncertain(r.id)&&!r.owned?'':num(r.owned)}" placeholder="${stockUncertain(r.id)?'—':''}" aria-label="${t('stock')} · ${escape(r.name)}${stockUncertain(r.id)?' · '+t('inventoryPartial'):''}"></div></td><td>${stockUncertain(r.id)&&r.missing?'—':quantity(r.missing)}</td>${modes.map(({estimate})=>`<td class="fp-method-start">${stockUncertain(r.id)&&r.missing?'—':debit(estimate.rows[i]?.cost,false)}</td><td class="fp-method-unit">${money(estimate.rows[i]?.price,false)}</td>`).join('')}</tr>
-   <tr class="fp-material-extra" id="fp-detail-${r.id}" ${expanded.has(String(r.id))?'':'hidden'}><td colspan="8"><div class="fp-material-detail">
+ function renderRootCard(m){
+  const fuel=m.fuel;
+  const stats=[
+   ['jobs',quantity(state.jobs)],
+   ['totalRuns',quantity(state.jobs*state.runs)],
+   ['produced',m.valid?quantity(m.blocks):'—'],
+   ['perJobShort',quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))],
+   ['waves',m.valid?quantity(m.waves):'—'],
+   ['duration',m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'],
+  ];
+  return `<article class="fp-root-card" aria-labelledby="fp-root-name">
+    <span class="fp-root-icon">${typeIconHtml(fuel?.id)}</span><h4 id="fp-root-name">${escape(fuel?.name||'')}</h4>
+    <p class="fp-root-kind">${t('rootKind',{me:escape(state.me),te:escape(state.te)})}</p>
+    <div class="fp-root-stats" data-stats="row">${stats.map(([key,value])=>`<div data-root="${key}"><span class="fp-k">${t(key)}</span><span class="fp-v">${value}</span></div>`).join('')}</div>
+   </article>`;
+ }
+ // One card per material. Buy-order cost and price come from the same row of the order estimate.
+ function renderMaterialCard(r,m,order){
+  const open=expanded.has(String(r.id)),uncertain=!!(stockUncertain(r.id)&&r.missing);
+  const status=productionMaterialStatus(r,uncertain);
+  const statusText=status==='unknown'?(m.pending?'—':t('inventoryPartial')):t('status'+status[0].toUpperCase()+status.slice(1));
+  const share=status==='unknown'?0:r.required>0?Math.min(r.owned/r.required,1):1;
+  const shareText=status==='unknown'?t(m.pending?'pending':'inventoryPartial'):t('haveShare',{pct:Math.floor(share*100)});
+  return `<article class="fp-material" data-id="${r.id}" data-status="${status}" data-open="${open}">
+   <span class="mm-type-label">${typeIconHtml(r.id)}<button type="button" class="fp-material-toggle" data-material-toggle="${r.id}" aria-expanded="${open}" aria-controls="fp-detail-${r.id}" title="${t('labelPriceAndShipping')}">${escape(r.name)}</button></span>
+   <p class="fp-mat-status">${statusText}</p>
+   <button type="button" class="fp-complete" data-complete="${r.id}" ${r.owned>=r.required?'disabled':''} title="${t('completeHint')}" aria-label="${t('completeStock')} · ${escape(r.name)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h12m-4-4 4 4-4 4M20 5v14"/></svg></button>
+   <div class="fp-mat-stats">
+    <div data-cell="required"><span class="fp-k">${t('needed')}</span><span class="fp-v">${quantity(r.required)}</span></div>
+    <div data-cell="owned"><span class="fp-k">${t('have')}</span><input data-material="owned" data-id="${r.id}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${stockUncertain(r.id)&&!r.owned?'':num(r.owned)}" placeholder="${stockUncertain(r.id)?'—':''}" aria-label="${t('stock')} · ${escape(r.name)}${stockUncertain(r.id)?' · '+t('inventoryPartial'):''}"></div>
+    <div data-cell="missing"><span class="fp-k">${t('lack')}</span><span class="fp-v ${!uncertain&&r.missing>0?'fp-lack':''}">${uncertain?'—':quantity(r.missing)}</span></div>
+   </div>
+   <div class="fp-mat-bar" role="img" aria-label="${shareText}"><span style="width:${(share*100).toFixed(2)}%"></span></div>
+   <p class="fp-cost" data-cell="cost">${t('lackIsk',{amount:uncertain?'—':money(order?.cost)})}</p>
+   <p class="fp-unit">${Number.isFinite(order?.price)?t('eachUnit',{price:money(order.price)}):t('quoteMissing')}</p>
+   <div class="fp-material-extra" id="fp-detail-${r.id}" ${open?'':'hidden'}><div class="fp-material-detail">
    <div class="fp-detail-field"><span class="fp-detail-label">${t('labelQuantity')}:</span><div class="fp-detail-value">${quantity(r.used)}</div></div>
    <label class="fp-detail-field"><span class="fp-detail-label">${t('labelPrice')}:</span><input data-material="manual" data-id="${r.id}" aria-label="${t('manual')} · ${escape(r.name)}" type="number" min="0" step=".01" value="${state.manual[r.id]??''}" placeholder="—"></label>
    <label class="fp-detail-field"><span class="fp-detail-label">${t('labelUnits')}:</span><input data-material="sent" data-id="${r.id}" aria-label="${t('units')} · ${escape(r.name)}" type="number" min="0" step="1" value="${r.units??''}"></label>
@@ -283,7 +320,22 @@ const ProductionUI=(()=>{
    <div class="fp-detail-field"><span class="fp-detail-label">${t('shipment')} / ${t('labelUnit')}:</span><div class="fp-detail-value">${money(r.shippingUnit==null?null:-r.shippingUnit)}</div></div>
    <div class="fp-detail-field"><span class="fp-detail-label">${t('labelSource')}:</span><div class="fp-detail-value">${t(r.source==='manual'?'sourceManual':r.queriedAt?'sourceEsi':'quoteMissing')}<button type="button" class="fp-item-refresh" data-production-item="${r.id}" aria-label="${t('update')} · ${escape(r.name)}" ${loading?'disabled':''}>${t('updateShort')}</button></div></div>
    ${state.acquire==='discount'?`<label class="fp-detail-field"><span class="fp-detail-label">${t('discountPercent')}</span><input data-material="discount" data-id="${r.id}" type="number" min="0" max="100" step=".01" value="${state.discount[r.id]??0}"></label>`:''}
-   ${expanded.has(String(r.id))?inventorySources(r.id):''}${r.shipping>0?`<div class="fp-detail-field"><span class="fp-detail-label">${t('shipment')}</span><div class="fp-detail-value">${debit(r.shipping)}</div></div>`:''}</div></td></tr></tbody>`).join('')}</table></div>
+   ${open?inventorySources(r.id):''}${r.shipping>0?`<div class="fp-detail-field"><span class="fp-detail-label">${t('shipment')}</span><div class="fp-detail-value">${debit(r.shipping)}</div></div>`:''}</div></div>
+  </article>`;
+ }
+ function renderMaterials(m,modes){
+  const dataTime=Math.max(0,...m.rows.map(row=>row.queriedAt||0));
+  const quoteHelp=dataTime?t('updated')+' '+new Date(dataTime).toLocaleString(t('labelEnUs')):t('estimate');
+  const {estimate}=modes[0];
+  return `<section role="tabpanel" id="fp-materials" aria-labelledby="fp-tab-materials" ${state.tab!=='materials'?'hidden':''}><section class="panel fp-material-card">
+   <header class="fp-section-head"><h3 class="fp-panel-title">${t('materialsHeading')}</h3>
+    <div class="fp-head-actions"><div class="fp-budget fp-budget-order" aria-busy="${loading}"><h4>${t('toBuyOrder')}</h4><strong>${estimate.priceComplete?money(estimate.purchases):pending()}</strong></div>
+     <button type="button" class="ghost" data-production-refresh title="${escape(quoteHelp)}" ${loading?'disabled':''}>${t(loading?'loading':'update')}</button></div>
+    <p class="fp-source-status" role="status">${escape(priceNotice)}</p></header>
+   ${renderMaterialSources()}
+   ${renderRootCard(m)}
+   ${m.rows.length?`<div class="fp-tree-link" aria-hidden="true"></div>
+   <div class="fp-material-grid" data-stats="row">${m.rows.map((r,i)=>renderMaterialCard(r,m,estimate.rows[i])).join('')}</div>`:''}
    <details class="fp-disclosure" id="fp-purchase-options" ${open('fp-purchase-options')}><summary>${t('compareOptions')}</summary>
    <div class="fp-material-controls"><label>${t('shipping')}<span class="fp-isk-input"><input data-state="shipping" type="number" min="0" step=".01" value="${state.shipping}" aria-label="${t('shipping')}"><span aria-hidden="true">ISK</span></span></label></div>
    <footer class="fp-material-footer"><p>${m.shipped.length?`<strong>${quantity(m.shipped.length)} ${t('labelShippedMaterials')}</strong> · ${money(-state.shipping/m.shipped.length)} ${t('perLot')}`:t(state.shipping>0?'none':'noShipment')}</p></footer></details>
@@ -518,10 +570,10 @@ const ProductionUI=(()=>{
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
   const retainedOwned=active?.matches('[data-material=owned],[data-isk]')?active:null;
   const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,value:active.value}:null;
-  const tableScroll=root.querySelector('.fp-table-scroll')?.scrollLeft;
   const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
-  const loadedIcons=new Map([...root.querySelectorAll('.mm-type-label>img.ti')].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
+  const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti';
+  const loadedIcons=new Map([...root.querySelectorAll(icons)].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
   const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${['plan','materials','result'].map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
@@ -544,26 +596,37 @@ const ProductionUI=(()=>{
    <section class="panel"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>`;
   // Replacing the DOM detaches the focused field and Chrome then fires its change: that is not a confirmation.
   repainting=true;try{root.innerHTML=html;}finally{repainting=false;}
-  root.querySelectorAll('.mm-type-label>img.ti').forEach(i=>{const old=loadedIcons.get(i.dataset.tid);if(old)i.replaceWith(old);});
+  root.querySelectorAll(icons).forEach(i=>{const old=loadedIcons.get(i.dataset.tid);if(old)i.replaceWith(old);});
   root.querySelectorAll('.fp-money').forEach(span=>{const b=copyBtn(Number(span.dataset.value),span.textContent);b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-value').forEach(span=>{const b=copyBtn(span.dataset.copy,span.textContent);b.classList.remove('cp-n','isk-pos','isk-neg');b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-budget .fp-copy,.fp-result-metrics .fp-money .fp-copy,.fp-profit-value .fp-copy').forEach(copy=>{
    const unit=document.createElement('small');unit.textContent='ISK';
    const amount=copy.textContent.slice(0,-4);
-   const budget=copy.closest('.fp-budget');
-   const displayAmount=budget?amount.replace(/\.00$/,''):amount;
-   if(budget)budget.style.setProperty('--amount-length',String(displayAmount.length));
+   const displayAmount=copy.closest('.fp-budget')?amount.replace(/\.00$/,''):amount;
    copy.replaceChildren(document.createTextNode(displayAmount),unit);
   });
-  if(tableScroll)root.querySelector('.fp-table-scroll').scrollLeft=tableScroll;
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
   else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});retainedOwned.setSelectionRange?.(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
   paintJobs(m,jobsFocused);
+  fitMaterialStats();
   // An open profile needs the catalog (systems/stations) once assets are authorized.
   if(root.querySelector('#fp-industry-profile')?.open)queueMicrotask(ensureCatalog);
 
  }
+ // Three figures in a row while all of them fit; otherwise every card switches together to label/value rows.
+ // Real widths are measured (font, language, typed quantity); nothing is estimated.
+ function fitMaterialStats(){
+  for(const [selector,fields] of [['.fp-material-grid','.fp-mat-stats>[data-cell]>*'],['.fp-root-stats',':scope>div>*']]){
+   const box=root.querySelector(selector);
+   if(!box)continue;
+   box.dataset.stats='row';
+   if([...box.querySelectorAll(fields)].some(el=>el.scrollWidth>el.clientWidth+1))box.dataset.stats='stack';
+  }
+ }
+ let fitFrame=0;
+ new ResizeObserver(()=>{if(!fitFrame)fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitMaterialStats();});}).observe(root);
+ document.fonts?.ready.then(fitMaterialStats);
  const stockNumber=value=>{
   const text=String(value).trim();
   if(!/^[\d,\s]*$/.test(text))return null;

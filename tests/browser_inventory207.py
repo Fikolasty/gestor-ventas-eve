@@ -121,7 +121,8 @@ class InventoryTests(base.unittest.TestCase):
   self.assertEqual(self.row(44)['price'],20)
   self.assertEqual(self.row(44)['cost'],44000)
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().purchases'),36944000)
-  self.assertEqual(self.p.locator('.fp-budget .fp-money').count(),2)
+  self.assertEqual(self.p.locator('.fp-budget .fp-money').count(),1,'Materials shows the Buy Order total')
+  self.assertEqual(self.p.locator('#fp-cost-breakdown tbody tr:first-child .fp-money').count(),2,'Immediate is compared in Result')
   self.assertTrue(self.p.locator('.fp-budget-order .fp-copy').evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e.closest(".fp-budget")).color'))
   self.assertTrue(self.p.locator('.fp-section-head [data-production-refresh]').is_visible())
   self.assertEqual(self.p.locator('#fp-materials [data-import-apply]').count(),0)
@@ -184,24 +185,16 @@ class InventoryTests(base.unittest.TestCase):
        const labels=[...panel.querySelectorAll('label>span,h4')].map(el=>el.getBoundingClientRect().top);
        return Math.max(...labels)-Math.min(...labels)<=1;
       }"""),(lang,width,light))
-     if width>=901:
-      self.assertTrue(self.p.locator('.fp-material-card').evaluate("""card=>{
-       const totals=[...card.querySelectorAll('.fp-budget')];
-       const headings=[...card.querySelectorAll('.fp-method-head')];
-       const fields=[...card.querySelectorAll('.fp-material-extra:not([hidden]) .fp-detail-field')].slice(1,4);
-       const stock=card.querySelector('.fp-material-table th[rowspan]:nth-child(3)');
-       const aligned=(a,b)=>Math.abs(a.getBoundingClientRect().left-b.getBoundingClientRect().left)<=2;
-       const band=card.querySelector('.fp-source-panels').getBoundingClientRect();
-       return totals.every((total,i)=>aligned(total,headings[i])&&
-        Math.abs(total.getBoundingClientRect().top-band.top)<=1&&
-        Math.abs(total.getBoundingClientRect().bottom-band.bottom)<=1)
-        &&fields.every((field,i)=>aligned(field,[stock,...headings][i]));
-      }"""),(lang,width,light))
+     self.assertTrue(self.p.locator('.fp-material[data-id="44"]').evaluate("""card=>{
+      const box=card.getBoundingClientRect(),fields=[...card.querySelectorAll('.fp-detail-field')].map(el=>el.getBoundingClientRect());
+      const columns=new Set(fields.map(r=>Math.round(r.left)));
+      return fields.length>=8&&fields.every(r=>r.left>=box.left&&r.right<=box.right+.5)&&columns.size===(box.width<360?1:2);
+     }"""),(lang,width,light))
      budgets=self.p.locator('.fp-budget .fp-copy')
-     self.assertEqual(budgets.count(),2)
+     self.assertEqual(budgets.count(),1)
      self.assertTrue(budgets.first.evaluate('''e=>{
       const probe=document.createElement('span');
-      probe.style.color='var(--gain)';
+      probe.style.color='var(--loss)';
       e.parentElement.append(probe);
       const matches=getComputedStyle(e).color===getComputedStyle(probe).color;
       probe.remove();
@@ -272,12 +265,79 @@ class InventoryTests(base.unittest.TestCase):
   self.load('HY-RWO')
   self.assertEqual(self.row(44)['owned'],102000)
   self.assertEqual(self.p.locator('[data-material="owned"][data-id="9848"]').input_value(),'')
-  self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),2)
+  self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),1)
+  materials=self.p.locator('#fp-cost-breakdown tbody tr:first-child td')
+  self.assertEqual(materials.all_inner_texts(),['—','—'])
+  card=self.p.locator('.fp-material[data-id="9848"]')
+  self.assertEqual(card.get_attribute('data-status'),'unknown')
+  self.assertEqual(card.locator('.fp-mat-status').inner_text(),self.p.evaluate('tx("production.inventoryPartial")'))
+  self.assertEqual(card.locator('[data-cell="missing"] .fp-v').inner_text(),'—')
+  self.assertEqual(card.locator('[data-cell="cost"]').inner_text(),self.p.evaluate('tx("production.lackIsk",{amount:"—"})'))
+  self.assertEqual(card.locator('.fp-mat-bar>span').evaluate('e=>e.getBoundingClientRect().width'),0)
+  self.assertEqual(card.locator('.fp-mat-bar').get_attribute('aria-label'),self.p.evaluate('tx("production.inventoryPartial")'))
   self.p.locator('[data-material-toggle="44"]').click()
   self.p.locator('#fp-detail-44 .fp-stock-sources summary').click()
   self.assertIn('Fixture materials crate',self.p.locator('#fp-detail-44 .fp-stock-sources').inner_text())
   self.p.locator('[data-material="owned"][data-id="9848"]').fill('0')
   self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),0)
+  self.assertEqual(self.p.locator('.fp-budget .fp-money').count(),1)
+  self.assertEqual(self.p.locator('#fp-cost-breakdown tbody tr:first-child .fp-money').count(),2)
+  self.assertEqual(card.get_attribute('data-status'),'none')
+  self.assertEqual(card.locator('[data-cell="missing"] .fp-v').inner_text(),'2,000')
+  self.assertEqual(card.locator('[data-cell="cost"] .fp-money').count(),1)
+
+ # ---------- FB-NAV-MAT-01: names instead of IDs and the Materials composition with ESI data ----------
+ def test_materials_never_show_ids_for_unresolved_names(self):
+  for station in [60003760,60003761]:
+   self.p.route(f'**/universe/stations/{station}/**',lambda r:r.fulfill(json={'system_id':30000142}))
+  self.p.route('**/universe/systems/30001234/**',lambda r:r.fulfill(status=404,json={'error':'fixture'}))
+  requests=[]
+  self.p.on('request',lambda r:requests.append(r.url) if '/universe/' in r.url else None)
+  system=self.p.locator('#fp-materials [data-import-system]');station=self.p.locator('#fp-materials [data-import-station]')
+  texts=lambda select:[x.strip() for x in select.locator('option').all_text_contents()]
+  pending=lambda:self.p.evaluate('tx("production.namePending")')
+  self.login([SKILLS,ASSETS]);self.load('Jita')
+  self.assertEqual(texts(system)[1:],['Jita',pending()],'an unresolved system goes last, without its ID')
+  self.assertEqual(texts(station)[1:],[pending()+' · 1',pending()+' · 2'])
+  self.assertEqual(station.locator('option').evaluate_all('o=>o.map(x=>x.value)'),['','60003760','60003761'],'values keep the IDs')
+  station.select_option('60003761');self.wait_inventory()
+  self.assertEqual(station.get_attribute('title'),pending()+' · 2')
+  self.p.locator('[data-material-toggle="44"]').click()
+  self.p.locator('#fp-detail-44 .fp-stock-sources summary').click()
+  sources=self.p.locator('#fp-detail-44 .fp-stock-sources').inner_text()
+  self.assertIn(pending(),sources);self.assertNotIn('60003761',sources)
+  calls=len(requests)
+  self.p.evaluate('()=>{setLang("en");ProductionUI.render()}')
+  self.assertEqual(texts(system)[1:],['Jita','Name pending'])
+  self.p.wait_for_timeout(200)
+  self.assertEqual(len(requests),calls,'labels never add lookups')
+  for text in texts(system)+texts(station):self.assertNotRegex(text,'3000|6000')
+  # The name Settings > Production System resolved is used when the catalog has none.
+  self.p.evaluate('()=>setLang("es")')
+  self.set_pref('HY-RWO');self.wait_saved('HY-RWO')
+  self.login([SKILLS,ASSETS]);self.wait_inventory()
+  self.assertEqual(system.input_value(),'30001234')
+  self.assertEqual(system.evaluate('s=>s.selectedOptions[0].textContent.trim()'),'HY-RWO')
+  self.assertTrue(self.p.locator('.fp-source-status').nth(1).text_content().startswith('HY-RWO · '))
+
+ def test_materials_composition_with_esi_data(self):
+  self.p.route('https://images.evetech.net/types/*/icon*',self.icon_route)
+  self.load('Jita')
+  self.p.locator('#fp-materials [data-import-station]').select_option('60003761');self.wait_inventory()
+  base.check_materials(self,self.p,'long-names',base.NAV_OUT)
+  self.p.locator('#fp-materials [data-import-station]').select_option('');self.wait_inventory()
+  ids=self.p.evaluate('ProductionUI.calculate().rows.map(r=>r.id)')
+  self.p.evaluate('ids=>{ProductionUI.setExpanded(ids);document.querySelector("#fp-purchase-options").open=true;ProductionUI.render()}',ids)
+  self.p.evaluate('()=>{document.querySelectorAll(".fp-stock-sources").forEach(d=>d.open=true);ProductionUI.render()}')
+  self.assertEqual(self.p.locator('.fp-stock-sources[open]').count(),2)
+  base.check_materials(self,self.p,'all-open-stock',base.NAV_OUT)
+  # Incomplete inventory, with the conditional structures authorization.
+  # Mechanical Parts (3689) has no known stock, so the unresolved structure leaves its shortage uncertain.
+  self.records.append(asset(202,3689,4000,1040000000001,'Hangar','item'))
+  self.login([SKILLS,ASSETS]);self.load('Jita')
+  self.assertTrue(self.p.locator('#fp-materials [data-import-structures]').is_visible())
+  self.assertEqual(self.p.locator('.fp-material[data-status="unknown"]').count(),1)
+  base.check_materials(self,self.p,'incomplete-inventory',base.NAV_OUT)
 
  # ---------- FB-PERFIL-01: perfil industrial con sistema y estación por nombre ----------
  def settings_value(self):

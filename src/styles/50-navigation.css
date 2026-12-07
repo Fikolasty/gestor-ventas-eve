@@ -241,3 +241,17 @@ html.light body .top.mm-ho-root .mm-profile-row .eve-identity-button{
 html.light body .top.mm-ho-root .mm-ho-context .mm-buy-basis select{
   background:#fff!important;color:#2e2923!important
 }
+
+/* FB-NAV-MAT-01 — «Producción ⌄» product list, placed by JS 8px under its own tab. */
+body .top.mm-ho-root #mmTabs>.mm-ho-main{position:relative}
+body .mm-prod-chevron{display:inline-block;margin-inline-start:4px;color:var(--clay);font-size:10px;line-height:1;transform:translateY(-1px)}
+body .mm-prod-menu{position:absolute;top:0;left:0;z-index:60;display:grid;gap:4px;box-sizing:border-box;width:210px;max-width:calc(100vw - 32px);padding:8px;border:1px solid var(--line2);border-radius:12px;background:var(--surface-panel);box-shadow:0 10px 24px rgba(0,0,0,.28)}
+body .mm-prod-menu[hidden]{display:none}
+body .mm-prod-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:8px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--txt);font:700 14px/1.3 var(--f-ui);text-align:center;cursor:pointer}
+body .mm-prod-menu button[data-production-product="fuel-blocks"]{flex-direction:row;gap:8px}
+body .mm-prod-menu button:hover:not(:disabled){background:var(--void)}
+body .mm-prod-menu button[aria-current="page"]{background:var(--prod-blue-bg);border-color:var(--prod-blue);color:var(--prod-blue-text)}
+body .mm-prod-menu button:focus-visible{outline:2px solid var(--prod-blue);outline-offset:1px}
+/* No pointer events: the press lands on the list, which keeps the focus (and itself) where it is. */
+body .mm-prod-menu button:disabled{color:var(--dim);pointer-events:none}
+body .mm-prod-menu small{font:500 11px/1.3 var(--f-ui)}

@@ -16,6 +16,50 @@ LOTE_BASE={'BPO-1440':[603,[[0,603,0],[0,190,1],[206,190,1],[412,190,1],[0,190,2
  'BPO-390':[313,[[0,313,0],[0,148,1],[164,148,1],[0,148,2],[164,148,2],[0,148,3],[164,148,3],[0,313,4]]],
  'BPC-1440':[603,[[0,603,0],[0,190,1],[206,190,1],[412,190,1],[0,190,2],[206,190,2],[412,190,2],[0,603,3],[0,603,4]]],
  'BPC-390':[313,[[0,313,0],[0,148,1],[164,148,1],[0,148,2],[164,148,2],[0,148,3],[164,148,3],[0,313,4],[0,313,5]]]}
+def open_production(page):
+ # «Producción ⌄» is a disclosure (FB-NAV-MAT-01): open it, then choose Fuel Blocks.
+ page.locator('#mmTabProduction').click()
+ page.locator('[data-production-product="fuel-blocks"]').click()
+# Materials composition (FB-NAV-MAT-01): grid shape, shared axis and no text cut or leaving its card.
+FIT_JS='''()=>{
+ const card=document.querySelector('.fp-material-card'),visible=e=>e.getClientRects().length;
+ const cut=[...card.querySelectorAll('*')].filter(e=>visible(e)&&!e.closest('select,.fp-stock-status-quiet')&&(e.matches('input:not([type=checkbox])')||[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))&&e.clientWidth&&e.scrollWidth>e.clientWidth+1)
+  .map(e=>e.tagName+'.'+e.className+' '+(e.value||e.textContent).trim().slice(0,40));
+ const outside=[...card.querySelectorAll('.fp-material,.fp-root-card,.fp-budget')].flatMap(box=>{const o=box.getBoundingClientRect();
+  return [...box.querySelectorAll('*')].filter(e=>visible(e)&&!e.closest('option')).filter(e=>{const r=e.getBoundingClientRect();return r.left<o.left-.5||r.right>o.right+.5;}).map(e=>e.tagName+'.'+e.className);});
+ const cards=[...card.querySelectorAll('.fp-material')].map(e=>e.getBoundingClientRect());
+ const root=card.querySelector('.fp-root-card').getBoundingClientRect(),grid=card.querySelector('.fp-material-grid').getBoundingClientRect();
+ return {cut,outside,count:cards.length,tops:cards.slice(0,3).map(r=>Math.round(r.top)),lefts:[...new Set(cards.map(r=>Math.round(r.left)))].length,
+  axis:Math.abs((root.left+root.right)/2-(grid.left+grid.right)/2),page:document.documentElement.scrollWidth<=innerWidth+1,
+  stats:card.querySelector('.fp-material-grid').dataset.stats};
+}'''
+MATERIALS_GEOM_JS='''()=>{const o=document.querySelector('.fp-material-card').getBoundingClientRect();
+ return [...document.querySelectorAll('.fp-material-card,.fp-material-card *')].filter(e=>e.getClientRects().length&&!e.closest('option')).map(e=>{const r=e.getBoundingClientRect();
+  return [e.tagName,Math.round(r.left-o.left),Math.round(r.top-o.top),Math.round(r.width),Math.round(r.height)];});}'''
+def check_materials(test,page,state,out):
+ """Whole composition of one Materials state at 390/630/980/1024/1440, ES/EN, Dark/Light; ES shots for pixel review."""
+ out.mkdir(parents=True,exist_ok=True)
+ for lang in ['es','en']:
+  page.evaluate('setLang',lang)
+  for width in [1440,1024,980,630,390]:
+   page.set_viewport_size({'width':width,'height':1100})
+   geometry=[]
+   for light in [False,True]:
+    label=(state,lang,width,'light' if light else 'dark')
+    page.evaluate('x=>{document.documentElement.classList.toggle("light",x);ProductionUI.setTab("materials")}',light)
+    info=page.evaluate(FIT_JS)
+    test.assertTrue(info['page'],(label,'horizontal scroll'))
+    test.assertEqual((info['cut'],info['outside']),([],[]),label)
+    test.assertEqual(info['count'],9,label)
+    if width>=980:test.assertEqual((len(set(info['tops'])),info['lefts']),(1,3),(label,'three columns'))
+    else:test.assertEqual((len(set(info['tops'])),info['lefts']),(3,1),(label,'one column'))
+    test.assertLessEqual(info['axis'],1,(label,'root and grid share the centre'))
+    geometry.append(page.evaluate(MATERIALS_GEOM_JS))
+    if lang=='es':page.locator('#production').screenshot(path=str(out/f'fbnav-{state}-{lang}-{width}-{label[3]}.png'))
+   test.assertEqual(geometry[0],geometry[1],(state,lang,width,'theme geometry'))
+ page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light")}')
+ page.set_viewport_size({'width':1440,'height':1100})
+NAV_OUT=ROOT/'.qa-audit/production-nav-materials-r1'
 PROFILE_JS='''()=>{
  const profile=document.querySelector('#fp-industry-profile'),grid=profile.querySelector('.mm-form-grid'),g=grid.getBoundingClientRect();
  const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
@@ -87,7 +131,7 @@ class ProductionTests(unittest.TestCase):
  def release(self,system,security_status=0,name='HY-RWO'):
   self.hold.discard(system)
   for held in self.held.pop(system,[]):held.fulfill(json={'name':name,'security_status':security_status})
- def show(self):self.p.locator('#mmTabProduction').click()
+ def show(self):open_production(self.p)
  def fixture(self):
   self.p.evaluate('''()=>{const s=ProductionUI.state;s.install=100;s.industry=1;
    FUEL_RECIPES.flatMap(f=>[f,...f.materials]).forEach(t=>{S.api[t.name.toLowerCase()]={id:t.id,topBuy:10,topSell:20,queriedAt:1700000000000};});ProductionUI.render();}''')
@@ -147,22 +191,16 @@ class ProductionTests(unittest.TestCase):
       self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x.light);ProductionUI.setTab(x.tab)}',{'tab':tab,'light':light})
       self.assertTrue(self.p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lang,width,tab,light))
       if tab=='materials':
-       self.assertTrue(self.p.locator('.fp-material-table').evaluate('''table=>{
-        const cells=[...table.querySelector('.fp-material-row').cells].slice(4);
-        return [...table.tHead.rows[1].cells].every((header,i)=>{
-         const start=e=>e.getBoundingClientRect().left+parseFloat(getComputedStyle(e).paddingLeft);
-         return Math.abs(start(header)-start(cells[i]))<1;
-        });
-       }'''),(lang,width,light))
-       if width>=980:
-        self.assertTrue(self.p.locator('.fp-table-scroll').evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(lang,width,light))
+       info=self.p.evaluate(FIT_JS)
+       self.assertEqual((info['cut'],info['outside'],info['count']),([],[],9),(lang,width,light))
+       if width>=980:self.assertEqual((len(set(info['tops'])),info['lefts']),(1,3),(lang,width,light))
        if width==980:
         root=self.p.locator('#production')
         for font in ['Arial','Verdana']:
-         root.evaluate('(el,font)=>el.style.setProperty("--f-ui",font+", sans-serif")',font)
-         dimensions=self.p.locator('.fp-table-scroll').evaluate('e=>[e.scrollWidth,e.clientWidth]')
-         self.assertLessEqual(dimensions[0],dimensions[1]+1,(lang,width,light,font,dimensions))
-        root.evaluate('el=>el.style.removeProperty("--f-ui")')
+         root.evaluate('(el,font)=>{el.style.setProperty("--f-ui",font+", sans-serif");ProductionUI.render()}',font)
+         info=self.p.evaluate(FIT_JS)
+         self.assertEqual((info['page'],info['cut'],info['outside']),(True,[],[]),(lang,width,light,font))
+        root.evaluate('el=>{el.style.removeProperty("--f-ui");ProductionUI.render()}')
       geometry.append(self.p.locator('#production').evaluate('e=>[...e.querySelectorAll("input,select,button,.panel")].filter(x=>x.getBoundingClientRect().width).map(x=>{const r=x.getBoundingClientRect();return[r.x,r.y,r.width,r.height]})'))
       if width==1440 and lang=='es':self.p.screenshot(path=str(OUT/f'{tab}-es-1440-{"light" if light else "dark"}.png'),full_page=True)
       if tab=='result':
@@ -206,7 +244,7 @@ class ProductionTests(unittest.TestCase):
   option.click();self.assertEqual(self.p.evaluate('ProductionUI.state.acquire'),'buy')
   self.p.locator('#fp-back-materials').click()
   self.p.evaluate('()=>{window.__copied="";Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>{window.__copied=v}}});}')
-  self.p.locator('[data-id="44"].fp-material .fp-material-row td:nth-child(4) button.copy').click()
+  self.p.locator('[data-id="44"].fp-material [data-cell="missing"] button.copy').click()
   self.assertEqual(self.p.evaluate('window.__copied'),'200')
   self.p.evaluate('()=>ProductionUI.setTab("plan")')
   # The label reads like the game; the clipboard keeps the plain number of hours.
@@ -255,11 +293,13 @@ class ProductionTests(unittest.TestCase):
    s.owned[44]=2;
    ProductionUI.setTab('materials');}''')
   amounts=lambda locator: [float(v) for v in self.p.locator(locator).evaluate_all('items=>items.map(x=>x.dataset.value)')]
-  self.assertEqual(amounts('.fp-budget .fp-money'),[20.6,40])
-  row=self.p.locator('.fp-material[data-id="44"] .fp-material-row')
-  self.assertEqual(row.locator('td').count(),8)
-  self.assertEqual(row.locator('td').nth(5).inner_text(),'10')
-  self.assertEqual(row.locator('td').nth(7).inner_text(),'20')
+  self.assertEqual(amounts('.fp-budget .fp-money'),[20.6])
+  materials_row='#fp-cost-breakdown tbody tr:first-child'
+  self.assertEqual(amounts(materials_row+' .fp-money'),[-20.6,-40])
+  card=self.p.locator('.fp-material[data-id="44"]')
+  self.assertEqual(amounts('.fp-material[data-id="44"] [data-cell="cost"] .fp-money'),[20.6])
+  self.assertEqual(amounts('.fp-material[data-id="44"] .fp-unit .fp-money'),[10])
+  self.assertEqual(self.p.locator('.fp-material').count(),9)
   self.p.locator('#fp-tab-result').click()
   self.assertTrue(self.p.locator('#fp-tab-result').evaluate('e=>e===document.activeElement'))
   self.assertEqual(amounts('.fp-result-metrics .fp-money'),[-132.6/40,-152/40])
@@ -278,15 +318,19 @@ class ProductionTests(unittest.TestCase):
   self.p.locator('#fp-back-materials').click()
   self.assertTrue(self.p.locator('#fp-tab-materials').evaluate('e=>e===document.activeElement'))
   self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),1)
-  self.assertEqual(amounts('.fp-budget .fp-money'),[40])
+  self.assertEqual(amounts('.fp-budget .fp-money'),[],'an unquoted material never leaves a subtotal in the header')
+  self.assertEqual(amounts(materials_row+' .fp-money'),[-40],'Immediate stays complete')
+  self.assertEqual(self.p.locator(materials_row+' td').first.inner_text(),'—')
+  self.assertEqual(card.locator('[data-cell="cost"]').inner_text(),self.p.evaluate('tx("production.lackIsk",{amount:"—"})'))
+  self.assertEqual(card.locator('.fp-unit').inner_text(),self.p.evaluate('tx("production.quoteMissing")'))
   self.p.evaluate('()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>{window.__copied=v}}});}')
-  self.p.locator('.fp-budget .fp-money button').click()
-  self.assertEqual(self.p.evaluate('window.__copied'),'40')
   self.p.evaluate('()=>{ProductionUI.state.manual[44]=15;ProductionUI.render()}')
-  order,instant=amounts('.fp-budget .fp-money')
+  order,=amounts('.fp-budget .fp-money');instant=-amounts(materials_row+' .fp-money')[1]
   self.assertAlmostEqual(order,30.9);self.assertEqual(instant,30)
+  self.p.locator('.fp-budget .fp-money button').click()
+  self.assertEqual(self.p.evaluate('window.__copied'),'30.9')
   self.p.evaluate('()=>{ProductionUI.state.outbound=-1;ProductionUI.render()}')
-  self.assertEqual(row.locator('td').count(),8)
+  self.assertEqual(self.p.locator('.fp-material').count(),9)
   self.assertFalse(self.p.evaluate('ProductionUI.calculate().valid'))
   self.p.evaluate('()=>{ProductionUI.state.included={};ProductionUI.setTab("result")}')
   self.assertEqual(self.p.locator('.fp-result-metrics .fp-pending').count(),2)
@@ -577,8 +621,8 @@ class ProductionTests(unittest.TestCase):
   self.assertIn('NOEXISTE',self.output_text());self.assertIn(self.p.evaluate('()=>tx("production.securityPending",{system:"NOEXISTE"})'),self.output_text())
   self.assertEqual(self.p.locator('#fp-plan .fp-validation').inner_text(),self.p.evaluate('()=>tx("production.systemPending",{system:"NOEXISTE"})'))
   self.p.evaluate('()=>ProductionUI.setTab("materials")')
-  self.assertEqual(self.p.locator('.fp-material[data-id="44"] .fp-material-row td').nth(1).inner_text(),'—')
-  self.assertEqual(self.p.locator('.fp-material[data-id="44"] .fp-material-row td').nth(3).inner_text(),'—')
+  self.assertEqual(self.p.locator('.fp-material[data-id="44"] [data-cell="required"] .fp-v').inner_text(),'—')
+  self.assertEqual(self.p.locator('.fp-material[data-id="44"] [data-cell="missing"] .fp-v').inner_text(),'—')
   # A station has no rig bonus: the security never matters there and the estimate still computes.
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"station",rigM:0,rigT:0});ProductionUI.render()}')
   self.assertIsNone(self.p.evaluate('ProductionUI.calculate().pending'))
@@ -659,7 +703,7 @@ class ProductionTests(unittest.TestCase):
   self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
   self.assertIsNone(self.p.evaluate('ProductionUI.state.security'))
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().pending'),'system')
-  self.assertEqual(self.p.locator('.fp-material[data-id="44"] .fp-material-row td').nth(1).inner_text(),'—','pending: dash, never a x1 value')
+  self.assertEqual(self.p.locator('.fp-material[data-id="44"] [data-cell="required"] .fp-v').inner_text(),'—','pending: dash, never a x1 value')
   # B answers first; the late answer of A must be discarded.
   self.set_pref('');self.p.evaluate('()=>ProductionUI.setTab("plan")')
   self.wait_system(30000142,'high');self.p.wait_for_function('()=>ProductionUI.state.index===5')
@@ -848,6 +892,184 @@ JOBS_GEOM_JS='''()=>{
   return [e.tagName,String(e.className),r1(r.left-o.left),r1(r.top-o.top),r1(r.width),r1(r.height),['Top','Right','Bottom','Left'].map(k=>c['border'+k+'Width']+c['border'+k+'Style']),c.borderRadius,side('padding'),side('margin'),c.fontSize,c.fontWeight,c.lineHeight];
  });
 }'''
+# ---------- FB-NAV-MAT-01: «Producción ⌄», blue tabs and the vertical Materials layout ----------
+class ProductionNavMaterialsTests(unittest.TestCase):
+ setUpClass=ProductionTests.__dict__['setUpClass']
+ tearDownClass=ProductionTests.__dict__['tearDownClass']
+ setUp=ProductionTests.setUp
+ tearDown=ProductionTests.tearDown
+ route=ProductionTests.route
+ show=ProductionTests.show
+ fixture=ProductionTests.fixture
+ set_pref=ProductionTests.set_pref
+ wait_system=ProductionTests.wait_system
+ def menu_state(self):
+  return self.p.evaluate("""()=>{const menu=document.querySelector('#mmProductionMenu'),tab=document.querySelector('#mmTabProduction'),a=document.activeElement;
+   return [!menu.hidden,tab.getAttribute('aria-expanded'),a===tab?'tab':a.dataset.productionProduct??a.id];}""")
+ def hash(self):return self.p.evaluate('location.hash')
+ def view(self):return self.p.evaluate('document.body.dataset.mmView')
+
+ def test_menu_geometry_follows_its_tab_in_every_width_language_and_theme(self):
+  self.assertTrue(self.p.evaluate('document.querySelector("#mmProductionMenu").parentElement.classList.contains("mm-ho-main")'))
+  NAV_OUT.mkdir(parents=True,exist_ok=True)
+  for lang in ['es','en']:
+   self.p.evaluate('setLang',lang)
+   for width in [1440,1024,630,390]:
+    self.p.set_viewport_size({'width':width,'height':900})
+    # A resize closes the list; wait for that event before opening it again.
+    self.p.evaluate('()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
+    geometry=[]
+    for light in [False,True]:
+     self.p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+     if self.p.locator('#mmProductionMenu').is_hidden():self.p.locator('#mmTabProduction').click()
+     m=self.p.evaluate("""()=>{const menu=document.querySelector('#mmProductionMenu'),a=document.querySelector('#mmTabProduction').getBoundingClientRect(),r=menu.getBoundingClientRect();
+      return {offset:Math.abs((r.left+r.right)/2-(a.left+a.right)/2),gap:r.top-a.bottom,left:r.left,right:document.documentElement.clientWidth-r.right,
+       onTop:[...menu.querySelectorAll('button')].every(b=>{const x=b.getBoundingClientRect(),hit=document.elementFromPoint(x.left+x.width/2,x.top+x.height/2);return hit===b||b.contains(hit)||b.disabled&&hit===menu;}),
+       cut:[menu,...menu.querySelectorAll('*')].filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).length,
+       boxes:[menu,...menu.querySelectorAll('button')].map(e=>{const x=e.getBoundingClientRect();return [Math.round(x.left),Math.round(x.top),Math.round(x.width),Math.round(x.height)];}),
+       text:menu.innerText.replace(/\\s+/g,' ').trim(),label:menu.getAttribute('aria-label')};}""")
+     label=(lang,width,light,m)
+     if width>=1024:self.assertLessEqual(m['offset'],1,label)
+     self.assertGreaterEqual(min(m['left'],m['right']),16,label)
+     self.assertAlmostEqual(m['gap'],8,delta=1,msg=label)
+     self.assertTrue(m['onTop'],label);self.assertEqual(m['cut'],0,label)
+     self.assertEqual(m['label'],self.p.evaluate('tx("production.menuLabel")'),label)
+     for key in ['menuFuelBlocks','menuComponents','menuSoon']:self.assertIn(self.p.evaluate('k=>tx("production."+k)',key),m['text'],label)
+     geometry.append(m['boxes'])
+     if lang=='es':self.p.screenshot(path=str(NAV_OUT/f'fbnav-menu-{lang}-{width}-{"light" if light else "dark"}.png'),clip={'x':0,'y':0,'width':width,'height':320})
+    self.assertEqual(geometry[0],geometry[1],(lang,width,'theme geometry'))
+
+ def test_menu_keyboard_mouse_and_current_product(self):
+  mark=lambda:self.p.evaluate("""()=>{const b=document.querySelector('[data-production-product="fuel-blocks"]');return [b.getAttribute('aria-current'),!b.querySelector('.mm-prod-check').hidden];}""")
+  before=self.hash()
+  self.p.locator('#mmTabProduction').click()
+  self.assertEqual(self.menu_state(),[True,'true','tab'])
+  self.assertEqual((self.hash(),self.view()),(before,'ventas'),'opening never navigates')
+  self.assertEqual(mark(),[None,False],'no product is current outside Production')
+  components=self.p.locator('[data-production-product="components"]')
+  self.assertTrue(components.is_disabled());components.click(force=True)
+  self.assertEqual((self.hash(),self.view(),self.menu_state()[0]),(before,'ventas',True))
+  self.p.locator('#mmTabProduction').click();self.assertEqual(self.menu_state()[:2],[False,'false'],'a second click closes')
+  self.p.keyboard.press('Enter');self.assertEqual(self.menu_state(),[True,'true','tab'])
+  self.p.keyboard.press('Tab');self.assertEqual(self.menu_state(),[True,'true','fuel-blocks'])
+  self.p.keyboard.press('Enter')
+  self.assertEqual((self.hash(),self.view(),self.menu_state()),('#produccion/plan','production',[False,'false','tab']))
+  self.assertEqual(mark(),['page',True])
+  self.p.keyboard.press('Space');self.assertEqual(self.menu_state(),[True,'true','tab'])
+  self.p.keyboard.press('ArrowDown');self.assertEqual(self.menu_state(),[True,'true','fuel-blocks'])
+  self.p.keyboard.press('Escape');self.assertEqual(self.menu_state(),[False,'false','tab'])
+  self.p.keyboard.press('Enter');self.p.keyboard.press('Escape');self.assertEqual(self.menu_state(),[False,'false','tab'],'Escape on the trigger')
+  self.p.keyboard.press('Enter');self.p.keyboard.press('Tab');self.p.keyboard.press('Tab')
+  self.assertEqual(self.menu_state()[:2],[False,'false'],'leaving the pair closes it')
+  self.p.locator('#mmTabProduction').click();self.p.locator('#production .fp-heading').click()
+  self.assertEqual(self.menu_state()[:2],[False,'false'],'a click outside closes it')
+  self.p.locator('#mmTabProduction').click();self.p.set_viewport_size({'width':1200,'height':900})
+  self.p.wait_for_function('()=>document.querySelector("#mmProductionMenu").hidden')
+  # The inner tab survives choosing the product again.
+  self.p.locator('#fp-tab-materials').click();self.p.locator('#mmTabMining').click();self.assertEqual(mark(),[None,False])
+  self.show();self.assertEqual(self.hash(),'#produccion/materiales')
+  # Arrows on the tablist keep activating the module itself, with the list closed.
+  self.p.locator('#mmTabMining').click();self.p.locator('#mmTabMining').press('ArrowRight')
+  self.assertEqual((self.view(),self.menu_state()),('production',[False,'false','tab']));self.assertEqual(mark(),['page',True])
+  self.p.locator('#mmTabProduction').click();self.p.keyboard.press('ArrowRight')
+  self.assertEqual((self.view(),self.menu_state()[:2]),('ventas',[False,'false']));self.assertEqual(mark(),[None,False])
+  self.p.locator('#mmTabVentas').press('ArrowLeft');self.assertEqual((self.view(),self.menu_state()[0]),('production',False))
+  self.p.locator('.top-header-action').first.click();self.assertEqual(mark(),[None,False],'Settings is not the Production view')
+
+ def test_inner_tabs_are_blue_and_the_global_selection_stays_orange(self):
+  self.show()
+  colour="""name=>{const probe=document.createElement('span');probe.style.color=`var(${name})`;document.querySelector('#production').append(probe);
+   const value=getComputedStyle(probe).color;probe.remove();return value;}"""
+  seen=[]
+  for light in [False,True]:
+   self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x);ProductionUI.setTab("materials")}',light)
+   blue=self.p.evaluate(colour,'--prod-blue');seen.append(blue)
+   tab=self.p.locator('#fp-tab-materials')
+   self.assertEqual(tab.evaluate('e=>[getComputedStyle(e).borderBottomColor,getComputedStyle(e).borderBottomWidth]'),[blue,'3px'],light)
+   self.assertEqual(self.p.locator('#mmTabProduction').evaluate("e=>getComputedStyle(e,'::after').backgroundColor"),self.p.evaluate(colour,'--clay'),light)
+  self.assertEqual(seen,['rgb(74, 144, 217)','rgb(58, 124, 196)'])
+
+ def test_header_total_and_cards_follow_the_real_estimate(self):
+  self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  total=self.p.locator('.fp-budget-order')
+  value=lambda:float(total.locator('.fp-money').get_attribute('data-value'))
+  purchases=lambda:self.p.evaluate('()=>ProductionUI.calculate({...ProductionUI.state,acquire:"buy",outbound:0}).purchases')
+  self.assertAlmostEqual(value(),purchases())
+  self.p.evaluate('()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>{window.__copied=v}}});}')
+  total.locator('button.copy').click()
+  self.assertAlmostEqual(float(self.p.evaluate('window.__copied')),purchases(),places=2)
+  card=self.p.locator('.fp-material[data-id="44"]')
+  status=lambda:(card.get_attribute('data-status'),card.locator('.fp-mat-status').inner_text(),card.locator('.fp-mat-bar>span').evaluate('e=>e.style.width'))
+  required=self.p.evaluate('ProductionUI.calculate().rows.find(x=>x.id===44).required')
+  self.assertEqual(status(),('none',self.p.evaluate('tx("production.statusNone")'),'0%'))
+  field=card.locator('[data-material="owned"]')
+  field.fill(str(required//100));self.assertEqual(status()[0],'most');self.assertAlmostEqual(value(),purchases())
+  field.fill(str(required//2));self.assertEqual(status(),('partial',self.p.evaluate('tx("production.statusPartial")'),'50%'))
+  self.assertEqual(card.locator('.fp-mat-bar').get_attribute('aria-label'),self.p.evaluate('tx("production.haveShare",{pct:50})'))
+  card.locator('[data-complete]').click()
+  self.assertEqual(status(),('complete',self.p.evaluate('tx("production.statusComplete")'),'100%'))
+  self.assertEqual(card.locator('[data-cell="missing"] .fp-v').inner_text(),'0')
+  self.assertEqual(card.locator('[data-cell="cost"] button').evaluate('b=>[b.classList.contains("isk-pos"),b.classList.contains("isk-neg")]'),[False,False])
+  self.p.evaluate('()=>{const s=ProductionUI.state;ProductionUI.calculate().rows.forEach(r=>s.owned[r.id]=r.required);ProductionUI.render()}')
+  self.assertEqual((value(),total.locator('button.copy').evaluate('b=>[b.classList.contains("isk-pos"),b.classList.contains("isk-neg")]')),(0,[False,False]))
+  # A failed refresh keeps the earlier quotes and says so next to the button.
+  self.p.route('**/markets/10000002/orders/**',lambda r:r.fulfill(status=503,json={'error':'fixture'}))
+  self.p.locator('[data-production-refresh]').click()
+  self.p.wait_for_function('()=>!document.querySelector("[data-production-refresh]").disabled')
+  self.assertEqual(self.p.locator('.fp-section-head .fp-source-status').inner_text(),self.p.evaluate('tx("production.partialData")'))
+
+ def test_long_figures_switch_every_card_together_and_nothing_is_cut(self):
+  self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.fulfill(body=PNG64,content_type='image/png'))
+  self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  for width in [1440,1024]:
+   self.p.set_viewport_size({'width':width,'height':1100});self.p.evaluate('()=>ProductionUI.render()')
+   info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['cut'],info['outside']),('row',[],[]),width)
+  # 999,999,999,999 owned and missing (the requirement is the sum of both).
+  self.p.evaluate("""()=>{const s=ProductionUI.state,recipe=FUEL_RECIPES.find(f=>f.id===s.fuel);window.__base=recipe.materials.map(m=>m.quantity);
+   Object.assign(s,{jobs:1,runs:1,me:0});recipe.materials.forEach(m=>{m.quantity=1999999999998;s.owned[m.id]=999999999999;});ProductionUI.render();}""")
+  self.assertEqual(self.p.locator('.fp-material[data-id="44"] [data-cell="missing"] .fp-v').inner_text(),'999,999,999,999')
+  for width in [1440,1024,630,390]:
+   self.p.set_viewport_size({'width':width,'height':1100})
+   for font in ['Arial','Verdana','monospace']:
+    self.p.evaluate('f=>{document.querySelector("#production").style.setProperty("--f-ui",f);ProductionUI.render()}',font)
+    info=self.p.evaluate(FIT_JS)
+    self.assertEqual((info['stats'],info['cut'],info['outside'],info['page']),('stack',[],[],True),(width,font))
+  self.p.evaluate('()=>document.querySelector("#production").style.removeProperty("--f-ui")')
+  check_materials(self,self.p,'long-figures',NAV_OUT)
+  self.p.evaluate("""()=>{const s=ProductionUI.state,recipe=FUEL_RECIPES.find(f=>f.id===s.fuel);recipe.materials.forEach((m,i)=>{m.quantity=window.__base[i];delete s.owned[m.id];});
+   Object.assign(s,{jobs:10,runs:200,me:10});ProductionUI.render();}""")
+  self.assertEqual(self.p.evaluate(FIT_JS)['stats'],'row')
+  # The layout also follows a quantity typed by hand, without losing the caret.
+  field=self.p.locator('[data-material="owned"][data-id="44"]');field.fill('999999999999999')
+  self.assertEqual(self.p.evaluate(FIT_JS)['stats'],'stack')
+  self.assertTrue(field.evaluate('e=>e===document.activeElement&&e.selectionStart===e.value.length'))
+  # Batch figures of the root card never get cut either.
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{jobs:10000,runs:1000000});ProductionUI.render()}')
+  for width in [1440,390]:
+   self.p.set_viewport_size({'width':width,'height':1100});self.p.evaluate('()=>ProductionUI.render()')
+   info=self.p.evaluate(FIT_JS);self.assertEqual((info['cut'],info['outside'],info['page']),([],[],True),width)
+
+ def test_materials_composition_without_sso(self):
+  self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.fulfill(body=PNG64,content_type='image/png'))
+  self.show();self.fixture()
+  self.p.evaluate('()=>{const s=ProductionUI.state;s.owned[44]=9000;s.owned[9848]=100;s.owned[16274]=400000;ProductionUI.setTab("materials")}')
+  ids=self.p.evaluate('ProductionUI.calculate().rows.map(r=>r.id)')
+  check_materials(self,self.p,'closed',NAV_OUT)
+  self.p.evaluate('()=>ProductionUI.setExpanded([44])')
+  check_materials(self,self.p,'one-open',NAV_OUT)
+  open_all='ids=>{ProductionUI.setExpanded(ids);document.querySelector("#fp-purchase-options").open=true;ProductionUI.render()}'
+  self.p.evaluate(open_all,ids)
+  check_materials(self,self.p,'all-open',NAV_OUT)
+  # Conditional content: discount field and a shipment with its lines.
+  self.p.evaluate('ids=>{const s=ProductionUI.state;s.acquire="discount";s.shipping=123456789.12;ids.forEach(id=>s.included[id]=true);ProductionUI.render()}',ids)
+  self.assertEqual(self.p.locator('[data-material="discount"]').count(),9)
+  check_materials(self,self.p,'conditional',NAV_OUT)
+  # Missing data: no quotes at all and no ESI authorization.
+  self.p.evaluate('()=>{S.api={};ProductionUI.setExpanded([44]);ProductionUI.render()}')
+  self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),1)
+  self.assertTrue(self.p.locator('[data-import-fetch]').is_visible())
+  check_materials(self,self.p,'no-prices',NAV_OUT)
+
 class ProductionJobsTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -872,7 +1094,7 @@ class ProductionJobsTests(unittest.TestCase):
   page.on('dialog',page.mm_answer)
   if init:page.add_init_script(init)
   page.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
-  page.locator('#mmTabProduction').click()
+  open_production(page)
   return page
  def paused(self,init=None):
   page=self.open(init);self.context.clock.pause_at(EPOCH+60);return page
@@ -926,7 +1148,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.context.clock.fast_forward(3_599_000)
   self.assertEqual(self.left(page,0),'1d 13h 24m 0s')
   self.assertGreater(page.locator('.fp-job-bar').evaluate('e=>parseFloat(e.style.width)'),2)
-  page.reload();page.locator('#mmTabProduction').click()
+  page.reload();open_production(page)
   self.assertEqual(self.statuses(page),['active','queued','queued'])
   self.assertEqual(self.left(page,0),'1d 13h 24m 0s')
   self.act(page,0,'done');self.act(page,1,'cancel')
@@ -956,7 +1178,7 @@ class ProductionJobsTests(unittest.TestCase):
   # Production hidden: the tick stops; coming back recalculates at once.
   page.locator('[data-mm-module="ventas"]').click();self.context.clock.run_for(10_000)
   self.assertEqual(frozen(),'1d 14h 23m 55s')
-  page.locator('#mmTabProduction').click()
+  open_production(page)
   self.assertEqual(self.left(page,1),'1d 14h 23m 45s')
   # Another Production tab, then back to Plan.
   page.locator('#fp-tab-materials').click();self.context.clock.run_for(5000);page.locator('#fp-tab-plan').click()
@@ -977,7 +1199,7 @@ class ProductionJobsTests(unittest.TestCase):
   c=self.open(deaf)
   self.act(a,0,'done');self.act(c,1,'cancel')          # C never heard about A's mark
   for page in (a,c):
-   page.reload();page.locator('#mmTabProduction').click()
+   page.reload();open_production(page)
    self.assertEqual(self.statuses(page),['done','cancelled','active','active'])
   b.wait_for_selector('.fp-job[data-job="1"][data-status=cancelled]')
   # C keeps showing batch X while A replaces it with Y.
@@ -1017,7 +1239,7 @@ class ProductionJobsTests(unittest.TestCase):
   page=self.paused()
   for raw in ['{"v":2,"id":"future","jobs":3}','{broken']:
    page.evaluate('x=>localStorage.setItem(x[0],x[1])',[JOBS_KEY,raw])
-   page.reload();page.locator('#mmTabProduction').click()
+   page.reload();open_production(page)
    self.assertEqual(self.note(page),self.text(page,'jobsUnreadable'))
    self.assertEqual(self.statuses(page),['planned']*10)
    raw_now=lambda:page.evaluate('k=>localStorage.getItem(k)',JOBS_KEY)
@@ -1059,7 +1281,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual((self.statuses(page),self.note(page)),(['done','cancelled','active'],self.text(page,'jobsChanged')))
   self.close(page);revisit()
   self.assertEqual((self.statuses(page),self.note(page)),(['planned']*3,self.text(page,'jobsClearFail')))
-  page.reload();page.locator('#mmTabProduction').click()
+  page.reload();open_production(page)
   self.assertEqual(self.statuses(page),['done','cancelled','active'])
 
  def raw(self,page):return page.evaluate('k=>localStorage.getItem(k)',JOBS_KEY)
@@ -1096,7 +1318,7 @@ class ProductionJobsTests(unittest.TestCase):
   page=self.paused(FAIL_JS);other=self.open()
   put=lambda target,value:target.evaluate('x=>localStorage.setItem(x[0],x[1])',[JOBS_KEY,value])
   shown,newer,newest=['{"v":%d,"id":"future"}'%v for v in (2,3,4)]
-  put(page,shown);page.reload();page.locator('#mmTabProduction').click()
+  put(page,shown);page.reload();open_production(page)
   # Another tab stores something else while the dialog is open.
   during=[newer]
   def answer(dialog):
@@ -1115,7 +1337,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.raw(page),newest)
   self.assertEqual((self.statuses(page)[0],self.note(page)),('done',self.text(page,'jobsSaveFail')))
   # The confirmed value itself may still be replaced by the retry.
-  page.reload();page.locator('#mmTabProduction').click()
+  page.reload();open_production(page)
   page.evaluate('window.__fail=["setItem"]');self.start(page)
   page.evaluate('window.__fail=[]');self.act(page,0,'done')
   self.assertEqual(self.stored(page)['marks'],{'0':'done'})
@@ -1187,7 +1409,7 @@ class ProductionJobsTests(unittest.TestCase):
  def jobs_state(self,page,name):
   page.evaluate('k=>localStorage.removeItem(k)',JOBS_KEY)
   if name=='unreadable':page.evaluate('k=>localStorage.setItem(k,\'{"v":2}\')',JOBS_KEY)
-  page.reload();page.locator('#mmTabProduction').click()
+  page.reload();open_production(page)
   self.plan(page,fuel=4051)
   if name=='invalid':self.plan(page,jobs=0)
   if name=='pending':self.plan(page,facility='raitaru',rigM=1,security=None)

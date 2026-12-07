@@ -340,3 +340,10 @@ html.light body.mm-settings-compact #settings #mm-settings-panel-0>fieldset.st{b
 html.light #mining .omega-product details{background:var(--surface-card)!important;border-color:var(--line2)!important;color:var(--txt)!important}
 html.light #mining .omega-product details[open]{background:var(--surface-panel)!important}
 html.light #mining .omega-product details>summary{color:var(--txt)!important}
+
+/* FB-NAV-MAT-01 — Production blue with AA contrast on parchment; same geometry as Dark. */
+html.light{--prod-blue:#3a7cc4;--prod-blue-text:#22609f;--prod-blue-bg:#e3eefa;--prod-blue-bg2:#f0f5fc}
+html.light body .mm-prod-menu{background:var(--surface-panel);border-color:var(--line2);box-shadow:0 10px 24px rgba(55,46,38,.18)}
+html.light body .mm-prod-menu button:hover:not(:disabled){background:var(--void)}
+html.light body .mm-prod-menu button[aria-current="page"]{background:var(--prod-blue-bg);border-color:var(--prod-blue)}
+html.light #production .fp-root-card,html.light #production .fp-material{background:var(--surface-card)}

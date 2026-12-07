@@ -59,6 +59,14 @@ function formatDuration(seconds,{seconds:withSeconds=false}={}){
   const total=Math.floor(Math.max(0,seconds)+1e-6),d=Math.floor(total/86400),h=Math.floor(total%86400/3600);
   return (d?d+'d ':'')+(d||h?h+'h ':'')+Math.floor(total%3600/60)+'m'+(withSeconds?' '+total%60+'s':'');
 }
+// Material card status. Uncertain or incomplete data wins; below 10 % owned is "almost all missing".
+function productionMaterialStatus(row,uncertain){
+  const {required,owned,missing}=row??{};
+  if(uncertain||![required,owned,missing].every(Number.isFinite))return 'unknown';
+  if(missing<=0)return 'complete';
+  if(owned<=0)return 'none';
+  return owned>=required*.1?'partial':'most';
+}
 // Display-only: drops binary noise (16.869999999999997 -> 16.87) without touching the stored value.
 const cleanDecimal=(v,max=4)=>v==null||!Number.isFinite(+v)?'':String(+(+v).toFixed(max));
 // ISK entry fields: show en-US thousands (max 2 decimals) and parse only unambiguous text.
