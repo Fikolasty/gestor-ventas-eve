@@ -5,6 +5,8 @@ const ProductionUI=(()=>{
  let lang='es',loading=false,priceNotice='',skillNotice='',systemNotice='',refreshAll=false,industryRequest=0,installRequest=null,active=false;
  // Effective production system: Settings > Production System, or Jita when empty. systemState is ok | resolving | unresolved | error.
  let systemName='Jita',systemState='ok',appliedPreference=null,systemSync=null,syncSerial=0;
+ // Index carried by the consent draft: kept when the first sync lands on the same system, never reused later.
+ let restoredIndex=null;
  // Profile selector draft: it only proposes; "Produce here" is what fixes the system. Null means the effective system.
  const siteDraft={system:null,station:null};
  const t=(k,params)=>{const key='production.'+k;return tx(key,params);},num=(v,d=0)=>new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
@@ -250,6 +252,7 @@ const ProductionUI=(()=>{
    const draft=JSON.parse(raw);
    if(Date.now()-draft.at<600000&&draft.state){
     for(const key of Object.keys(state))if(Object.hasOwn(draft.state,key))state[key]=draft.state[key];
+    restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;
     queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
@@ -480,6 +483,12 @@ const ProductionUI=(()=>{
  function setProductionSystem(id,name,security=null){
   state.systemId=id;systemName=name;state.security=security;state.index=null;industryRequest++;systemNotice='';
  }
+ // The consent draft's index survives only if the effective system is still the one it belonged to.
+ function keepRestoredIndex(){
+  const restored=restoredIndex;restoredIndex=null;
+  if(!restored||restored.id!==state.systemId)return false;
+  state.index=restored.index;return true;
+ }
  // Settings > Production System (or Jita when empty) rules every route into Production. Cheap when unchanged.
  function syncProductionSystem(force=false){
   const preference=productionPreference();
@@ -490,7 +499,7 @@ const ProductionUI=(()=>{
   if(!preference){
    systemState='ok';
    setProductionSystem(30000142,'Jita','high');
-   return systemSync=updateSystem();
+   return systemSync=updateSystem(false,keepRestoredIndex());
   }
   systemState='resolving';systemName=preference;state.security=null;state.index=null;industryRequest++;systemNotice=t('loading');
   return systemSync=(async()=>{
@@ -501,17 +510,17 @@ const ProductionUI=(()=>{
     if(!found){systemState='unresolved';systemNotice=t('systemUnresolved',{name:preference});render();return;}
     systemState='ok';
     setProductionSystem(found.id,found.name);
-    await updateSystem();
+    await updateSystem(false,keepRestoredIndex());
    }catch(e){if(serial===syncSerial){systemState='error';systemNotice=t('partialData');render();}}
   })();
  }
- async function updateSystem(force=false){
+ async function updateSystem(force=false,keepIndex=false){
   if(systemState!=='ok')return;
   const id=state.systemId,generation=++industryRequest,oldIndex=state.index;
   systemNotice=t('loading');render();
   try{const system=await productionSystem(id,force);if(generation!==industryRequest||id!==state.systemId)return;
    state.security=system.security;
-   if(state.index===oldIndex)state.index=system.index;
+   if(!keepIndex&&state.index===oldIndex)state.index=system.index;
    systemNotice=system.index==null?t('partialData'):system.name+' · '+new Date(system.queriedAt).toLocaleString(t('labelEnUs'));
   }catch(e){if(generation===industryRequest)systemNotice=t('partialData');}
   render();

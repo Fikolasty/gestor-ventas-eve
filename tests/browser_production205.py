@@ -766,7 +766,13 @@ class ProductionTests(unittest.TestCase):
    for selector in ['.fp-security-output','.fp-produce-here:not(:has(input:disabled)) span']:
     ratio=self.contrast(selector)
     if ratio is not None:self.assertGreaterEqual(ratio,4.5,(label,selector,'contrast',ratio))
- def run_state(self,name,is_open=True,widths=(1440,390),shots=None):
+ def check_rig_icons(self,label,count):
+  """Rig icons are served by the fixture: each one is loaded, visible and painted in a 24 x 24 box."""
+  self.p.wait_for_function('n=>{const i=[...document.querySelectorAll("#fp-industry-profile .fp-rig-pick>img.ti")];return i.length===n&&i.every(x=>x.complete&&x.naturalWidth>0)}',arg=count)
+  info=self.p.evaluate('''()=>[...document.querySelectorAll('#fp-industry-profile .fp-rig-pick>img.ti')].map(i=>{const r=i.getBoundingClientRect();return {w:r.width,h:r.height,ok:i.complete&&i.naturalWidth>0,vis:getComputedStyle(i).visibility}})''')
+  self.assertEqual(len(info),count,(label,'rig icons'))
+  for item in info:self.assertEqual(item,{'w':24,'h':24,'ok':True,'vis':'visible'},(label,'rig icon'))
+ def run_state(self,name,is_open=True,widths=(1440,390),shots=None,rig_icons=None):
   """Same state in ES/EN x Dark/Light at 1440 and 390: grid, focus, contrast, identical Light/Dark geometry and an untouched Lote."""
   for lang in ['es','en']:
    for width in widths:
@@ -780,6 +786,7 @@ class ProductionTests(unittest.TestCase):
      self.assertLessEqual(abs(lote['grid']-expected[0]),1,(label,'Lote'))
      for cell,base in zip(lote['cells'],expected[1]):
       self.assertLessEqual(abs(cell[0]-base[0])+abs(cell[1]-base[1]),2,(label,'Lote',cell,base));self.assertEqual(cell[2],base[2],(label,'Lote'))
+     if rig_icons is not None:self.check_rig_icons(label,rig_icons)
      geoms[light]=self.p.evaluate(GEOM_JS)
      if width==1440 and lang=='es' and shots:self.p.screenshot(path=str(GRID_OUT/f'{shots}-es-1440-{"light" if light else "dark"}-r2.png'),full_page=True)
     dark,light_g=geoms[False],geoms[True]
@@ -789,13 +796,14 @@ class ProductionTests(unittest.TestCase):
       if k in('x','y','w','h'):self.assertLessEqual(abs(d[k]-l[k]),.5,(name,lang,width,k,d,l))
       else:self.assertEqual(d[k],l[k],(name,lang,width,k,d,l))
  def test_profile_composition_states_without_sso(self):
+  self.p.route('https://images.evetech.net/types/*/icon*',self.icon_route)
   self.show();self.fixture();self.wait_system(30000142,'high')
   self.run_state('closed',is_open=False)
   self.run_state('open-no-assets',shots='profile-no-assets')
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:1});ProductionUI.render()}')
-  self.run_state('raitaru-two-rigs',shots='profile-raitaru')
+  self.run_state('raitaru-two-rigs',shots='profile-raitaru',rig_icons=2)
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"sotiyo",rigM:2,rigT:2});ProductionUI.render()}')
-  self.run_state('sotiyo',shots='profile-sotiyo')
+  self.run_state('sotiyo',shots='profile-sotiyo',rig_icons=1)
   self.set_pref('NOEXISTE');self.p.evaluate('()=>ProductionUI.setTab("plan")')
   self.p.wait_for_function('()=>document.querySelector(".fp-security-output")?.textContent.includes("NOEXISTE")')
   self.run_state('unresolved')

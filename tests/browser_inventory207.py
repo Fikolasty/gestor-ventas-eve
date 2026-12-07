@@ -31,6 +31,8 @@ class InventoryTests(base.unittest.TestCase):
  check_profile=base.ProductionTests.check_profile
  check_state=base.ProductionTests.check_state
  run_state=base.ProductionTests.run_state
+ check_rig_icons=base.ProductionTests.check_rig_icons
+ icon_route=base.ProductionTests.icon_route
  lote_cells=base.ProductionTests.lote_cells
  contrast=base.ProductionTests.contrast
 
@@ -215,10 +217,13 @@ class InventoryTests(base.unittest.TestCase):
      if width==1440 and lang=='es':self.p.screenshot(path=str(OUT/f'compact-stock-es-1440-{"light" if light else "dark"}.png'),full_page=True)
     self.assertEqual(geometry[0],geometry[1],(lang,width))
 
- def test_consent_keeps_system_and_resumes_automatic_import(self):
+ def consent_round_trip(self,preference,name,security,owned=None):
+  """Leave for the ESI consent with a manual 12 % index and a stale security, and come back."""
   self.login([SKILLS,'esi-characters.read_standings.v1','esi-clones.read_implants.v1'])
   self.p.route('https://login.eveonline.com/v2/oauth/authorize**',lambda r:r.fulfill(body='Mock consent page'))
-  self.p.evaluate('()=>{document.querySelector("#cProductionSystem").value="HY-RWO";stSaveNow()}')
+  self.p.evaluate('p=>{document.querySelector("#cProductionSystem").value=p;stSaveNow();ProductionUI.setTab("materials")}',preference)
+  self.p.wait_for_function('n=>document.querySelector(".fp-system-notice")?.textContent.includes(n+" · ")',arg=name)
+  self.p.evaluate('()=>{ProductionUI.state.index=12;ProductionUI.state.security="low"}')
   self.p.locator('#fp-materials [data-import-fetch]').click()
   self.p.wait_for_url('https://login.eveonline.com/v2/oauth/authorize**')
   scopes=set(parse_qs(urlparse(self.p.url).query)['scope'][0].split())
@@ -226,8 +231,15 @@ class InventoryTests(base.unittest.TestCase):
   payload=base64.urlsafe_b64encode(json.dumps({'scp':[SKILLS,ASSETS,STRUCTURES]}).encode()).decode().rstrip('=')
   self.token='header.'+payload+'.signature'
   self.p.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
-  self.p.wait_for_function('()=>ProductionUI.calculate().rows.some(r=>r.id===44&&r.owned===99000)')
+  if owned is not None:self.p.wait_for_function('n=>ProductionUI.calculate().rows.some(r=>r.id===44&&r.owned===n)',arg=owned)
   self.assertIsNone(self.p.evaluate('sessionStorage.getItem("mm.production.authDraft")'))
+  # The system is queried again: security comes back from ESI, the manual index of the same system is kept.
+  self.p.wait_for_function('n=>document.querySelector(".fp-system-notice")?.textContent.includes(n+" · ")',arg=name)
+  self.assertEqual(self.p.evaluate('()=>[ProductionUI.state.systemId,ProductionUI.state.security,ProductionUI.state.index]'),[{'Jita':30000142,'HY-RWO':30001234}[name],security,12])
+ def test_consent_keeps_system_and_resumes_automatic_import(self):
+  self.consent_round_trip('HY-RWO','HY-RWO','null',owned=99000)
+ def test_consent_keeps_manual_index_in_jita(self):
+  self.consent_round_trip('','Jita','high')
 
  def test_saved_production_system_applies_on_entry_and_override_is_session_only(self):
   self.p.locator('.top-header-action').first.click()
@@ -413,6 +425,7 @@ class InventoryTests(base.unittest.TestCase):
    self.p.locator('[data-produce-here]').focus()
    if self.p.locator(PROFILE+' [data-produce-here]').is_checked():self.p.keyboard.press('Space');self.wait_saved('')
  def test_profile_composition_states_with_sso(self):
+  self.p.route('https://images.evetech.net/types/*/icon*',self.icon_route)
   self.wait_inventory();self.open_site()
   self.run_state('catalog-loaded',shots='profile-sso')
   self.p.locator(PROFILE+' [data-site-system]').select_option('30001234')
@@ -421,11 +434,11 @@ class InventoryTests(base.unittest.TestCase):
   self.p.locator(PROFILE+' [data-site-system]').select_option('30000142')
   self.p.locator(PROFILE+' [data-site-station]').select_option('60003761')
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"sotiyo",rigM:2,rigT:2});ProductionUI.render()}')
-  self.run_state('long-names',shots='profile-long-names')
+  self.run_state('long-names',shots='profile-long-names',rig_icons=1)
   self.p.locator(PROFILE+' [data-produce-here]').check();self.wait_saved('Jita');self.wait_inventory()
-  self.run_state('marked-sotiyo',shots='profile-sotiyo-marked')
+  self.run_state('marked-sotiyo',shots='profile-sotiyo-marked',rig_icons=1)
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:1});ProductionUI.render()}')
-  self.run_state('marked-raitaru',shots='profile-raitaru-marked')
+  self.run_state('marked-raitaru',shots='profile-raitaru-marked',rig_icons=2)
   # error: the catalog cannot be retrieved
   self.asset_fail=True;self.login([SKILLS,ASSETS])
   self.p.evaluate('()=>{ProductionUI.setTab("plan");document.querySelector("#fp-industry-profile").open=true;ProductionUI.render()}')
