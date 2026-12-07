@@ -91,5 +91,5 @@ test('the menu offers Fuel Blocks and a disabled Components, outside the tablist
   assert.match(menu,/<button type="button" data-production-product="fuel-blocks"/);
   assert.match(menu,/<button type="button" data-production-product="components" disabled/);
   assert.doesNotMatch(menu,/data-mm-module|role="menu|role="menuitem/);
-  assert.match(read('src/js/app/refresh.js'),/headerMain\.append\(\$\('navHome'\),group,\$\('mmProductionMenu'\)\)/);
+  assert.match(read('src/js/app/refresh.js'),/headerMain\.append\(\$\('navHome'\),group\);\s*headerMain\.append\(\$\('mmProductionMenu'\)\)/);
 });
