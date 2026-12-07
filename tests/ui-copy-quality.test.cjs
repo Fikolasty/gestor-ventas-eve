@@ -16,6 +16,10 @@ const listFiles=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
   return entry.isDirectory()?listFiles(file):/\.(?:js|json|html)$/.test(entry.name)?[file]:[];
 });
 
+const acronyms=new Set(['ISK','ESI','SCC','NPC','ID']);
+const shouting=text=>(text.match(/\b[A-ZÁÉÍÓÚÑ]{3,}\b/g)||[]).filter(word=>!acronyms.has(word));
+const accentedItem=/[Íí]tems?\b/iu;
+
 test('all display sources honor Item/Items without the Spanish accent',()=>{
   // These are not user-facing strings: two code comments and an intentional
   // compatibility pattern for old Spanish text in the translation bridge.
@@ -28,10 +32,17 @@ test('all display sources honor Item/Items without the Spanish accent',()=>{
     if(nonDisplay.has(name))continue;
     const lines=fs.readFileSync(file,'utf8').split('\n');
     lines.forEach((line,index)=>{
-      if(/[Íí]tems?\b/iu.test(line))violations.push(`${name}:${index+1}`);
+      if(accentedItem.test(line))violations.push(`${name}:${index+1}`);
     });
   }
   assert.deepEqual(violations,[],`Accented Item/Items in display sources: ${violations.join(', ')}`);
+});
+
+test('copy checks reject shouting and the accented Item spelling',()=>{
+ assert.deepEqual(shouting('Pulsa CANCELAR'),['CANCELAR']);
+ assert.deepEqual(shouting('Consulta ISK en ESI'),[]);
+ for(const text of ['Ítem','Un ítem más','ÍTEMS'])assert.match(text,accentedItem,text);
+ assert.doesNotMatch('Item e Items',accentedItem);
 });
 
 test('Item settings have three semantic groups with short bilingual labels',()=>{
@@ -138,14 +149,12 @@ test('production comparison distinguishes unit price, cash cost and inventory in
 
 test('FB-PERFIL-01 profile copy is bilingual, short and has no System ID wording',()=>{
  const keys=['produceHere','securityBonus','securityValue','securityPending','rigBonus','rigBonusCombined','systemPending','systemUnresolved','iskFormat','siteNoAssets','specialHelp'];
- const acronyms=new Set(['ISK','ESI','SCC','NPC','ID']);
  for(const key of keys){
   for(const lang of ['es','en']){
    const text=messages['production.'+key]?.[lang];
    assert.ok(text?.trim(),`production.${key} ${lang}`);
    assert.ok(text.length<=(key==='specialHelp'?200:90),`production.${key} ${lang} is too long: ${text.length}`);
-   const shouting=(text.match(/\b[A-ZÁÉÍÓÚÑ]{3,}\b/g)||[]).filter(word=>!acronyms.has(word));
-   assert.deepEqual(shouting,[],`production.${key} ${lang} has capitals outside headings`);
+   assert.deepEqual(shouting(text),[],`production.${key} ${lang} has capitals outside headings`);
   }
  }
  for(const [key,value] of Object.entries(messages)){
@@ -163,16 +172,14 @@ test('FB-PERFIL-01 profile copy is bilingual, short and has no System ID wording
 
 test('FB-JOBS-01 job panel copy is bilingual, short, in normal case and keeps its placeholders',()=>{
  const keys=['jobsTitle','jobsStart','jobsClose','jobsCloseConfirm','jobsEmpty','jobLabel','jobRuns','jobPlanned','jobQueued','jobActive','jobReady','jobDone','jobCancelled','jobFinish','jobCancel','jobsPages','jobsPrev','jobsNext','jobsPageOf','jobsNote','jobsChanged','jobsUnreadable','jobsReplaceConfirm','jobsSaveFail','jobsClearFail'];
- const acronyms=new Set(['ISK','ESI','SCC','NPC','ID']);
  const long=new Set(['jobsNote','jobsUnreadable']);
  for(const key of keys){
   for(const lang of ['es','en']){
    const text=messages['production.'+key]?.[lang];
    assert.ok(text?.trim(),`production.${key} ${lang}`);
    assert.ok(text.length<=(long.has(key)?200:90),`production.${key} ${lang} is too long: ${text.length}`);
-   const shouting=(text.match(/[A-ZÁÉÍÓÚÑ]{3,}/g)||[]).filter(word=>!acronyms.has(word));
-   assert.deepEqual(shouting,[],`production.${key} ${lang} has capitals outside headings`);
-   assert.doesNotMatch(text,/[Íí]tems?/,`production.${key} ${lang}`);
+   assert.deepEqual(shouting(text),[],`production.${key} ${lang} has capitals outside headings`);
+   assert.doesNotMatch(text,accentedItem,`production.${key} ${lang}`);
   }
  }
  for(const [key,params] of [['jobLabel',['n']],['jobRuns',['runs']],['jobsPageOf',['page','pages']]]){
