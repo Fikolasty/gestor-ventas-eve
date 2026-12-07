@@ -266,7 +266,11 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 /* fitMaterialStats() measures and switches every card together when the three figures do not fit. */
 #production .fp-material-grid[data-stats=stack] .fp-mat-stats{grid-template-columns:minmax(0,1fr);gap:4px}
 #production .fp-material-grid[data-stats=stack] .fp-mat-stats>[data-cell]{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
-#production .fp-material-grid[data-stats=stack] .fp-mat-stats input{flex:0 0 68%;width:68%;text-align:right}
+/* The field takes what its label leaves and moves to a line of its own when the largest admitted stock
+   (21 characters) would not fit beside it. The narrower padding keeps it whole in the narrowest 3-column card. */
+#production .fp-material-grid[data-stats=stack] .fp-material{padding-inline:6px}
+#production .fp-material-grid[data-stats=stack] .fp-mat-stats>[data-cell=owned]{flex-wrap:wrap;row-gap:2px}
+#production .fp-material-grid[data-stats=stack] .fp-mat-stats input{flex:1 1 calc(21ch + 6px);width:auto;padding-inline:2px;text-align:right}
 #production .fp-mat-bar{height:4px;margin:14px 0 10px;border-radius:2px;background:var(--line2);overflow:hidden}
 #production .fp-mat-bar>span{display:block;height:100%;background:var(--fp-status)}
 #production .fp-cost{margin:0;font-size:13px;font-weight:700;line-height:1.5}

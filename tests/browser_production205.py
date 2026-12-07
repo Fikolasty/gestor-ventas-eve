@@ -37,7 +37,7 @@ MATERIALS_GEOM_JS='''()=>{const o=document.querySelector('.fp-material-card').ge
  return [...document.querySelectorAll('.fp-material-card,.fp-material-card *')].filter(e=>e.getClientRects().length&&!e.closest('option')).map(e=>{const r=e.getBoundingClientRect();
   return [e.tagName,Math.round(r.left-o.left),Math.round(r.top-o.top),Math.round(r.width),Math.round(r.height)];});}'''
 def check_materials(test,page,state,out):
- """Whole composition of one Materials state at 390/630/980/1024/1440, ES/EN, Dark/Light; ES shots for pixel review."""
+ """Whole composition of one Materials state at 390/630/980/1024/1440, ES/EN, Dark/Light; every case is kept for pixel review."""
  out.mkdir(parents=True,exist_ok=True)
  for lang in ['es','en']:
   page.evaluate('setLang',lang)
@@ -55,7 +55,7 @@ def check_materials(test,page,state,out):
     else:test.assertEqual((len(set(info['tops'])),info['lefts']),(3,1),(label,'one column'))
     test.assertLessEqual(info['axis'],1,(label,'root and grid share the centre'))
     geometry.append(page.evaluate(MATERIALS_GEOM_JS))
-    if lang=='es':page.locator('#production').screenshot(path=str(out/f'fbnav-{state}-{lang}-{width}-{label[3]}.png'))
+    page.locator('#production').screenshot(path=str(out/f'fbnav-{state}-{lang}-{width}-{label[3]}.png'))
    test.assertEqual(geometry[0],geometry[1],(state,lang,width,'theme geometry'))
  page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light")}')
  page.set_viewport_size({'width':1440,'height':1100})
@@ -936,7 +936,7 @@ class ProductionNavMaterialsTests(unittest.TestCase):
      self.assertEqual(m['label'],self.p.evaluate('tx("production.menuLabel")'),label)
      for key in ['menuFuelBlocks','menuComponents','menuSoon']:self.assertIn(self.p.evaluate('k=>tx("production."+k)',key),m['text'],label)
      geometry.append(m['boxes'])
-     if lang=='es':self.p.screenshot(path=str(NAV_OUT/f'fbnav-menu-{lang}-{width}-{"light" if light else "dark"}.png'),clip={'x':0,'y':0,'width':width,'height':320})
+     self.p.screenshot(path=str(NAV_OUT/f'fbnav-menu-{lang}-{width}-{"light" if light else "dark"}.png'),clip={'x':0,'y':0,'width':width,'height':320})
     self.assertEqual(geometry[0],geometry[1],(lang,width,'theme geometry'))
 
  def test_menu_keyboard_mouse_and_current_product(self):
@@ -1048,6 +1048,42 @@ class ProductionNavMaterialsTests(unittest.TestCase):
   for width in [1440,390]:
    self.p.set_viewport_size({'width':width,'height':1100});self.p.evaluate('()=>ProductionUI.render()')
    info=self.p.evaluate(FIT_JS);self.assertEqual((info['cut'],info['outside'],info['page']),([],[],True),width)
+
+ def test_largest_admitted_stock_is_never_cut_in_stacked_cards(self):
+  self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.fulfill(body=PNG64,content_type='image/png'))
+  self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  field=self.p.locator('[data-material="owned"][data-id="44"]');field.fill('9007199254740991')
+  self.assertEqual(field.input_value(),'9,007,199,254,740,991')
+  # Narrowest three-column panel: the container query switches at 720 px of panel content.
+  panel=lambda:self.p.evaluate('()=>{const e=document.querySelector(".fp-material-card"),c=getComputedStyle(e);return e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)}')
+  self.p.set_viewport_size({'width':980,'height':1100})
+  threshold=980
+  for _ in range(4):
+   threshold=round(threshold-(panel()-720));self.p.set_viewport_size({'width':threshold,'height':1100})
+  self.assertTrue(719.5<=panel()<=722,(threshold,panel()))
+  layout="""()=>[...document.querySelectorAll('.fp-material')].map(card=>{
+   const cell=card.querySelector('[data-cell="owned"]'),label=cell.querySelector('.fp-k').getBoundingClientRect(),input=cell.querySelector('input'),
+    c=cell.getBoundingClientRect(),i=input.getBoundingClientRect(),wrapped=i.top>=label.bottom-.5;
+   return {wrapped,left:wrapped?i.left-c.left:i.left-label.right,right:c.right-i.right,fs:getComputedStyle(input).fontSize,spare:input.clientWidth};})"""
+  for width,columns in [(1440,3),(1024,3),(980,3),(threshold,3),(630,1),(390,1)]:
+   self.p.set_viewport_size({'width':width,'height':1100})
+   for lang in ['es','en']:
+    self.p.evaluate('setLang',lang)
+    for font in [None,'Arial','Verdana','monospace','"Courier New"']:
+     for light in [False,True]:
+      self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x.light);const s=document.querySelector("#production").style;x.font?s.setProperty("--f-ui",x.font):s.removeProperty("--f-ui");ProductionUI.render()}',{'font':font,'light':light})
+      label=(width,lang,font,light)
+      info=self.p.evaluate(FIT_JS)
+      self.assertEqual((info['cut'],info['outside'],info['page'],info['lefts']),([],[],True,columns),label)
+      for card in self.p.evaluate(layout):
+       self.assertEqual(card['fs'],'15px',(label,'the figure keeps its size'))
+       if info['stats']=='stack':
+        # The field takes what the label leaves, or the whole next line when both do not fit together.
+        self.assertLessEqual(abs(card['right']),.5,(label,card))
+        self.assertAlmostEqual(card['left'],0 if card['wrapped'] else 10,delta=.5,msg=(label,card))
+  self.p.evaluate('()=>{document.documentElement.classList.remove("light");document.querySelector("#production").style.removeProperty("--f-ui");setLang("es")}')
+  self.p.set_viewport_size({'width':980,'height':1100});self.p.evaluate('()=>ProductionUI.render()')
+  check_materials(self,self.p,'largest-stock',NAV_OUT)
 
  def test_materials_composition_without_sso(self):
   self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.fulfill(body=PNG64,content_type='image/png'))
