@@ -48,6 +48,16 @@ async function esiFetch(path,opt){
 // así que muchas peticiones comparten una sola conexión; si ESI pide esperar (420/429) se avisa igual que antes.
 const ESI_POOL=4; // Evitar ráfagas excesivas: cada ítem puede consultar órdenes paginadas, volumen e historial.
 async function pool(list,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,list.length)},async()=>{while(i<list.length){const k=i++;await fn(list[k],k);}}));}
+// Pegado: un solo intento con límite de 6 s (sin los reintentos de esiFetch) para caer enseguida al lector clásico.
+async function postTypeNames(chunk){
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6000);
+  try{
+    const r=await esiNetworkFetch((esiBase||ESI_BASES[0])+'/universe/ids/',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(chunk),signal:abort.signal});
+    if(r.status===404)return{}; // ningún nombre coincide: no es una caída
+    if(!r.ok)throw new Error('respondió '+r.status);
+    return await r.json();
+  }finally{clearTimeout(timer);}
+}
 async function resolveIds(names){
   const miss=names.filter(n=>idCache[n.toLowerCase()]===undefined);
   for(let i=0;i<miss.length;i+=500){

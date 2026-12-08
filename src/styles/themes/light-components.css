@@ -347,3 +347,10 @@ html.light body .mm-prod-menu{background:var(--surface-panel);border-color:var(-
 html.light body .mm-prod-menu button:hover:not(:disabled){background:var(--void)}
 html.light body .mm-prod-menu button[aria-current="page"]{background:var(--prod-blue-bg);border-color:var(--prod-blue)}
 html.light #production .fp-root-card,html.light #production .fp-material{background:var(--surface-card)}
+
+/* Pegado: mismos tokens azules que Dark; la regla Light del estado del inventario no debe apagar .info. */
+html.light .paste-miss{border-left-color:var(--prod-blue)}
+html.light .paste-miss b{color:var(--prod-blue-text)}
+html.light .paste-miss li{color:var(--mut)}
+html.light .paste-miss li.more{color:var(--dim)}
+html.light .hero-intro>.paste .paste-head .status.info{color:var(--prod-blue-text)!important}

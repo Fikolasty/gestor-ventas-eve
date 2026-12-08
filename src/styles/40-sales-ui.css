@@ -902,6 +902,10 @@ html.light .mm-unit-courier{background:rgba(255,255,255,.82)}
 .fb2 .fb2-more>.fb2-n{margin:12px 0 0}
 html.light #pkOpportunity{background:rgba(255,255,255,.9)}
 
-
-
-
+/* Pegado: líneas sin reconocer bajo el campo. Azul/neutro, nunca rojo. */
+.paste-miss{flex:0 0 auto;min-width:0;margin-top:8px;padding-left:10px;border-left:2px solid var(--prod-blue)}
+.paste-miss b{display:block;margin-bottom:2px;color:var(--prod-blue-text);font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+.paste-miss ul{list-style:none;margin:0;padding:0}
+.paste-miss li{color:var(--mut);font:400 12px/1.5 var(--f-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paste-miss li.more{color:var(--dim)}
+.paste-head .status.info{color:var(--prod-blue-text)}

@@ -3,7 +3,8 @@
 /* ============================================================
    Market Moves+ v__VER__ — SIGMA GRINDSET / Vanguardia DR
    Flujo:  pegado → items → carga (ESI: precios, volúmenes, historial) → verificación → plan → vista
-     1. Pegado      parsePaste(): parser posicional de columnas de EVE (Name · Quantity · … · Volume · Est. Price).
+     1. Pegado      parsePasteSmart(): nombre validado en ESI + cantidad, en cualquier formato; si ESI no responde,
+                    parsePaste(): parser posicional de columnas de EVE (Name · Quantity · … · Volume · Est. Price).
      2. Carga       esiItems(): trae todo lo que falta; mientras carga, refresh() NO pinta (S.loading).
      3. Motor       computePlan(): puro, sin DOM. Por item calcula 7 opciones (Null, Buyback, Orden Jita,
                     Venta Rápida, Reprocesar→Null, Reprocesar→Jita, Jugador) con taxes, broker, relists,
@@ -134,8 +135,32 @@ function derive(o){
   o.ref=o.refMan!=null?o.refMan:(j.sell!=null?j.sell:o.pasteRef);
   o.m3u=o.m3uMan!=null?o.m3uMan:(j.vol!=null?j.vol:(o.pasteM3u!=null?o.pasteM3u:(PRODUCTS.has(o.name.toLowerCase())?prodVol(o.name):null)));
 }
-function syncFromPaste(fromPaste){
-  const txt=$('paste').value,rows=parsePaste(txt),had=S.items.length;
+let pasteSeq=0,pasteNote=null; // pasteNote: resultado del último pegado, para repintar al cambiar de idioma
+function paintPasteNote(){
+  const box=$('pasteMiss'),miss=pasteNote?pasteNote.unknown:[];
+  box.textContent='';box.hidden=!miss.length;
+  if(pasteNote&&pasteNote.count){
+    const {count,fallback}=pasteNote,unknown=miss.length;
+    if(fallback)status('status',tx('inventory.pasteFallback'),'info');
+    else status('status',tx(unknown?'inventory.pasteReadWithUnknown':'inventory.pasteRead',{count,unknown}),unknown?'info':'ok');
+  }
+  if(!miss.length)return;
+  const add=(parent,tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;};
+  add(box,'b',tx('inventory.pasteUnknownTitle',{count:miss.length}));
+  const list=add(box,'ul','');
+  miss.slice(0,5).forEach(line=>add(list,'li',line));
+  if(miss.length>5)add(list,'li',tx('inventory.pasteUnknownMore',{count:miss.length-5}),'more');
+}
+new MutationObserver(()=>{if(pasteNote)paintPasteNote();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+async function syncFromPaste(fromPaste){
+  const seq=++pasteSeq,txt=$('paste').value;
+  // postTypeNames solo se llama si hay nombres sin caché: con todo en caché no se ve ninguna espera.
+  const {rows,unknown,fallback}=await parsePasteSmart(txt,chunk=>{
+    if(seq===pasteSeq){pasteNote=null;status('status',tx('inventory.pasteReading'));}
+    return postTypeNames(chunk);
+  });
+  if(seq!==pasteSeq)return; // llegó otro pegado mientras se reconocía este
+  const had=S.items.length;
   const old=new Map(S.items.map(o=>[o.name.toLowerCase(),o]));
   S.items=rows.map(r=>{
     let o=old.get(r.name.toLowerCase());
@@ -146,11 +171,10 @@ function syncFromPaste(fromPaste){
     o.pasteM3u=r.m3!=null&&r.qty>0?Math.round(r.m3/r.qty*1e6)/1e6:null;
     derive(o);return o;
   });
-  const ign=rows.ignored?' '+rows.ignored+' línea(s) ignorada(s): no se reconoció el formato.':'';
+  pasteNote=txt.trim()?{count:rows.length,unknown,fallback}:null;
   if(!txt.trim())status('status',had?'Lista vacía.':'');
-  else if(!rows.length)status('status','No reconocí ningún item.'+ign+' Copia del juego con Ctrl+C y pega de nuevo.','err');
-  else if(rows.noQty)status('status',rows.length+' item(s) sin columna Quantity: deduzco la cantidad con el volumen y el precio si están visibles; si no, actívala en el juego (clic derecho en la cabecera).'+ign,'err');
-  else status('status',rows.length+' item(s) leídos.'+ign,rows.ignored?'err':'ok');
+  else if(!rows.length)status('status','No reconocí ningún item.'+' Copia del juego con Ctrl+C y pega de nuevo.','err');
+  paintPasteNote();
   syncLots();autoRepro();
   schedulePrune();
   // si faltan precios: pantalla de carga y se pinta todo una sola vez al final
@@ -229,7 +253,7 @@ $('paste').addEventListener('input',()=>{clearTimeout(pasteT);pasteT=setTimeout(
 function removeFromPaste(name){
   const key=name.toLowerCase();
   $('paste').value=$('paste').value.replace(/\r/g,'').split('\n').filter(line=>{
-    const row=parseLine(line);
+    const row=parseLineCached(line);
     return !(row&&!row.bad&&row.name.toLowerCase()===key);
   }).join('\n');
   syncFromPaste(false);

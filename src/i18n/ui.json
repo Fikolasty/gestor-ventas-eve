@@ -5659,5 +5659,29 @@
   "production.jobsClearFail": {
     "es": "No se pudo borrar el lote guardado; puede reaparecer al recargar.",
     "en": "The saved batch could not be deleted; it may reappear on reload."
+  },
+  "inventory.pasteReading": {
+    "es": "Reconociendo items…",
+    "en": "Recognizing items…"
+  },
+  "inventory.pasteRead": {
+    "es": "{count} item(s) leídos.",
+    "en": "{count} item(s) read."
+  },
+  "inventory.pasteReadWithUnknown": {
+    "es": "{count} item(s) leídos · {unknown} línea(s) sin reconocer.",
+    "en": "{count} item(s) read · {unknown} line(s) not recognized."
+  },
+  "inventory.pasteFallback": {
+    "es": "ESI no responde: uso el lector clásico; revisa nombres y cantidades.",
+    "en": "ESI is not responding: using the classic reader; check names and quantities."
+  },
+  "inventory.pasteUnknownTitle": {
+    "es": "Sin reconocer ({count})",
+    "en": "Not recognized ({count})"
+  },
+  "inventory.pasteUnknownMore": {
+    "es": "+{count} más",
+    "en": "+{count} more"
   }
 }

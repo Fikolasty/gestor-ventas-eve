@@ -71,3 +71,145 @@ function parsePaste(t){
   });
   const rows=[...map.values()];rows.ignored=ignored;rows.noQty=tabLines>1&&qtyLines===0;return rows;
 }
+
+// ================= Pegado «tipo Janice» =================
+// Cada línea = nombre de item validado en ESI + cantidad, en cualquier orden; lo demás se descarta.
+// El lector de arriba queda como respaldo cuando ESI no responde.
+const PASTE_NAMES=new Map(); // caché de sesión: nombre en minúsculas -> {id,name} | null (aparte de idCache, que se poda)
+const ISK_CELL=/^(\d[\d.,\s]*?)\s*ISK$/i,M3_CELL=/^(\d[\d.,\s]*?)\s*m(?:3|³)(?:\s+(\d[\d.,]*))?$/i;
+const pasteName=s=>String(s).replace(/\s+/g,' ').trim();
+const isQtyToken=t=>/^[x×]?\d[\d.,']*[x×]?$/i.test(t); // 600 · x600 · 600x
+// Valor de una celda que es solo cantidad (600, x600, 600x, (600)); null si es otra cosa.
+function cellQty(cell){
+  const t=String(cell).replace(/^\((.*)\)$/,'$1').replace(/^[x×]\s*(?=\d)|(\d)\s*[x×]$/gi,'$1').trim();
+  return isNumCell(t)?num(t):null;
+}
+// De los números que quedan fuera del nombre, el pegado a él. «1 200» es uno solo (1-3 cifras + grupos de 3).
+function nearestQty(tokens,afterName){
+  const groups=[];
+  for(const token of tokens){
+    const t=token.replace(/[x×]/gi,''),last=groups[groups.length-1];
+    if(last&&/^\d{3}$/.test(t)&&/^\d{1,3}(?: \d{3})*$/.test(last))groups[groups.length-1]=last+' '+t;
+    else groups.push(t);
+  }
+  return afterName?groups[0]:groups[groups.length-1];
+}
+function nameVariants(cell){
+  // Las marcas x se quedan pegadas a su número, sin borrarse: «X5 Enduring Stasis Webifier» es un item.
+  const tokens=pasteName(cell
+    .replace(/\(\s*(?:[x×]\s*)?(\d[\d.,' ]*?)\s*[x×]?\s*\)/gi,' $1 ') // (600)
+    .replace(/:(?=\s*[x×]?\s*\d|\s*$)/gi,' ')                         // «Nombre: 600»
+    .replace(/(^|\s)(\d[\d.,']*)\s*:/g,'$1$2 ')                       // «600: Nombre»
+    .replace(/(^|\s)([x×]) +(?=\d)/gi,'$1$2')                          // x 600
+    .replace(/(^|\s)(\d[\d.,']*) +([x×])(?=\s|$)/gi,'$1$2$3')           // 600 x
+  ).split(' ').filter(Boolean);
+  const size=tokens.length;
+  let lead=0,tail=0;
+  while(lead<size&&isQtyToken(tokens[lead]))lead++;
+  while(tail<size-lead&&isQtyToken(tokens[size-1-tail]))tail++;
+  const found=new Map();
+  const add=(name,rest)=>{
+    const key=name.toLowerCase();
+    // ESI rechaza nombres de más de 100 caracteres (y ningún item los tiene).
+    if(found.size<6&&!found.has(key)&&name.length>=2&&name.length<=100&&/[a-z]/i.test(name))found.set(key,{name,rest:rest||''});
+  };
+  const strips=n=>[1,2,n].filter((c,i,all)=>c<=n&&all.indexOf(c)===i);
+  const cut=(a,b)=>add(tokens.slice(a,size-b).join(' '),
+    b?nearestQty(tokens.slice(size-b),true):a?nearestQty(tokens.slice(0,a),false):'');
+  cut(0,0);
+  strips(tail).forEach(b=>cut(0,b));
+  strips(lead).forEach(a=>cut(a,0));
+  strips(lead).forEach(a=>strips(tail).forEach(b=>cut(a,b)));
+  // Número en medio («Platinum 13,320 Moon Materials Material»): el texto anterior a él.
+  const core=tokens.slice(lead,size-tail),mid=core.findIndex(isQtyToken);
+  if(mid>0){
+    let end=mid;while(end<core.length&&isQtyToken(core[end]))end++;
+    add(core.slice(0,mid).join(' '),nearestQty(core.slice(mid,end),true));
+  }
+  return[...found.values()].sort((a,b)=>b.name.length-a.name.length);
+}
+function pasteCandidates(line){
+  const raw=String(line).replace(/[   ]/g,' ');
+  if(!raw.trim())return null;
+  // Columnas: tabs, o 2+ espacios (mismo criterio que parseLine).
+  const cols=raw.includes('\t')?raw:(/\S {2,}\S/.test(raw)?raw.replace(/ {2,}/g,'\t'):null);
+  let cells,total=null,m3=null,cat=null,m;
+  if(cols!=null){
+    cells=cols.split('\t').map(c=>c.trim());
+    cells.forEach((c,i)=>{
+      if(i>1&&/^module$/i.test(c))cat='Module';
+      else if((m=c.match(ISK_CELL)))total=num(m[1]);
+      else if((m=c.match(M3_CELL))){m3=num(m[1]);if(m[2]&&total==null)total=num(m[2]);}
+    });
+  }else{
+    let text=raw.trim();
+    if((m=text.match(new RegExp(NUMRX+'\\s*ISK\\b','i')))){total=num(m[1]);text=cutMatch(text,m);}
+    if((m=text.match(new RegExp(NUMRX+'\\s*m(?:3|³)(?![a-z])(?:\\s+'+NUMRX+'\\s*$)?','i')))){m3=num(m[1]);if(total==null&&m[2])total=num(m[2]);text=cutMatch(text,m);}
+    cells=text.split('\t').map(c=>c.trim());
+  }
+  const at=cells.findIndex(c=>/[a-z]/i.test(c)&&!ISK_CELL.test(c)&&!M3_CELL.test(c)&&cellQty(c)==null);
+  let adj=null; // cantidad en la celda contigua al nombre
+  if(at>=0){
+    const prev=at===1?cellQty(cells[0]):null,next=cellQty(cells[at+1]||'');
+    adj=prev>0?prev:next>0?next:null;
+  }
+  return{variants:at>=0?nameVariants(cells[at]):[],cells,total,m3,cat,adj};
+}
+// post(nombres) -> respuesta de /universe/ids/. Solo pide lo que no está en caché, en lotes de 500.
+async function resolvePasteNames(names,post){
+  const out=new Map(),miss=new Map();
+  for(const raw of names){
+    const name=pasteName(raw),key=name.toLowerCase();
+    if(!key)continue;
+    if(PASTE_NAMES.has(key))out.set(key,PASTE_NAMES.get(key));
+    else if(!miss.has(key))miss.set(key,name);
+  }
+  const pending=[...miss];
+  for(let i=0;i<pending.length;i+=500){
+    const chunk=pending.slice(i,i+500),asked=new Set(chunk.map(([key])=>key));
+    const reply=await post(chunk.map(([,name])=>name));
+    const hits=new Map();
+    for(const t of (reply&&reply.inventory_types)||[]){
+      const key=pasteName(t.name).toLowerCase();
+      if(asked.has(key)&&Number.isInteger(t.id))hits.set(key,{id:t.id,name:String(t.name)});
+    }
+    for(const key of asked){const hit=hits.get(key)||null;PASTE_NAMES.set(key,hit);out.set(key,hit);}
+  }
+  if(PASTE_NAMES.size>20000){PASTE_NAMES.clear();for(const [key,hit] of out)PASTE_NAMES.set(key,hit);}
+  // resolveIds no repite la consulta al traer precios.
+  if(typeof idCache!=='undefined')for(const [key,hit] of out)if(hit)idCache[key]=hit.id;
+  return out;
+}
+// Fila de una línea: undefined = sin consultar todavía; null = ningún item.
+function pasteRow(found,lookup){
+  for(const v of found.variants){
+    const hit=lookup(v.name.toLowerCase());
+    if(hit===undefined)return undefined;
+    if(!hit)continue;
+    const own=v.rest?num(v.rest):null,qty=own>0?own:found.adj;
+    return{name:hit.name,qty:qty||1,total:found.total,m3:found.m3,qtyCol:qty!=null,cat:found.cat};
+  }
+  return null;
+}
+async function parsePasteSmart(text,post){
+  const lines=String(text).replace(/\r/g,'').split('\n').slice(0,2000)
+    .map(line=>({line,found:pasteCandidates(line)})).filter(x=>x.found);
+  let names;
+  try{names=await resolvePasteNames(lines.flatMap(x=>x.found.variants.map(v=>v.name)),post);}
+  catch(_){return{rows:parsePaste(text),unknown:[],fallback:true};}
+  const map=new Map(),unknown=[];
+  for(const {line,found} of lines){
+    const r=pasteRow(found,key=>names.get(key)||null);
+    if(!r){unknown.push(pasteName(line).slice(0,80));continue;}
+    const k=r.name.toLowerCase(),ex=map.get(k);
+    if(!ex)map.set(k,r);
+    else{ex.qty+=r.qty;if(r.total!=null)ex.total=(ex.total||0)+r.total;if(r.m3!=null)ex.m3=(ex.m3||0)+r.m3;ex.qtyCol=ex.qtyCol&&r.qtyCol;}
+  }
+  return{rows:[...map.values()],unknown,fallback:false};
+}
+// Versión síncrona para quitar un item del texto: usa la caché y, si falta, el lector clásico.
+function parseLineCached(line){
+  const found=pasteCandidates(line);
+  if(!found)return null;
+  return pasteRow(found,key=>PASTE_NAMES.get(key))||parseLine(line);
+}
