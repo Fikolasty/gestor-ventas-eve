@@ -85,14 +85,18 @@ function cellQty(cell){
   return isNumCell(t)?num(t):null;
 }
 // De los números que quedan fuera del nombre, el pegado a él. «1 200» es uno solo (1-3 cifras + grupos de 3).
-function nearestQty(tokens,afterName){
+function qtyGroups(tokens){ // [{text,size}]: size = tokens que ocupa cada cantidad
   const groups=[];
   for(const token of tokens){
     const t=token.replace(/[x×]/gi,''),last=groups[groups.length-1];
-    if(last&&/^\d{3}$/.test(t)&&/^\d{1,3}(?: \d{3})*$/.test(last))groups[groups.length-1]=last+' '+t;
-    else groups.push(t);
+    if(last&&/^\d{3}$/.test(t)&&/^\d{1,3}(?: \d{3})*$/.test(last.text)){last.text+=' '+t;last.size++;}
+    else groups.push({text:t,size:1});
   }
-  return afterName?groups[0]:groups[groups.length-1];
+  return groups;
+}
+function nearestQty(tokens,afterName){
+  const groups=qtyGroups(tokens);
+  return (afterName?groups[0]:groups[groups.length-1]).text;
 }
 function nameVariants(cell){
   // Las marcas x se quedan pegadas a su número, sin borrarse: «X5 Enduring Stasis Webifier» es un item.
@@ -113,13 +117,19 @@ function nameVariants(cell){
     // ESI rechaza nombres de más de 100 caracteres (y ningún item los tiene).
     if(found.size<6&&!found.has(key)&&name.length>=2&&name.length<=100&&/[a-z]/i.test(name))found.set(key,{name,rest:rest||''});
   };
-  const strips=n=>[1,2,n].filter((c,i,all)=>c<=n&&all.indexOf(c)===i);
+  // Cortes: primero en cada límite entre cantidades agrupadas («400 | 1 200 000»), luego 1, 2 o todos los tokens.
+  const strips=(run,fromEnd)=>{
+    let acc=0;const n=run.length,groups=qtyGroups(run);
+    const bounds=(fromEnd?groups.reverse():groups).map(g=>acc+=g.size);
+    return[...bounds,1,2,n].filter((c,i,all)=>c<=n&&all.indexOf(c)===i);
+  };
+  const leadCuts=strips(tokens.slice(0,lead),false),tailCuts=strips(tokens.slice(size-tail),true);
   const cut=(a,b)=>add(tokens.slice(a,size-b).join(' '),
     b?nearestQty(tokens.slice(size-b),true):a?nearestQty(tokens.slice(0,a),false):'');
   cut(0,0);
-  strips(tail).forEach(b=>cut(0,b));
-  strips(lead).forEach(a=>cut(a,0));
-  strips(lead).forEach(a=>strips(tail).forEach(b=>cut(a,b)));
+  tailCuts.forEach(b=>cut(0,b));
+  leadCuts.forEach(a=>cut(a,0));
+  leadCuts.forEach(a=>tailCuts.forEach(b=>cut(a,b)));
   // Número en medio («Platinum 13,320 Moon Materials Material»): el texto anterior a él.
   const core=tokens.slice(lead,size-tail),mid=core.findIndex(isQtyToken);
   if(mid>0){

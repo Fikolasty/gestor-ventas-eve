@@ -15,8 +15,17 @@ const ESI_NETWORK_LIMIT=12;
 let esiNetworkActive=0;
 const esiNetworkQueue=[];
 async function esiNetworkFetch(url,opt){
+  const signal=opt&&opt.signal;
   if(esiNetworkActive>=ESI_NETWORK_LIMIT)
-    await new Promise(resolve=>esiNetworkQueue.push(resolve));
+    await new Promise((resolve,reject)=>{
+      // An abort while waiting withdraws the turn: no permit is taken, so none is released.
+      const fail=()=>reject(signal.reason||new Error('aborted'));
+      if(signal&&signal.aborted)return fail();
+      const turn=()=>{if(signal)signal.removeEventListener('abort',drop);resolve();};
+      const drop=()=>{const i=esiNetworkQueue.indexOf(turn);if(i>=0)esiNetworkQueue.splice(i,1);fail();};
+      esiNetworkQueue.push(turn);
+      if(signal)signal.addEventListener('abort',drop,{once:true});
+    });
   else esiNetworkActive++;
   try{return await fetch(url,opt);}
   finally{

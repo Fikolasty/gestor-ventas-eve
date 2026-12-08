@@ -84,6 +84,16 @@ test('7. nombres que terminan en número',async()=>{
   await nameQty('Navy Cap Booster 400 200','Navy Cap Booster 400',200);
 });
 
+test('7a. cantidad agrupada pegada a un nombre que termina en número',async()=>{
+  await nameQty('Navy Cap Booster 400 1 200 000','Navy Cap Booster 400',1200000);
+  await nameQty('1 200 000 Navy Cap Booster 400','Navy Cap Booster 400',1200000);
+  const name='X5 Enduring Stasis Webifier';
+  for(const text of ['1 200 000 '+name,name+' 1 200 000']){
+    const out=await load([name]).parse(text);
+    assert.deepEqual(out.rows.map(r=>[r.name,r.qty]),[[name,1200000]],text);
+  }
+});
+
 test('7b. un nombre que empieza como una marca de cantidad se conserva',async()=>{
   const name='X5 Enduring Stasis Webifier';
   for(const [text,qty] of [[name,1],[name+' x10',10],['10 '+name,10],['10 x '+name,10],[name+'\t3',3]]){
@@ -201,6 +211,32 @@ test('13c. sin respuesta en 6 s: se aborta y cae al respaldo',async()=>{
   const post=loadPost((url,opt)=>new Promise((_,reject)=>opt.signal.addEventListener('abort',()=>reject(new Error('aborted')))),timers);
   await assert.rejects(post(['Tritanium']),/aborted/);
   assert.deepEqual([...timers],[6000]);
+});
+
+test('13d. con las 12 plazas ESI ocupadas todo el timeout, el pegado cae al respaldo sin esperar turno',async()=>{
+  const timers=[];timers.fire=true;
+  let started=0;
+  const held=[];
+  const fetch=(url,opt)=>{started++;return new Promise(resolve=>held.push(resolve));};
+  const source=read('src/js/services/esi.js');
+  const context=vm.createContext({fetch,AbortController,clearTimeout,
+    setTimeout:(fn,ms)=>{timers.push(ms);return setTimeout(fn,timers.fire?0:ms);}});
+  vm.runInContext(source.slice(0,source.indexOf('async function resolveIds'))+
+    '\n;this.post=postTypeNames;this.net=esiNetworkFetch;this.state=()=>[esiNetworkActive,esiNetworkQueue.length];',context);
+  const busy=Array.from({length:12},()=>context.net('/busy'));
+  assert.equal(started,12);
+  const {api}=load();
+  let stuck;
+  const out=await Promise.race([api.parsePasteSmart('Tritanium 5',context.post),
+    new Promise((_,reject)=>{stuck=setTimeout(()=>reject(new Error('sigue esperando turno tras el timeout')),2000);})]);
+  clearTimeout(stuck);
+  assert.equal(out.fallback,true);
+  assert.equal(started,12,'el turno cancelado no llega a iniciar un fetch');
+  assert.deepEqual(plain(context.state()),[12,0]);
+  held.forEach(resolve=>resolve(reply(200)));
+  await Promise.all(busy);
+  assert.equal(started,12);
+  assert.deepEqual(plain(context.state()),[0,0]);
 });
 
 test('quitar un item usa el nombre reconocido y, sin caché, el lector clásico',async()=>{
