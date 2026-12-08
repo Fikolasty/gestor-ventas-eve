@@ -267,6 +267,30 @@ class ProductionTests(unittest.TestCase):
   self.p.wait_for_function('()=>document.querySelector(".fp-verdict-banner")?.dataset.tone==="win"')
   self.assertEqual(self.p.locator('[data-option][data-best]').get_attribute('data-option'),'make')
   self.assertIn('fp-blue',self.p.locator('[data-result="profit"] .fp-fig').get_attribute('class'))
+ # FB-RESULT-01 P1: confirming an amount or emptying «Mi precio» never swallows the first click nor drops the focus.
+ def test_result_first_click_after_commit(self):
+  self.show();self.fixture();self.set_pref('HY-RWO')
+  self.p.evaluate('()=>ProductionUI.setTab("result")')
+  self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234&&document.querySelectorAll("[data-result-where]").length===2')
+  focused='s=>document.activeElement?.matches(s)'
+  amount='[data-paid-id="9848"] [data-paid-amount]'
+  self.p.locator(amount).fill('37.77')
+  self.p.locator('[data-result-where="jita"]').click()
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===37.77',arg=RESULT_KEY,timeout=5000)
+  self.p.wait_for_function('()=>document.querySelector(\'[data-result-where="jita"]\')?.getAttribute("aria-pressed")==="true"',timeout=5000)
+  self.p.wait_for_function(focused,arg='[data-result-where="jita"]',timeout=5000)
+  # Emptying «Mi precio» and pressing the system price: one click selects it.
+  self.p.locator('[data-result-price="mine"]').click()
+  self.p.locator('[data-result-mine]').press_sequentially('5')
+  self.p.locator('[data-result-mine]').fill('')
+  self.p.locator('[data-result-price="system"]').click()
+  self.p.wait_for_function('()=>document.querySelector(\'[data-result-price="system"]\')?.getAttribute("aria-pressed")==="true"',timeout=5000)
+  self.p.wait_for_function(focused,arg='[data-result-price="system"]',timeout=5000)
+  # Keyboard: confirming with Tab leaves the focus on the next control, not on the page body.
+  self.p.locator(amount).fill('12')
+  self.p.locator(amount).press('Tab')
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===12',arg=RESULT_KEY,timeout=5000)
+  self.p.wait_for_function('()=>document.activeElement!==document.body&&document.querySelector("#fp-result").contains(document.activeElement)',timeout=5000)
  # FB-SPLIT-01 P2: an old consent draft never overwrites the saved split; an invalid split leaves nothing copyable.
  def test_p2_draft_and_invalid_split(self):
   self.p.evaluate('''()=>{localStorage.setItem('mm.production.plan.v1',JSON.stringify({v:1,split:[12,9,11]}));

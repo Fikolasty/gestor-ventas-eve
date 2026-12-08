@@ -665,6 +665,7 @@ const ProductionUI=(()=>{
  });
  syncJobs();
  function render(){
+  renderLater=false;
   lang=S.lang==='en'?'en':'es';
   setSplit(state.split);
   // Read the native disclosure before replacing its DOM; user choice wins.
@@ -760,13 +761,28 @@ const ProductionUI=(()=>{
   const start=field.selectionStart;
   if(start===field.selectionEnd&&field.value[start-1]===',')field.setSelectionRange(start-2,start);
  });
+ // FB-RESULT-01: a repaint while the focus moves or the pointer is pressed would replace the control being reached,
+ // so Result's confirmations repaint once that interaction ends and the focus returns to the same control.
+ let pointerHeld=false,renderLater=false;
+ const focusPath=el=>{const parts=[];for(;el&&el!==root;el=el.parentElement)parts.unshift(`${el.tagName.toLowerCase()}:nth-child(${[...el.parentElement.children].indexOf(el)+1})`);return ':scope>'+parts.join('>');};
+ function flushRender(){
+  if(!renderLater)return;
+  const active=root.contains(document.activeElement)?document.activeElement:null;
+  const path=active&&!active.matches('input,select,textarea')?focusPath(active):null;
+  render();
+  if(path&&!root.contains(document.activeElement))root.querySelector(path)?.focus({preventScroll:true});
+ }
+ function renderAfterFocus(){renderLater=true;if(!pointerHeld)setTimeout(flushRender);}
+ document.addEventListener('pointerdown',()=>{pointerHeld=true;},true);
+ // The click follows pointerup in the same task: a click handler that repaints first leaves nothing to flush.
+ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{pointerHeld=false;if(renderLater)setTimeout(flushRender);},true);
  root.addEventListener('focusout',e=>{
   const field=e.target;
   // Chrome will not fire change again for a draft it already reported during a repaint: confirm it here.
   if(iskDrafts.has(field)&&!repainting){field.dispatchEvent(new Event('change',{bubbles:true}));return;}
   // An empty "My price" goes back to the automatic Jita price once the field is left.
   if(field.hasAttribute('data-result-mine')&&!repainting){
-   if(result.mine==null&&result.price==='mine'){result.price='jita';saveResult();render();}
+   if(result.mine==null&&result.price==='mine'){result.price='jita';saveResult();renderAfterFocus();}
    else field.value=result.mine==null?'':num(result.mine);
    field.setCustomValidity('');return;
   }
@@ -832,7 +848,7 @@ const ProductionUI=(()=>{
   field.setCustomValidity('');
   const entry=result.materials[id]??(result.materials[id]={origin:'order'});
   if(amount==null)delete entry.paid;else entry.paid=amount;
-  saveResult();render();
+  saveResult();renderAfterFocus();
  });
  function setTab(tab,writeRoute=true){
   if(!Object.hasOwn(productionRoutes,tab))return;
