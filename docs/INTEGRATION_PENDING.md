@@ -311,3 +311,13 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 2 `src/styles/50-navigation.css:252`: Con Producción activa, al pasar el puntero sobre «Fuel Blocks», la regla de hover gana por especificidad y sustituye el fondo azul aprobado por --void. Ocurre en ambos temas.
 - [P2] ronda 2 `src/js/ui/settings.js:107`: Si el foco está en «Fuel Blocks» tras pulsar Flecha abajo, redimensionar la ventana oculta el botón enfocado y deja el foco en el documento. Se pierde el punto de retorno al disparador.
 - [P3] ronda 2 `src/js/ui/production.js:300`: Con 58 unidades de 100, la barra ocupa el 58 %, pero su etiqueta accesible anuncia «Tienes 57 %». La comprobación focal confirmó que Math.floor redondea hacia abajo el error de coma flotante.
+
+## Cadena de agentes · inventario-pegado-inteligente-tipo-janic
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/inventory/parser.js:124`: La variante con cantidad intermedia se corta en el primer token numérico. Para `Navy Cap Booster 400 10 Capacitor Booster Charge` se consulta `Navy Cap Booster` y se omite `Navy Cap Booster 400`, por lo que se pierde la fila.
+- [P2] ronda 1 `src/js/inventory/parser.js:135`: Sin tabuladores, un doble espacio dentro del nombre se interpreta como un límite de columna. `navy  cap booster 400 2` solo consulta `navy` y termina sin reconocer. La prueba de espacios dobles conserva un tabulador y evita esa ruta.
+- [P2] ronda 1 `src/script.js:250`: `pasteSeq` se incrementa cuando empieza el análisis diferido, 500 ms después de `input`. Si la consulta anterior termina en ese intervalo, publica sus items y su estado aunque el textarea ya contenga el pegado nuevo.
+- [P2] ronda 1 `src/script.js:256`: Al quitar un item leído en modo de respaldo, la caché inteligente puede devolver un nombre distinto del que figura en el listado. Si ya se cacheó `Navy Cap Booster 400` y luego falla ESI para otro nombre del lote, el lector clásico interpreta `Navy Cap Booster 400` seguido de un tab como `Navy Cap Booster`, pero la acción de quitar compara contra el nombre completo y deja la línea intacta.
+- [P2] ronda 1 `src/script.js:142`: Si ESI falla y el lector clásico devuelve cero filas, la condición `pasteNote.count` impide mostrar el aviso de respaldo. El usuario recibe el error de formato y no sabe que se usó el lector clásico.
+- [P2] ronda 1 `src/styles/40-sales-ui.css:911`: El estado «No reconocí ningún item» conserva el ámbar de `.status.err` en Dark. En Light con Tasación, la regla de tema para `.paste .status` impone `#292723`. El diseño pide rojo para este estado en ambos temas.
