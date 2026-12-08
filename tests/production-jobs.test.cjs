@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const jobs=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+read('src/js/ui/production-jobs.js')+
- '\n({jobsBatchFrom,readJobsBatch,mutateJobsBatch,jobsView,jobsPage,jobsSource,readProductionPlan,productionSplitValid,resizeSplit,productionSplitPills,jobsBatchProgress,PRODUCTION_JOBS_KEY,PRODUCTION_PLAN_KEY,recipes:FUEL_RECIPES})');
+ '\n({jobsBatchFrom,readJobsBatch,mutateJobsBatch,jobsView,jobsSource,readProductionPlan,productionSplitValid,jobsBatchProgress,PRODUCTION_JOBS_KEY,PRODUCTION_PLAN_KEY,recipes:FUEL_RECIPES})');
 // Values built inside the vm belong to another realm: compare them as plain JSON.
 const plain=value=>JSON.parse(JSON.stringify(value));
 const T0=1_700_000_000_000,PER=3600;
@@ -103,47 +103,26 @@ test('a v:2 batch queues each character on its own 11 slots',()=>{
  assert.equal(jobs.jobsView(read.batch,T0+PER*1000).list[11].status,'active');
  const marked=jobs.mutateJobsBatch(JSON.stringify(v2()),'lot-x',{mark:12,value:'done'});
  assert.equal(marked.next.v,2);assert.deepEqual(plain(marked.next.split),[12,1]);
- const bad=[v2({split:[12,2]}),v2({jobs:100,split:Array(100).fill(1)}),v2({split:[13,0]}),v2({split:[12.5,.5]}),v2({split:'13'}),v2({split:[]}),v2({split:null}),
+ const bad=[v2({split:[12,2]}),v2({split:[13,0]}),v2({split:[12.5,.5]}),v2({split:'13'}),v2({split:[]}),v2({split:null}),
   v2({slots:2,split:undefined}),{...v2(),v:3}];
  for(const value of bad)assert.deepEqual(plain(jobs.readJobsBatch(JSON.stringify(value))),{unreadable:true},JSON.stringify(value));
  assert.equal(jobs.readJobsBatch(JSON.stringify(v2({jobs:6,split:[1,1,1,1,1,1]}))).batch.split.length,6);
 });
-test('the plan split is read defensively and falls back to [10]',()=>{
+// FB-PLAN-03: the plan is read per character (tests/production-groups.test.cjs covers the migration); a bad text gives Main.
+test('the plan key keeps its name and an unreadable plan gives one default character',()=>{
  assert.equal(jobs.PRODUCTION_PLAN_KEY,'mm.production.plan.v1');
- assert.deepEqual(plain(jobs.readProductionPlan(JSON.stringify({v:1,split:[10,9,11]}))),[10,9,11]);
- assert.deepEqual(plain(jobs.readProductionPlan(JSON.stringify({v:1,split:[1,1,1,1,1,1]}))),[1,1,1,1,1,1]);
- for(const text of [null,'','{','null','[]','7',JSON.stringify({v:2,split:[3]}),JSON.stringify({v:1}),JSON.stringify({v:1,split:[]}),
-  JSON.stringify({v:1,split:[0]}),JSON.stringify({v:1,split:[1.5]}),JSON.stringify({v:1,split:['3']}),JSON.stringify({v:1,split:Array(100).fill(1)}),
-  JSON.stringify({v:1,split:[5000,5001]}),JSON.stringify({v:1,split:{0:3}})])
-  assert.deepEqual(plain(jobs.readProductionPlan(text)),[10],String(text));
+ assert.deepEqual(plain(jobs.readProductionPlan(JSON.stringify({v:1,split:[10,9,11]}))).map(c=>c.jobs),[10,9,11]);
+ for(const text of [null,'','{','null','[]','7',JSON.stringify({v:1}),JSON.stringify({v:1,split:[]}),JSON.stringify({v:1,split:[0]}),JSON.stringify({v:1,split:{0:3}})])
+  assert.deepEqual(plain(jobs.readProductionPlan(text)),[{jobs:10,runs:200,me:10,te:20}],String(text));
 });
 
-// FB-PLAN-02: the cap of 6 characters was a mistake of the brief; 99 only guards the input.
-test('the split takes up to 99 characters and nothing else changes',()=>{
- for(const split of [Array(20).fill(10),Array(7).fill(1),Array(99).fill(1)])assert.equal(jobs.productionSplitValid(split),true,String(split.length));
- for(const split of [Array(100).fill(1),[],[0],[1.5],['3'],[5000,5001]])assert.equal(jobs.productionSplitValid(split),false,JSON.stringify(split).slice(0,60));
+// FB-PLAN-03: no cap on characters; only whole counts ≥1 and the 10000-job total bound the split.
+test('the split takes any number of characters and nothing else changes',()=>{
+ for(const split of [Array(20).fill(10),Array(7).fill(1),Array(100).fill(1),Array(909).fill(11)])assert.equal(jobs.productionSplitValid(split),true,String(split.length));
+ for(const split of [[],[0],[1.5],['3'],[5000,5001],Array(910).fill(11)])assert.equal(jobs.productionSplitValid(split),false,JSON.stringify(split).slice(0,60));
  const twenty=Array(20).fill(10);
- assert.deepEqual(plain(jobs.readProductionPlan(JSON.stringify({v:1,split:twenty}))),twenty);
  assert.equal(jobs.readJobsBatch(JSON.stringify(v2({jobs:200,split:twenty}))).batch.split.length,20);
-});
-test('changing the number of characters keeps their values; new ones copy the last',()=>{
- assert.deepEqual(plain(jobs.resizeSplit([10,9,11],5)),[10,9,11,11,11]);
- assert.deepEqual(plain(jobs.resizeSplit([10,9,11,11,11],2)),[10,9]);
- assert.deepEqual(plain(jobs.resizeSplit([10,NaN],3).slice(2)),[1]);
- assert.deepEqual(plain(jobs.resizeSplit([4,0],3).slice(2)),[1]);
-});
-test('pills: one per character up to 12, then equal neighbours are grouped and the rest counted',()=>{
- const pills=split=>plain(jobs.productionSplitPills(split));
- assert.deepEqual(pills([10,10,11]),[{from:1,to:1,value:10},{from:2,to:2,value:10},{from:3,to:3,value:11}]);
- assert.equal(pills(Array(12).fill(10)).length,12);
- assert.deepEqual(pills(Array(20).fill(10)),[{from:1,to:20,value:10}]);
- const alternate=pills(Array.from({length:20},(_,i)=>i%2?9:10));
- assert.equal(alternate.length,12);
- assert.deepEqual(alternate[10],{from:11,to:11,value:10});
- assert.deepEqual(alternate[11],{more:9});
- assert.deepEqual(pills([...Array(6).fill(10),...Array(7).fill(9)]),[{from:1,to:6,value:10},{from:7,to:13,value:9}]);
- // An unfinished draft never joins a valid group.
- assert.deepEqual(pills([...Array(12).fill(10),NaN]),[{from:1,to:12,value:10},{from:13,to:13,value:null}]);
+ assert.equal(jobs.readJobsBatch(JSON.stringify(v2({jobs:100,split:Array(100).fill(1)}))).batch.split.length,100);
 });
 test('the progress of a started batch follows the same calendar as its list, v:1 and v:2',()=>{
  const progress=(b,now)=>plain(jobs.jobsBatchProgress(b,now));
@@ -227,17 +206,6 @@ test('what the tab trusts: storage, plus whatever it could not save or delete',(
  // Storage that cannot even be read (undefined) leaves the memory copy in charge.
  assert.deepEqual(read(undefined,{batch:memory,unsaved:'new',closedId:null}),{batch:memory});
  assert.deepEqual(read(undefined,{batch:null,unsaved:null,closedId:null}),{batch:null});
-});
-
-test('pages of 11: 13 jobs give two pages and the page index is clamped',()=>{
- const list=Array.from({length:13},(_,i)=>i);
- assert.deepEqual(plain(jobs.jobsPage(list,0)),{items:list.slice(0,11),page:0,pages:2});
- assert.deepEqual(plain(jobs.jobsPage(list,1)),{items:[11,12],page:1,pages:2});
- assert.equal(jobs.jobsPage(list,7).page,1);
- assert.equal(jobs.jobsPage(list,-3).page,0);
- assert.deepEqual(plain(jobs.jobsPage([],0)),{items:[],page:0,pages:1});
- assert.equal(jobs.jobsPage(Array(11).fill(0),0).pages,1);
- assert.equal(jobs.jobsPage(Array(10000).fill(0),0).pages,910);
 });
 
 test('the module is bundled right before the Production UI and never touches storage or the DOM',()=>{

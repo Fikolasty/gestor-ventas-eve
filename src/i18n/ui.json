@@ -3119,10 +3119,6 @@
     "es": "Trabajos simultáneos",
     "en": "Concurrent jobs"
   },
-  "production.available": {
-    "es": "Runs disponibles por copia",
-    "en": "Runs available per copy"
-  },
   "production.profile": {
     "es": "Perfil de fabricación",
     "en": "Manufacturing profile"
@@ -3130,10 +3126,6 @@
   "production.profileValue": {
     "es": "Estación · sin bonos de estructura ni rigs",
     "en": "Station · no structure or rig bonuses"
-  },
-  "production.profileNote": {
-    "es": "Un blueprint por trabajo. Habilidades manuales; puedes sincronizarlas desde tu sesión ESI.",
-    "en": "One blueprint per job. Manual skills; you can sync them from your ESI session."
   },
   "production.blocks": {
     "es": "Fuel Blocks",
@@ -3154,10 +3146,6 @@
   "production.volume": {
     "es": "Volumen del producto",
     "en": "Product volume"
-  },
-  "production.timeNote": {
-    "es": "Los personajes trabajan en paralelo: el que tiene más tandas marca la duración. Todos los cálculos usan el total de trabajos.",
-    "en": "Characters work in parallel: the one with the most waves sets the duration. All figures use the total job count."
   },
   "production.next": {
     "es": "Revisar materiales",
@@ -3628,8 +3616,8 @@
     "en": "Industry index %"
   },
   "production.facilityTax": {
-    "es": "Tasa de instalación %",
-    "en": "Facility tax %"
+    "es": "Impuesto %",
+    "en": "Tax %"
   },
   "production.sccTax": {
     "es": "SCC industrial %",
@@ -3662,10 +3650,6 @@
   "production.advancedGroup": {
     "es": "Perfil industrial y logística",
     "en": "Industry profile and logistics"
-  },
-  "production.installHint": {
-    "es": "Deja vacío para calcular con precios ajustados CCP e índice. Un importe manual sustituye la estimación del lote.",
-    "en": "Leave blank to calculate from CCP adjusted prices and index. A manual amount replaces the batch estimate."
   },
   "production.scope": {
     "es": "Materiales comprados en Jita; venta y comparación del Fuel en Jita. Introduce cada traslado real una sola vez.",
@@ -3798,14 +3782,6 @@
   "production.labelEnUs": {
     "es": "es-ES",
     "en": "en-US"
-  },
-  "production.labelOriginalBpo": {
-    "es": "Original (BPO)",
-    "en": "Original (BPO)"
-  },
-  "production.labelCopyBpc": {
-    "es": "Copia (BPC)",
-    "en": "Copy (BPC)"
   },
   "production.labelCopy": {
     "es": "Copiar ",
@@ -4127,7 +4103,10 @@
     "es": "Minería",
     "en": "Mining"
   },
-  "lunar.label2": {"es": "Primera Operación", "en": "First Operation"},
+  "lunar.label2": {
+    "es": "Primera Operación",
+    "en": "First Operation"
+  },
   "lunar.label3": {
     "es": "Escenario",
     "en": "Scenario"
@@ -4140,11 +4119,26 @@
     "es": "Fittings & Inversión",
     "en": "Fittings & Investment"
   },
-  "lunar.fittingsTitle": {"es":"FITTINGS &","en":"FITTINGS &"},
-  "lunar.fittingsAccent": {"es":"INVERSIÓN","en":"INVESTMENT"},
-  "lunar.label6": {"es": "¿CÓMO MINAR EN", "en": "HOW TO MINE IN"},
-  "lunar.titleSecond": {"es": "NULLSEC?", "en": "NULLSEC?"},
-  "lunar.label7": {"es": "Prepara tu Operación", "en": "Prepare Your Operation"},
+  "lunar.fittingsTitle": {
+    "es": "FITTINGS &",
+    "en": "FITTINGS &"
+  },
+  "lunar.fittingsAccent": {
+    "es": "INVERSIÓN",
+    "en": "INVESTMENT"
+  },
+  "lunar.label6": {
+    "es": "¿CÓMO MINAR EN",
+    "en": "HOW TO MINE IN"
+  },
+  "lunar.titleSecond": {
+    "es": "NULLSEC?",
+    "en": "NULLSEC?"
+  },
+  "lunar.label7": {
+    "es": "Prepara tu Operación",
+    "en": "Prepare Your Operation"
+  },
   "lunar.label8": {
     "es": "Camino a la Luna",
     "en": "Getting to the Moon"
@@ -4185,7 +4179,10 @@
     "es": "Confirmación de fractura",
     "en": "Fracture confirmation"
   },
-  "lunar.operationIntro": {"es": "En nullsec, la operación empieza antes de salir de la estación. Elige qué vas a minar, revisa el fitting y decide cómo vas a mover la carga. Si minas solo, planea dónde descargar y cuánto te tomará volver al belt. Si vas con varias cuentas o con tu corp, coordina el traslado y confirma qué nave dará boost y compresión en el sitio. Más abajo verás cómo prepararte para una luna de alianza, qué equipo usar para evitar el residuo en una R64 y cómo regresar a HY-RWO para cotizar el reproceso.", "en": "In nullsec, the operation starts before you undock. Choose what to mine, check your fitting, and plan how to move the haul. If you mine solo, decide where to unload and how long it will take to return to the belt. If you fly with multiple accounts or with your corp, coordinate travel and confirm which ship will provide boosts and on-site compression. Below, you will learn how to prepare for an alliance moon, which equipment avoids residue on an R64, and how to return to HY-RWO for a reprocessing quote."},
+  "lunar.operationIntro": {
+    "es": "En nullsec, la operación empieza antes de salir de la estación. Elige qué vas a minar, revisa el fitting y decide cómo vas a mover la carga. Si minas solo, planea dónde descargar y cuánto te tomará volver al belt. Si vas con varias cuentas o con tu corp, coordina el traslado y confirma qué nave dará boost y compresión en el sitio. Más abajo verás cómo prepararte para una luna de alianza, qué equipo usar para evitar el residuo en una R64 y cómo regresar a HY-RWO para cotizar el reproceso.",
+    "en": "In nullsec, the operation starts before you undock. Choose what to mine, check your fitting, and plan how to move the haul. If you mine solo, decide where to unload and how long it will take to return to the belt. If you fly with multiple accounts or with your corp, coordinate travel and confirm which ship will provide boosts and on-site compression. Below, you will learn how to prepare for an alliance moon, which equipment avoids residue on an R64, and how to return to HY-RWO for a reprocessing quote."
+  },
   "lunar.paragraph0": {
     "es": "Si quieres empezar a minar en barcaza desde el primer día, activa Omega y canjea el <strong>Mining Barge Operations Expert System</strong> en el piloto que va a minar. Te presta habilidades durante siete días. Pon en cola las habilidades permanentes desde el primer día.",
     "en": "To start barge mining on day one, activate Omega and redeem the <strong>Mining Barge Operations Expert System</strong> on your miner. It lends you skills for seven days. Queue the permanent skills on day one."
@@ -4214,7 +4211,10 @@
     "es": "El Modulated Strip Miner II puede generar residuo incluso sin cristal. Para esta operación, equipa Strip Miner I u ORE Strip Miner y comprueba los drones antes de activarlos.",
     "en": "A Modulated Strip Miner II can generate residue even without a crystal. Use Strip Miner I or ORE Strip Miner for this operation and check your mining drones before activating them."
   },
-  "lunar.paragraph7": {"es": "Al terminar la sesión, coordina el regreso con la flota. Si comprimiste con la Rorqual, ya llevas el mineral listo para trasladar. En HY-RWO, pide una cotización de reproceso antes de comparar rutas de venta. El domingo se cobra un 25% solo sobre el mineral extraído de lunas de alianza. Las lunas de corporación y los demás materiales de minería quedan exentos.", "en": "At the end of the session, coordinate your return with the fleet. If you compressed with the Rorqual, the ore is ready to haul. In HY-RWO, request a reprocessing quote before comparing sales routes. On Sunday, a 25% tax applies only to ore mined from alliance moons. Corporation moons and other mining materials are exempt."},
+  "lunar.paragraph7": {
+    "es": "Al terminar la sesión, coordina el regreso con la flota. Si comprimiste con la Rorqual, ya llevas el mineral listo para trasladar. En HY-RWO, pide una cotización de reproceso antes de comparar rutas de venta. El domingo se cobra un 25% solo sobre el mineral extraído de lunas de alianza. Las lunas de corporación y los demás materiales de minería quedan exentos.",
+    "en": "At the end of the session, coordinate your return with the fleet. If you compressed with the Rorqual, the ore is ready to haul. In HY-RWO, request a reprocessing quote before comparing sales routes. On Sunday, a 25% tax applies only to ore mined from alliance moons. Corporation moons and other mining materials are exempt."
+  },
   "lunar.copied": {
     "es": "Fitting copiado",
     "en": "Fit copied"
@@ -4231,19 +4231,58 @@
     "es": "RENDIMIENTO",
     "en": "YIELD"
   },
-  "lunar.scenarioRead": {"es": "Entiende tu Escenario", "en": "Understand Your Scenario"},
-  "lunar.scenarioReadFirst": {"es": "En las flotas de Nullsec es habitual viajar por jump o bridge. En la luna, la Rorqual da boost y comprime el mineral en el sitio. Si eliges ese apoyo, el tiempo muerto por descarga queda en cero.", "en": "Nullsec fleets often travel by jump or bridge. At the moon, the Rorqual boosts the fleet and compresses ore on grid. With that support selected, unloading downtime is zero."},
-  "lunar.noUnloadWithCompression": {"es":"Compresión en el sitio","en":"On-grid compression"},
-  "lunar.scenarioReadSecond": {"es": "Si minas por tu cuenta y necesitas descargar, cuenta la ida, la descarga y el regreso a la roca. El resultado estima cuánto recoges durante una hora de minería. El viaje de la flota, el reproceso y el impuesto lunar se consideran aparte.", "en": "If you mine solo and need to unload, include the trip out, unloading, and the return to the rock. The result estimates what you collect in an hour of mining. Fleet travel, reprocessing, and moon tax are accounted for separately."},
-  "lunar.scenarioConfigure": {"es": "Elige las condiciones que quieres probar. Jita Buy es el precio por unidad al vender al instante. Jita Sell es el precio por unidad de las órdenes de venta. El resultado se actualiza con cada cambio.", "en": "Choose the conditions you want to try. Jita Buy is the unit price when selling immediately. Jita Sell is the unit price of sell orders. The result updates with each change."},
-  "lunar.scenarioBoostHelp": {"es": "Bonificaciones al Máximo", "en": "Maximum Boosts"},
-  "lunar.resetScenario": {"es": "Restablecer", "en": "Reset"},
-  "lunar.boostPrefix": {"es":"Con apoyo de flota, la estimación usa","en":"With fleet support, the estimate uses"},
-  "lunar.boostMax": {"es": "{ship} al máximo", "en": "{ship} at maximum"},
-  "lunar.boost.cycle": {"es": "Ciclo", "en": "Cycle"},
-  "lunar.boost.critical": {"es": "Probabilidad de crítico", "en": "Critical chance"},
-  "lunar.boost.residue": {"es": "Residuo", "en": "Residue"},
-  "lunar.boostDrones": {"es": "Los drones no reciben el boost.", "en": "Drones do not receive boosts."},
+  "lunar.scenarioRead": {
+    "es": "Entiende tu Escenario",
+    "en": "Understand Your Scenario"
+  },
+  "lunar.scenarioReadFirst": {
+    "es": "En las flotas de Nullsec es habitual viajar por jump o bridge. En la luna, la Rorqual da boost y comprime el mineral en el sitio. Si eliges ese apoyo, el tiempo muerto por descarga queda en cero.",
+    "en": "Nullsec fleets often travel by jump or bridge. At the moon, the Rorqual boosts the fleet and compresses ore on grid. With that support selected, unloading downtime is zero."
+  },
+  "lunar.noUnloadWithCompression": {
+    "es": "Compresión en el sitio",
+    "en": "On-grid compression"
+  },
+  "lunar.scenarioReadSecond": {
+    "es": "Si minas por tu cuenta y necesitas descargar, cuenta la ida, la descarga y el regreso a la roca. El resultado estima cuánto recoges durante una hora de minería. El viaje de la flota, el reproceso y el impuesto lunar se consideran aparte.",
+    "en": "If you mine solo and need to unload, include the trip out, unloading, and the return to the rock. The result estimates what you collect in an hour of mining. Fleet travel, reprocessing, and moon tax are accounted for separately."
+  },
+  "lunar.scenarioConfigure": {
+    "es": "Elige las condiciones que quieres probar. Jita Buy es el precio por unidad al vender al instante. Jita Sell es el precio por unidad de las órdenes de venta. El resultado se actualiza con cada cambio.",
+    "en": "Choose the conditions you want to try. Jita Buy is the unit price when selling immediately. Jita Sell is the unit price of sell orders. The result updates with each change."
+  },
+  "lunar.scenarioBoostHelp": {
+    "es": "Bonificaciones al Máximo",
+    "en": "Maximum Boosts"
+  },
+  "lunar.resetScenario": {
+    "es": "Restablecer",
+    "en": "Reset"
+  },
+  "lunar.boostPrefix": {
+    "es": "Con apoyo de flota, la estimación usa",
+    "en": "With fleet support, the estimate uses"
+  },
+  "lunar.boostMax": {
+    "es": "{ship} al máximo",
+    "en": "{ship} at maximum"
+  },
+  "lunar.boost.cycle": {
+    "es": "Ciclo",
+    "en": "Cycle"
+  },
+  "lunar.boost.critical": {
+    "es": "Probabilidad de crítico",
+    "en": "Critical chance"
+  },
+  "lunar.boost.residue": {
+    "es": "Residuo",
+    "en": "Residue"
+  },
+  "lunar.boostDrones": {
+    "es": "Los drones no reciben el boost.",
+    "en": "Drones do not receive boosts."
+  },
   "lunar.session": {
     "es": "Configura tu Sesión",
     "en": "Configure Your Session"
@@ -4412,66 +4451,246 @@
     "es": "Compara cuánto rinde cada fitting y cuánto cuesta montarlo. Cuando elijas uno, revisa qué habilidades entrenar para usarlo.",
     "en": "Compare how much each fit yields and what it costs. Once you choose one, see what skills to train."
   },
-  "lunar.trainingTitle": {"es":"Ruta de Entrenamiento","en":"Training Path"},
-  "lunar.trainingTab": {"es":"Entrenamiento","en":"Training"},
-  "lunar.trainingIntro": {"es":"El tiempo es acumulado desde un personaje nuevo. Cambia los atributos para estimar cuánto tardarías.","en":"Times are cumulative from a fresh character. Change the attributes to estimate how long training would take."},
-  "lunar.trainingAttributes": {"es":"Atributos de Entrenamiento","en":"Training Attributes"},
-  "lunar.trainingExport": {"es":"Plan Completo para EVE","en":"Full EVE Plan"},
-  "lunar.trainingBooks": {"es":"Coste de los Libros","en":"Skillbook Cost"},
-  "lunar.trainingTarget": {"es":"Objetivo del Escenario","en":"Scenario Goal"},
-  "lunar.trainingPriority": {"es":"Orden recomendado","en":"Recommended Order"},
-  "lunar.trainingStage1": {"es":"Desbloquea tu Barcaza","en":"Unlock Your Barge"},
-  "lunar.trainingStage1Intro": {"es":"Entrena lo necesario para empezar a minar en barcaza.","en":"Train the prerequisites to mine in a barge."},
-  "lunar.trainingStage2": {"es":"Mejora la Extracción","en":"Improve Your Yield"},
-  "lunar.trainingStage2Intro": {"es":"Entrena las habilidades que mejoran la extracción del material elegido.","en":"Train the skills that increase yield for your chosen material."},
-  "lunar.trainingStage3": {"es":"Accede a Exhumers","en":"Unlock Exhumers"},
-  "lunar.trainingStage3Intro": {"es":"Completa los requisitos del casco antes de montar el fitting.","en":"Complete the hull requirements before fitting the ship."},
-  "lunar.trainingStage4": {"es":"Especialízate a Nivel V","en":"Specialize to Level V"},
-  "lunar.trainingStage4Intro": {"es":"Entrena estas habilidades después del plan básico. Esta etapa muestra prioridades de entrenamiento.","en":"Train these skills after the basic plan. This stage shows training priorities."},
-  "lunar.trainingBasic": {"es":"Plan Básico","en":"Basic Plan"},
-  "lunar.trainingMax": {"es":"Plan Max","en":"Max Plan"},
-  "lunar.trainingBasicSteps": {"es":"Pasos 1 y 2","en":"Steps 1 and 2"},
-  "lunar.trainingContinued": {"es":"Continúa después del Básico","en":"Continue After Basic"},
-  "lunar.trainingCopy": {"es":"Copiar Plan","en":"Copy Plan"},
-  "lunar.trainingBook": {"es":"Libro","en":"Skillbook"},
-  "lunar.trainingMissing": {"es":"Sin cotización","en":"Unquoted"},
-  "lunar.trainingSubtotal": {"es":"Subtotal","en":"Subtotal"},
-  "lunar.trainingLoading": {"es":"Consultando Precios…","en":"Checking Prices…"},
-  "lunar.trainingRefresh": {"es":"Actualizar Precios","en":"Refresh Prices"},
-  "lunar.trainingError": {"es":"Error de cotización.","en":"Could not load prices."},
-  "lunar.analysisDetails": {"es":"Rendimiento, Inversión y Entrenamiento","en":"Yield, Investment and Training"},
-  "lunar.omegaTitle": {"es":"Plan Omega","en":"Omega Plan"},
-  "lunar.effectiveVolume": {"es":"Volumen Efectivo","en":"Effective Volume"},
-  "lunar.unitBuy": {"es": "Jita Buy · Por Unidad", "en": "Jita Buy · Per Unit"},
-  "lunar.lotBuy": {"es": "Jita Buy · Lote de 1 Hora", "en": "Jita Buy · 1-Hour Lot"},
-  "lunar.lotUnits": {"es": "{count} unidades", "en": "{count} units"},
-  "lunar.omegaIntro": {"es":"Elige tu nave, cuántas cuentas usas y cuánto tiempo minas. El saldo del primer mes descuenta la inversión inicial y el próximo Omega.","en":"Choose your ship, how many accounts you use, and how long you mine. The first-month balance deducts startup costs and the next Omega."},
-  "lunar.omegaOptions": {"es":"Supuestos del Plan","en":"Plan Assumptions"},
-  "lunar.maxTitle": {"es":"Rendimiento Máximo","en":"Maximum Yield"},
-  "lunar.maxIntro": {"es":"Compara los fittings de facción con habilidades a nivel V e implantes de minería. Las mejoras avanzadas se cotizan aparte.","en":"Compare faction fits with level V skills and mining implants. Advanced upgrades are priced separately."},
-  "lunar.maxUpgrades": {"es":"Coste de Mejoras Avanzadas","en":"Advanced Upgrade Cost"},
-  "lunar.maxMaterial": {"es":"Material","en":"Material"},
-  "lunar.maxBoost": {"es":"Boost","en":"Boost"},
-  "lunar.fleetBaseline": {"es":"Sin apoyo","en":"Without support"},
-  "lunar.fleetCompare": {"es":"Detalle del Apoyo","en":"Fleet Support Details"},
-  "lunar.chooseMaterial": {"es": "Escoge Material", "en": "Choose Material"},
-  "lunar.jitaPrice": {"es": "Precio", "en": "Price"},
-  "lunar.valuation": {"es": "Formato", "en": "Format"},
-  "lunar.compressed": {"es": "Comprimido", "en": "Compressed"},
-  "lunar.uncompressed": {"es": "Sin comprimir", "en": "Uncompressed"},
-  "lunar.fitChoose": {"es": "Encuentra tu Nave", "en": "Find Your Ship"},
-  "lunar.fitOverview": {"es": "Aquí puedes revisar el equipo de cada nave y estimar la inversión a precios de Jita Sell. El fitting del escenario refleja el material, las habilidades y el nivel de equipo que elegiste en Escenario.", "en": "Review each ship’s equipment and estimate the investment at Jita Sell prices. The scenario fitting reflects your material, skills and equipment tier."},
-  "lunar.fitShow": {"es": "Ver Fitting", "en": "View Fitting"},
-  "lunar.hulkBeginner": {"es": "Hulk Iniciante · T1 Strip", "en": "Beginner Hulk · T1 Strip"},
-  "lunar.hulkStandard": {"es": "Hulk Intermedio · ORE Strip", "en": "Intermediate Hulk · ORE Strip"},
-  "lunar.hulkStandardNote": {"es": "Este es el fitting estándar compartido para Exhumers. La inversión de abajo corresponde al fitting de Escenario.", "en": "This is the shared standard Exhumer fitting. The investment below applies to the Scenario fitting."},
-  "lunar.fitIntro": {"es": "Escoge la nave que quieres equipar. Escribe parte de su nombre y selecciónala en el listado.", "en": "Choose the ship you want to fit. Type part of its name and select it from the list."},
-  "lunar.fitRead": {"es": "Abre el fitting para revisar los módulos y drones. Puedes seleccionar el texto para copiarlo.", "en": "Open the fitting to review its modules and drones. Select the text to copy it."},
-  "lunar.fitSearch": {"es": "Buscar Nave", "en": "Search Ships"},
-  "lunar.fitInvestment": {"es": "Calcula la Inversión", "en": "Estimate the Investment"},
-  "lunar.fitCostIntro": {"es": "El total suma el casco y los componentes del desglose a precio Jita Sell. Abre el desglose para ver cuánto aporta cada componente.", "en": "The total adds the hull and the listed components at Jita Sell prices. Open the breakdown to see how much each component costs."},
-  "lunar.fitBreakdown": {"es": "Ver Desglose de Costes", "en": "View Cost Breakdown"},
-  "lunar.fitNoMatches": {"es": "Sin coincidencias.", "en": "No matches."},
+  "lunar.trainingTitle": {
+    "es": "Ruta de Entrenamiento",
+    "en": "Training Path"
+  },
+  "lunar.trainingTab": {
+    "es": "Entrenamiento",
+    "en": "Training"
+  },
+  "lunar.trainingIntro": {
+    "es": "El tiempo es acumulado desde un personaje nuevo. Cambia los atributos para estimar cuánto tardarías.",
+    "en": "Times are cumulative from a fresh character. Change the attributes to estimate how long training would take."
+  },
+  "lunar.trainingAttributes": {
+    "es": "Atributos de Entrenamiento",
+    "en": "Training Attributes"
+  },
+  "lunar.trainingExport": {
+    "es": "Plan Completo para EVE",
+    "en": "Full EVE Plan"
+  },
+  "lunar.trainingBooks": {
+    "es": "Coste de los Libros",
+    "en": "Skillbook Cost"
+  },
+  "lunar.trainingTarget": {
+    "es": "Objetivo del Escenario",
+    "en": "Scenario Goal"
+  },
+  "lunar.trainingPriority": {
+    "es": "Orden recomendado",
+    "en": "Recommended Order"
+  },
+  "lunar.trainingStage1": {
+    "es": "Desbloquea tu Barcaza",
+    "en": "Unlock Your Barge"
+  },
+  "lunar.trainingStage1Intro": {
+    "es": "Entrena lo necesario para empezar a minar en barcaza.",
+    "en": "Train the prerequisites to mine in a barge."
+  },
+  "lunar.trainingStage2": {
+    "es": "Mejora la Extracción",
+    "en": "Improve Your Yield"
+  },
+  "lunar.trainingStage2Intro": {
+    "es": "Entrena las habilidades que mejoran la extracción del material elegido.",
+    "en": "Train the skills that increase yield for your chosen material."
+  },
+  "lunar.trainingStage3": {
+    "es": "Accede a Exhumers",
+    "en": "Unlock Exhumers"
+  },
+  "lunar.trainingStage3Intro": {
+    "es": "Completa los requisitos del casco antes de montar el fitting.",
+    "en": "Complete the hull requirements before fitting the ship."
+  },
+  "lunar.trainingStage4": {
+    "es": "Especialízate a Nivel V",
+    "en": "Specialize to Level V"
+  },
+  "lunar.trainingStage4Intro": {
+    "es": "Entrena estas habilidades después del plan básico. Esta etapa muestra prioridades de entrenamiento.",
+    "en": "Train these skills after the basic plan. This stage shows training priorities."
+  },
+  "lunar.trainingBasic": {
+    "es": "Plan Básico",
+    "en": "Basic Plan"
+  },
+  "lunar.trainingMax": {
+    "es": "Plan Max",
+    "en": "Max Plan"
+  },
+  "lunar.trainingBasicSteps": {
+    "es": "Pasos 1 y 2",
+    "en": "Steps 1 and 2"
+  },
+  "lunar.trainingContinued": {
+    "es": "Continúa después del Básico",
+    "en": "Continue After Basic"
+  },
+  "lunar.trainingCopy": {
+    "es": "Copiar Plan",
+    "en": "Copy Plan"
+  },
+  "lunar.trainingBook": {
+    "es": "Libro",
+    "en": "Skillbook"
+  },
+  "lunar.trainingMissing": {
+    "es": "Sin cotización",
+    "en": "Unquoted"
+  },
+  "lunar.trainingSubtotal": {
+    "es": "Subtotal",
+    "en": "Subtotal"
+  },
+  "lunar.trainingLoading": {
+    "es": "Consultando Precios…",
+    "en": "Checking Prices…"
+  },
+  "lunar.trainingRefresh": {
+    "es": "Actualizar Precios",
+    "en": "Refresh Prices"
+  },
+  "lunar.trainingError": {
+    "es": "Error de cotización.",
+    "en": "Could not load prices."
+  },
+  "lunar.analysisDetails": {
+    "es": "Rendimiento, Inversión y Entrenamiento",
+    "en": "Yield, Investment and Training"
+  },
+  "lunar.omegaTitle": {
+    "es": "Plan Omega",
+    "en": "Omega Plan"
+  },
+  "lunar.effectiveVolume": {
+    "es": "Volumen Efectivo",
+    "en": "Effective Volume"
+  },
+  "lunar.unitBuy": {
+    "es": "Jita Buy · Por Unidad",
+    "en": "Jita Buy · Per Unit"
+  },
+  "lunar.lotBuy": {
+    "es": "Jita Buy · Lote de 1 Hora",
+    "en": "Jita Buy · 1-Hour Lot"
+  },
+  "lunar.lotUnits": {
+    "es": "{count} unidades",
+    "en": "{count} units"
+  },
+  "lunar.omegaIntro": {
+    "es": "Elige tu nave, cuántas cuentas usas y cuánto tiempo minas. El saldo del primer mes descuenta la inversión inicial y el próximo Omega.",
+    "en": "Choose your ship, how many accounts you use, and how long you mine. The first-month balance deducts startup costs and the next Omega."
+  },
+  "lunar.omegaOptions": {
+    "es": "Supuestos del Plan",
+    "en": "Plan Assumptions"
+  },
+  "lunar.maxTitle": {
+    "es": "Rendimiento Máximo",
+    "en": "Maximum Yield"
+  },
+  "lunar.maxIntro": {
+    "es": "Compara los fittings de facción con habilidades a nivel V e implantes de minería. Las mejoras avanzadas se cotizan aparte.",
+    "en": "Compare faction fits with level V skills and mining implants. Advanced upgrades are priced separately."
+  },
+  "lunar.maxUpgrades": {
+    "es": "Coste de Mejoras Avanzadas",
+    "en": "Advanced Upgrade Cost"
+  },
+  "lunar.maxMaterial": {
+    "es": "Material",
+    "en": "Material"
+  },
+  "lunar.maxBoost": {
+    "es": "Boost",
+    "en": "Boost"
+  },
+  "lunar.fleetBaseline": {
+    "es": "Sin apoyo",
+    "en": "Without support"
+  },
+  "lunar.fleetCompare": {
+    "es": "Detalle del Apoyo",
+    "en": "Fleet Support Details"
+  },
+  "lunar.chooseMaterial": {
+    "es": "Escoge Material",
+    "en": "Choose Material"
+  },
+  "lunar.jitaPrice": {
+    "es": "Precio",
+    "en": "Price"
+  },
+  "lunar.valuation": {
+    "es": "Formato",
+    "en": "Format"
+  },
+  "lunar.compressed": {
+    "es": "Comprimido",
+    "en": "Compressed"
+  },
+  "lunar.uncompressed": {
+    "es": "Sin comprimir",
+    "en": "Uncompressed"
+  },
+  "lunar.fitChoose": {
+    "es": "Encuentra tu Nave",
+    "en": "Find Your Ship"
+  },
+  "lunar.fitOverview": {
+    "es": "Aquí puedes revisar el equipo de cada nave y estimar la inversión a precios de Jita Sell. El fitting del escenario refleja el material, las habilidades y el nivel de equipo que elegiste en Escenario.",
+    "en": "Review each ship’s equipment and estimate the investment at Jita Sell prices. The scenario fitting reflects your material, skills and equipment tier."
+  },
+  "lunar.fitShow": {
+    "es": "Ver Fitting",
+    "en": "View Fitting"
+  },
+  "lunar.hulkBeginner": {
+    "es": "Hulk Iniciante · T1 Strip",
+    "en": "Beginner Hulk · T1 Strip"
+  },
+  "lunar.hulkStandard": {
+    "es": "Hulk Intermedio · ORE Strip",
+    "en": "Intermediate Hulk · ORE Strip"
+  },
+  "lunar.hulkStandardNote": {
+    "es": "Este es el fitting estándar compartido para Exhumers. La inversión de abajo corresponde al fitting de Escenario.",
+    "en": "This is the shared standard Exhumer fitting. The investment below applies to the Scenario fitting."
+  },
+  "lunar.fitIntro": {
+    "es": "Escoge la nave que quieres equipar. Escribe parte de su nombre y selecciónala en el listado.",
+    "en": "Choose the ship you want to fit. Type part of its name and select it from the list."
+  },
+  "lunar.fitRead": {
+    "es": "Abre el fitting para revisar los módulos y drones. Puedes seleccionar el texto para copiarlo.",
+    "en": "Open the fitting to review its modules and drones. Select the text to copy it."
+  },
+  "lunar.fitSearch": {
+    "es": "Buscar Nave",
+    "en": "Search Ships"
+  },
+  "lunar.fitInvestment": {
+    "es": "Calcula la Inversión",
+    "en": "Estimate the Investment"
+  },
+  "lunar.fitCostIntro": {
+    "es": "El total suma el casco y los componentes del desglose a precio Jita Sell. Abre el desglose para ver cuánto aporta cada componente.",
+    "en": "The total adds the hull and the listed components at Jita Sell prices. Open the breakdown to see how much each component costs."
+  },
+  "lunar.fitBreakdown": {
+    "es": "Ver Desglose de Costes",
+    "en": "View Cost Breakdown"
+  },
+  "lunar.fitNoMatches": {
+    "es": "Sin coincidencias.",
+    "en": "No matches."
+  },
   "lunar.shipDetails": {
     "es": "Bodega, Viajes y Bonificaciones",
     "en": "Hold, Trips and Bonuses"
@@ -5573,8 +5792,8 @@
     "en": "Close batch"
   },
   "production.jobsCloseConfirm": {
-    "es": "¿Cerrar el lote? Quedan trabajos en cola o en curso.",
-    "en": "Close the batch? Some jobs are still queued or running."
+    "es": "¿Detener el lote? Quedan trabajos en curso.",
+    "en": "Stop the batch? Some jobs are still running."
   },
   "production.jobsEmpty": {
     "es": "Completa el plan para ver los trabajos",
@@ -5584,53 +5803,17 @@
     "es": "Personajes",
     "en": "Characters"
   },
-  "production.charactersHelp": {
-    "es": "Cada personaje corre hasta 11 trabajos a la vez; el resto pasa a otra tanda.",
-    "en": "Each character runs up to 11 jobs at once; the rest go to another wave."
-  },
-  "production.charJobs": {
-    "es": "Personaje {n} · trabajos",
-    "en": "Character {n} · jobs"
-  },
-  "production.charsQuestion": {
-    "es": "¿Cuántos personajes fabrican?",
-    "en": "How many characters build?"
-  },
-  "production.stepDown": {
-    "es": "Menos · {label}",
-    "en": "Fewer · {label}"
-  },
-  "production.stepUp": {
-    "es": "Más · {label}",
-    "en": "More · {label}"
-  },
-  "production.charsRange": {
-    "es": "Entre 1 y 99 personajes",
-    "en": "Between 1 and 99 characters"
-  },
-  "production.splitMore": {
-    "es": "+{n} más",
-    "en": "+{n} more"
-  },
   "production.batchRunning": {
     "es": "Lote en curso",
     "en": "Batch in progress"
   },
   "production.batchProgress": {
-    "es": "{done}/{total} listos · faltan {left}",
-    "en": "{done}/{total} ready · {left} left"
-  },
-  "production.jobsShow": {
-    "es": "Ver trabajos ({n})",
-    "en": "Show jobs ({n})"
+    "es": "{done}/{total} · faltan {left}",
+    "en": "{done}/{total} · {left} left"
   },
   "production.bpoCard": {
     "es": "Blueprint del lote",
     "en": "Batch blueprint"
-  },
-  "production.bpoKind": {
-    "es": "{kind} · ME {me} · TE {te} · {runs} runs por trabajo",
-    "en": "{kind} · ME {me} · TE {te} · {runs} runs per job"
   },
   "production.totalJobs": {
     "es": "Total de trabajos",
@@ -5639,10 +5822,6 @@
   "production.split": {
     "es": "Reparto",
     "en": "Split"
-  },
-  "production.jobLabelChar": {
-    "es": "P{c} · {label}",
-    "en": "P{c} · {label}"
   },
   "production.jobLabel": {
     "es": "Trabajo {n}",
@@ -6049,8 +6228,8 @@
     "en": "Install the {n} jobs"
   },
   "production.stepsJobsDesc": {
-    "es": "{split} · cada trabajo con {runs} runs",
-    "en": "{split} · each job with {runs} runs"
+    "es": "{split}",
+    "en": "{split}"
   },
   "production.stepsSellTitle": {
     "es": "Espera y vende",
@@ -6355,5 +6534,61 @@
   "settings.productionCourierM3": {
     "es": "Courier por m³ (ISK)",
     "en": "Courier per m³ (ISK)"
+  },
+  "production.charMain": {
+    "es": "Main",
+    "en": "Main"
+  },
+  "production.charAlt": {
+    "es": "Alt {n}",
+    "en": "Alt {n}"
+  },
+  "production.charSame": {
+    "es": "Igual",
+    "en": "Same"
+  },
+  "production.charRemove": {
+    "es": "Quitar {name}",
+    "en": "Remove {name}"
+  },
+  "production.charRename": {
+    "es": "Cambiar el nombre",
+    "en": "Rename"
+  },
+  "production.charAdd": {
+    "es": "+ Añadir personaje",
+    "en": "+ Add character"
+  },
+  "production.siteSystem": {
+    "es": "Sistema",
+    "en": "System"
+  },
+  "production.siteNoStation": {
+    "es": "Elige la instalación",
+    "en": "Choose the facility"
+  },
+  "production.facilityType": {
+    "es": "Tipo de instalación",
+    "en": "Facility type"
+  },
+  "production.stationTaxJob": {
+    "es": "Impuesto de la estación por trabajo",
+    "en": "Station tax per job"
+  },
+  "production.stationTaxBatch": {
+    "es": "Impuesto de la estación por lote",
+    "en": "Station tax per batch"
+  },
+  "production.jobsStop": {
+    "es": "Detener",
+    "en": "Stop"
+  },
+  "production.batchDone": {
+    "es": "Listo ✔",
+    "en": "Done ✔"
+  },
+  "production.stepsJobsItem": {
+    "es": "{name}: {jobs} trabajos × {runs} runs",
+    "en": "{name}: {jobs} jobs × {runs} runs"
   }
 }

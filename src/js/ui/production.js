@@ -1,11 +1,12 @@
 // Native Fuel Blocks workspace. Session-only plan and stock; shared ESI and market settings.
-// Persisted locally: the job timer (PRODUCTION_JOBS_KEY) and the split per character (PRODUCTION_PLAN_KEY).
+// Persisted locally: the job timer (PRODUCTION_JOBS_KEY) and the plan per character (PRODUCTION_PLAN_KEY).
+// FB-PLAN-03: the blueprint is always the chosen fuel's BPO (kind stays 'BPO'); each character is a group {jobs,runs,me,te}.
 const ProductionUI=(()=>{
  const fuels=FUEL_RECIPES;
  // FB-CHECKLIST-01: «Paso a paso» is the fourth tab.
  // Planeación · Materiales · Pasos · Resultado. The ids (and the #produccion/plan route) stay as they were stored.
  const PRODUCTION_TABS=['plan','materials','steps','result'];
- const state={fuel:4247,jobs:10,split:[10],chars:1,runs:200,me:10,te:20,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
+ const state={fuel:4247,jobs:10,chars:[],kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
  let lang='es',loading=false,priceNotice='',skillNotice='',systemNotice='',refreshAll=false,industryRequest=0,installRequest=null,active=false;
  // Effective production system: Settings > Production System, or Jita when empty. systemState is ok | resolving | unresolved | error.
  let systemName='Jita',systemState='ok',appliedPreference=null,systemSync=null,syncSerial=0;
@@ -20,7 +21,7 @@ const ProductionUI=(()=>{
  const money=(n,withUnit=true)=>!Number.isFinite(n)?'—':`<span data-value="${n}" class="fp-money ${n>0?'pos':n<0?'neg':''}">${n<0?'−':''}${num(Math.abs(n),!withUnit&&Number.isInteger(n)?0:2)}${withUnit?' ISK':''}</span>`;
  const quantity=(value,label)=>value==null||typeof value==='number'&&!Number.isFinite(value)?'—':`<span class="fp-value fp-quantity" data-copy="${escape(value)}">${label??num(value)}</span>`;
  const input=(key,label,step=1,show,cls='')=>`<label${cls?` class="${cls}"`:''}>${label}<input data-state="${key}" type="number" min="0" step="${step}" value="${show?show(state[key]):state[key]??''}"></label>`;
- const iskInput=(key,label)=>`<label>${label}<span class="fp-isk-input"><input data-state="${key}" data-isk type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${formatIskInput(state[key])}"><span aria-hidden="true">ISK</span></span></label>`;
+ const iskInput=(key,label,cls='')=>`<label${cls?` class="${cls}"`:''}>${label}<span class="fp-isk-input"><input data-state="${key}" data-isk type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${formatIskInput(state[key])}"><span aria-hidden="true">ISK</span></span></label>`;
  // Official Standup rig names; one slot per rig, level 0 is "no rig". Bonus shown is the security-adjusted one.
  function rigPick(key,slot){
   const facility=state.facility,levels=PRODUCTION_RIGS.filter(r=>r.facility===facility&&r.slot===slot),chosen=levels.find(r=>r.level===state[key]);
@@ -29,15 +30,16 @@ const ProductionUI=(()=>{
   return `<label class="mm-form-wide"><span>${escape(label)}</span><span class="mm-type-label fp-rig-pick">${chosen?typeIconHtml(chosen.id):'<span class="fp-rig-blank" aria-hidden="true"></span>'}<select data-state="${key}" ${facility==='station'?'disabled':''} title="${escape(chosen?.name||'')}"><button><selectedcontent></selectedcontent></button>${[[0,t('noRig')],...levels.map(r=>[r.level,r.name])].map(([v,l])=>`<option value="${v}" ${state[key]===v?'selected':''}>${escape(l)}</option>`).join('')}</select></span></label>`;
  }
  const securityText=()=>state.security==null?t('securityPending',{system:systemName}):t('securityValue',{system:systemName,security:t(state.security),mult:productionSecurityMultiplier(state.security)});
- // FB-SPLIT-01: the split is the source; the total and the number of characters are derived from it.
- function setSplit(split){
-  state.split=Array.isArray(split)&&split.length?split.slice(0,PRODUCTION_MAX_CHARACTERS):[10];
-  state.chars=state.split.length;state.jobs=state.split.reduce((a,b)=>a+b,0);
+ // FB-PLAN-03: the characters are the source; the total jobs is derived from them.
+ function setChars(chars){
+  state.chars=Array.isArray(chars)&&chars.length?chars:readProductionPlan(null);
+  state.jobs=state.chars.reduce((a,c)=>a+c.jobs,0);
  }
- try{setSplit(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY)));}catch(e){setSplit([10]);}
- // Only a valid split is ever written; a draft with an empty or zero field stays on screen only.
- function savePlan(){if(productionSplitValid(state.split))try{localStorage.setItem(PRODUCTION_PLAN_KEY,JSON.stringify({v:1,split:state.split}));}catch(e){}}
- const splitOk=n=>Number.isSafeInteger(n)&&n>=1;
+ // The groups the formulas use: an Alt with «Igual» takes Main's runs, ME and TE.
+ const groups=(chars=state.chars)=>productionResolveGroups(chars);
+ try{setChars(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY)));}catch(e){setChars(null);}
+ // Every field is clamped as it is typed, so what is written is always a valid plan.
+ function savePlan(){try{localStorage.setItem(PRODUCTION_PLAN_KEY,productionPlanText(state.chars));}catch(e){}}
  // FB-RESULT-01: what the user types in Result lives only in PRODUCTION_RESULT_KEY, read field by field.
  let result=readProductionResult(null);
  try{result=readProductionResult(localStorage.getItem(PRODUCTION_RESULT_KEY));}catch(e){}
@@ -50,13 +52,13 @@ const ProductionUI=(()=>{
    const owned=inventory?Object.fromEntries(materialIds.map(id=>[id,inventoryOverrides.has(id)?plan.owned[id]:inventory.stock[id]??0])):plan.owned;
    // Rig bonus depends on security: with a rig and no security yet, never fall back to x1. Cost figures stay pending.
    if(plan.security==null&&plan.facility!=='station'&&(plan.rigM||plan.rigT)){
-    const base=productionEstimate({...plan,owned,security:'high'},fuel,quoteMap(),ccpAdjusted,rates());
+    const base=productionEstimate({...plan,owned,groups:groups(plan.chars),security:'high'},fuel,quoteMap(),ccpAdjusted,rates());
     if(!base.valid)return {...base,fuel};
-    return {valid:true,pending:'system',fuel,blocks:base.blocks,volume:base.volume,waves:base.waves,rows:base.rows.map(r=>({...r,required:null,perJob:null,used:null,missing:null,remaining:null,cost:null,landed:null,units:null,volume:null,shipping:null,shippingUnit:null})),
+    return {valid:true,pending:'system',fuel,blocks:base.blocks,volume:base.volume,waves:base.waves,jobs:base.jobs,totalRuns:base.totalRuns,stationTax:null,stationTaxPerJob:null,rows:base.rows.map(r=>({...r,required:null,perJob:null,used:null,missing:null,remaining:null,cost:null,landed:null,units:null,volume:null,shipping:null,shippingUnit:null})),
      shipped:[],allocation:{complete:false},complete:false,priceComplete:false,opportunityComplete:false,purchases:null,opportunity:null,install:null,eiv:null,expenses:null,economic:null,net:null,profit:null,cashProfit:null,even:null,buySaving:null,
      seconds:null,perJobSeconds:null,blocksPerHour:null,profitPerHour:null,profitPerBlock:null,jobLong:false,salePrice:null,materialVolume:null};
    }
-   const estimate=productionEstimate({...plan,owned,security:plan.security??'high'},fuel,quoteMap(),ccpAdjusted,rates());
+   const estimate=productionEstimate({...plan,owned,groups:groups(plan.chars),security:plan.security??'high'},fuel,quoteMap(),ccpAdjusted,rates());
    if(estimate.rows.some(row=>row.missing>0&&stockUncertain(row.id))){
     return {...estimate,fuel,stockComplete:false,priceComplete:false,complete:false,expenses:null,economic:null,profit:null,cashProfit:null,even:null,buySaving:null,profitPerBlock:null,profitPerHour:null};
    }
@@ -140,13 +142,15 @@ const ProductionUI=(()=>{
    stationLabels=placeLabels('station',stations);
   }
   const stationTitle=!site&&station?stationLabels.get(station):'';
-  return `<label><span>${t('chooseInventorySystem')}</span><select ${attr}-system ${systemOff?'disabled':''} ${site?`aria-busy="${importBusy}"`:''}>
+  // FB-PLAN-03: in Plan the pair is «Sistema · Instalación»; the detected type follows the installation's name.
+  const kind=site?siteKind():null,stationLabel=site?t('facility')+(kind?' · '+(kind.name??t('station')):''):t('chooseInventoryStation');
+  return `<label><span>${site?t('siteSystem'):t('chooseInventorySystem')}</span><select ${attr}-system ${systemOff?'disabled':''} ${site?`aria-busy="${importBusy}"`:''}>
       <option value="" disabled ${showPlaceholder?'selected':''}>${escape(placeholder)}</option>
       ${options.map(({id,name})=>`<option value="${id}" ${!showPlaceholder&&String(id)===selected?'selected':''}>${escape(name)}</option>`).join('')}
      </select></label>
-     <label><span>${t('chooseInventoryStation')}</span><select ${attr}-station ${stationOff?'disabled':''}${stationTitle?` title="${escape(stationTitle)}"`:''}>
+     <label><span>${escape(stationLabel)}</span><select ${attr}-station ${stationOff?'disabled':''}${stationTitle?` title="${escape(stationTitle)}"`:''}>
       <button><selectedcontent></selectedcontent></button>
-      <option value="">${t('inventoryAllStations')}</option>
+      <option value="">${t(site?'siteNoStation':'inventoryAllStations')}</option>
       ${stations.map(id=>`<option value="${id}" ${id===station?'selected':''}>${escape(stationLabels.get(id))}</option>`).join('')}
      </select></label>`;
  }
@@ -246,7 +250,11 @@ const ProductionUI=(()=>{
   if(e.target.matches('[data-site-system],[data-site-station],[data-produce-here]')){
    e.stopImmediatePropagation();
    if(e.target.matches('[data-site-system]')){siteDraft.system=Number(e.target.value);siteDraft.station=null;}
-   else if(e.target.matches('[data-site-station]'))siteDraft.station=Number(e.target.value)||null;
+   else if(e.target.matches('[data-site-station]')){
+    siteDraft.station=Number(e.target.value)||null;
+    // FB-PLAN-03: the installation's type sets the bonuses the type selector used to set.
+    const kind=siteKind();if(kind&&kind.facility!==state.facility)setFacility(kind.facility);
+   }
    else produceHere(e.target.checked);
    render();
    return;
@@ -280,9 +288,10 @@ const ProductionUI=(()=>{
   if(raw){
    const draft=JSON.parse(raw);
    if(Date.now()-draft.at<600000&&draft.state){
-    // The split is never restored from the draft: the last saved one wins, also if another tab wrote it.
-    for(const key of Object.keys(state))if(!['split','jobs','chars'].includes(key)&&Object.hasOwn(draft.state,key))state[key]=draft.state[key];
-    try{setSplit(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY)));}catch(e){}
+    // The plan is never restored from the draft: the last saved one wins, also if another tab wrote it.
+    for(const key of Object.keys(state))if(!['jobs','chars'].includes(key)&&Object.hasOwn(draft.state,key))state[key]=draft.state[key];
+    // A draft of the previous version carries the global runs/ME/TE a v:1 plan migrates with.
+    try{setChars(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY),draft.state));}catch(e){}
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;
@@ -291,36 +300,60 @@ const ProductionUI=(()=>{
   }
  }catch(e){}
 
- // FB-SPLIT-01: the batch blueprint, its total and how the jobs are split between P1…PN.
- function renderBpoCard(){
-  const fuel=fuels.find(f=>f.id===state.fuel),valid=productionSplitValid(state.split);
-  const pills=productionSplitPills(state.split).map(p=>`<span class="fp-pill">${p.more?t('splitMore',{n:num(p.more)}):t('jobLabelChar',{c:p.from===p.to?p.from:p.from+'–P'+p.to,label:p.value==null?'—':num(p.value)})}</span>`).join('');
+ // FB-PLAN-03: the batch blueprint card, minimal: icon, name, total jobs and characters.
+ function renderBpoCard(m){
+  const fuel=fuels.find(f=>f.id===state.fuel);
   return `<div class="fp-bpo no-tr"><p class="fp-bpo-caption">${t('bpoCard')}</p><article class="fp-root-card fp-bpo-card" aria-labelledby="fp-bpo-name">
     <span class="fp-root-icon"><img class="ti" data-tid="bp${fuel.bp}" src="https://images.evetech.net/types/${fuel.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer"></span><h4 id="fp-bpo-name">${escape(fuel.name+' Blueprint')}</h4>
-    <p class="fp-root-kind">${t('bpoKind',{kind:escape(state.kind),me:escape(state.me),te:escape(state.te),runs:Number.isFinite(state.runs)?num(state.runs):'—'})}</p>
-    <div class="fp-bpo-stats"><div data-bpo="total"><span class="fp-k">${t('totalJobs')}</span><span class="fp-v">${valid?quantity(state.jobs):'—'}</span></div><div data-bpo="chars"><span class="fp-k">${t('characters')}</span><span class="fp-v">${quantity(state.split.length)}</span></div></div>
-    <span class="fp-k fp-bpo-split">${t('split')}</span><div class="fp-pills">${pills}</div>
+    <div class="fp-bpo-stats"><div data-bpo="total"><span class="fp-k">${t('totalJobs')}</span><span class="fp-v">${m.valid?quantity(m.jobs):'—'}</span></div><div data-bpo="chars"><span class="fp-k">${t('characters')}</span><span class="fp-v">${quantity(state.chars.length)}</span></div></div>
    </article></div>`;
  }
- // FB-PLAN-02: «− N +». The buttons carry data-stepper ("chars" or the character index); the field stays editable.
- function stepper(step,label,attrs,value,max){
-  const button=(delta,key,off)=>`<button type="button" data-stepper="${step}" data-delta="${delta}" aria-label="${escape(t(key,{label}))}" ${off?'disabled':''}>${delta<0?'−':'+'}</button>`;
-  return `<div class="fp-stepper">${button(-1,'stepDown',value===1)}<input ${attrs} type="number" min="1" ${max?`max="${max}"`:''} step="1" value="${Number.isFinite(value)?value:''}">${button(1,'stepUp',!!max&&value>=max)}</div>`;
+ // FB-PLAN-03: Main uses the ESI pilot's name unless it was renamed; Alts are numbered.
+ let charRename=null;
+ const charName=(c,i)=>c.name||(i===0?importAuth()?.identity()?.name||t('charMain'):t('charAlt',{n:i}));
+ // A small field typed directly (digits only, clamped while typing and when leaving). «Igual» shows Main's value, disabled.
+ function charField(c,i,key,label,pct){
+  const off=i>0&&!!c.same&&key!=='jobs',value=off?state.chars[0][key]:c[key];
+  return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}" ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span></label>`;
  }
- function renderSplit(){
-  const chars=`<div class="fp-wide fp-chars no-tr"><div><label for="fp-chars">${t('charsQuestion')}</label><p class="fp-note fp-chars-help">${t('charactersHelp')}</p></div>${stepper('chars',t('characters'),'id="fp-chars" data-chars',state.chars,PRODUCTION_MAX_CHARACTERS)}</div>`;
-  const fields=state.split.map((n,i)=>{
-   const label=t('charJobs',{n:i+1});
-   return `<div class="fp-char"><label for="fp-split-${i}">${label}</label>${stepper(i,label,`id="fp-split-${i}" data-split="${i}"${splitOk(n)?'':' aria-invalid="true"'}`,n)}</div>`;
+ function renderChars(){
+  const rows=state.chars.map((c,i)=>{
+   const name=charName(c,i);
+   const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
+    `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
+   const alt=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label><button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">✕</button>`:'';
+   return `<div class="fp-char-row" data-char-row="${i}"><div class="fp-char-head">${title}${alt}</div><div class="fp-char-fields">${charField(c,i,'jobs',t('jobs'))}${charField(c,i,'runs','Runs')}${charField(c,i,'me','ME',true)}${charField(c,i,'te','TE',true)}</div></div>`;
   }).join('');
-  return `${chars}<div class="fp-wide fp-split-box no-tr"><div class="fp-split${state.split.length>12?' fp-split-many':''}">${fields}</div></div>`;
+  return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p><div class="fp-chars-list">${rows}</div><button type="button" class="ghost small fp-char-add" data-char-add>${t('charAdd')}</button></div>`;
  }
+ // FB-PLAN-03: «Sistema · Instalación» from the authorized inventory; the type is detected from the structure.
+ // Only when it cannot be told does the small type selector appear.
+ const siteKind=()=>{const id=siteDraft.station;return id==null?null:productionFacilityOf(id,catalog?.types?.[id]);};
+ function setFacility(facility){
+  state.facility=facility;state.facilityTax=facility==='station'?.25:1;
+  if(facility==='station')state.rigM=state.rigT=0;
+  if(['azbel','sotiyo'].includes(facility))state.rigT=state.rigM;
+ }
+ function renderSite(){
+  const type=siteKind()?'':pick('facility',t('facilityType'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']],'fp-site-type');
+  return `<div class="fp-wide fp-site mm-form-scope"><div class="fp-fields mm-form-grid">${systemStationSelects('site')}${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${type}${produceHereBox()}${catalogLine()}</div></div>`;
+ }
+ // FB-PLAN-03: blue figures, grey labels. Duration is the slowest character; the station tax per job is an average.
+ function renderOverview(m){
+  const ok=m.valid&&!m.pending,isk=n=>ok&&Number.isFinite(n)?quantity(Math.round(n),num(Math.round(n))+' ISK'):'—';
+  const cell=(key,label,value,cls='')=>`<div data-out="${key}"${cls?` class="${cls}"`:''}><dt>${label}</dt><dd>${value}</dd></div>`;
+  return `<dl class="fp-overview">${cell('blocks',t('blocks'),m.valid?quantity(m.blocks):'—','fp-wide')}${cell('runs',t('totalRuns'),m.valid?quantity(m.totalRuns):'—')}
+   ${cell('volume',t('volume'),m.valid?quantity(m.volume,num(m.volume)+' m³'):'—')}${cell('perHour',t('blocksHour'),quantity(m.blocksPerHour))}
+   ${cell('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}${cell('taxJob',t('stationTaxJob'),isk(m.stationTaxPerJob))}${cell('taxBatch',t('stationTaxBatch'),isk(m.stationTax))}</dl>`;
+ }
+ // ME/TE of the characters: one value, or the range when they differ.
+ const span=values=>{const lo=Math.min(...values),hi=Math.max(...values);return lo===hi?String(lo):lo+'–'+hi;};
  function renderRootCard(m){
-  const fuel=m.fuel,valid=m.valid&&productionSplitValid(state.split);
-  // An invalid split (1.5/9/11) never leaves a copyable total.
+  const fuel=m.fuel,valid=!!m.valid;
+  // An invalid plan never leaves a copyable total. Totals come from the same group estimate as everything else.
   const stats=[
-   ['jobs',valid?quantity(state.jobs):'—'],
-   ['totalRuns',valid?quantity(state.jobs*state.runs):'—'],
+   ['jobs',valid?quantity(m.jobs):'—'],
+   ['totalRuns',valid?quantity(m.totalRuns):'—'],
    ['produced',m.valid?quantity(m.blocks):'—'],
    ['perJobShort',quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))],
    ['waves',m.valid?quantity(m.waves):'—'],
@@ -328,7 +361,7 @@ const ProductionUI=(()=>{
   ];
   return `<article class="fp-root-card" aria-labelledby="fp-root-name">
     <span class="fp-root-icon">${typeIconHtml(fuel?.id)}</span><h4 id="fp-root-name">${escape(fuel?.name||'')}</h4>
-    <p class="fp-root-kind">${t('rootKind',{me:escape(state.me),te:escape(state.te)})}</p>
+    <p class="fp-root-kind">${t('rootKind',{me:span(groups().map(g=>g.me)),te:span(groups().map(g=>g.te))})}</p>
     <div class="fp-root-stats" data-stats="row">${stats.map(([key,value])=>`<div data-root="${key}"><span class="fp-k">${t(key)}</span><span class="fp-v">${value}</span></div>`).join('')}</div>
    </article>`;
  }
@@ -390,7 +423,7 @@ const ProductionUI=(()=>{
  // With Jita as the production system there is only one place: selling "in the system" is selling in Jita.
  const resultInJita=()=>systemState==='ok'&&state.systemId===30000142;
  function resultModel(m){
-  const valid=!!m.valid&&!m.pending&&productionSplitValid(state.split);
+  const valid=!!m.valid&&!m.pending;
   const where=resultInJita()?'jita':result.where,price=resultInJita()&&result.price==='system'?'jita':result.price;
   const quote=quoteMap()[state.fuel];
   // No public structure market without new scopes: the system price stays pending until "My price" is typed.
@@ -498,7 +531,7 @@ const ProductionUI=(()=>{
  function checkModel(m){
   if(checkFuel!==state.fuel)syncCheck();
   const est=calculateManufacturing(),fuel=fuels.find(f=>f.id===state.fuel),r=resultModel(m);
-  const valid=!!est.valid&&!est.pending&&!!m.valid&&!m.pending&&productionSplitValid(state.split);
+  const valid=!!est.valid&&!est.pending&&!!m.valid&&!m.pending;
   const unit=id=>fuel.materials.find(x=>x.id===id);
   // Partial ESI inventory: a shortage of a material whose stock is unresolved is not known yet (qty null), as in Materials.
   const row=id=>{const found=est.rows.find(x=>x.id===id),unsure=valid&&found?.missing>0&&stockUncertain(id);
@@ -603,7 +636,7 @@ const ProductionUI=(()=>{
   const place=escape(systemName);
   if(id==='haul'){const h=haulFigures(c);return h.courier>0||h.volume>0?t('stepsHaulDesc',{m3:num(h.volume,0),system:place,amount:fullIsk(h.courier)}):t('stepsHaulNone',{system:place});}
   if(id==='stock')return t('stepsStockDesc',{n:c.verified,total:c.checked});
-  if(id==='jobs')return t('stepsJobsDesc',{split:state.split.map((n,i)=>`P${i+1}: ${num(n)}`).join(' · '),runs:num(state.runs)});
+  if(id==='jobs'){const g=groups();return t('stepsJobsDesc',{split:state.chars.map((c,i)=>t('stepsJobsItem',{name:escape(charName(c,i)),jobs:num(g[i].jobs),runs:num(g[i].runs)})).join(' · ')});}
   if(id==='sell'){const where=c.r.where==='jita'?'Jita':place;return t('stepsSellDesc',{duration:c.valid?formatDuration(c.seconds):'—',place:where,price:c.r.price==='mine'?t('resultMyPrice'):c.r.price==='system'?place:'Jita'});}
   return t(CHECK_STEP_KEYS[id][1]);
  }
@@ -676,11 +709,10 @@ const ProductionUI=(()=>{
  const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-skills]','#fp-industry-profile>summary','.fp-security-output'];
  // ---------- Local job timer (FB-JOBS-01). Only PRODUCTION_JOBS_KEY is read or written; no ESI. ----------
  // unsaved/closedId remember what the browser refused to persist, so a failed write never loses the view.
- const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,replaced:null,note:'',page:0,timer:0,signature:'',open:false};
- const jobStates={planned:'jobPlanned',queued:'jobQueued',active:'jobActive',ready:'jobReady',done:'jobDone',cancelled:'jobCancelled'};
+ const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,replaced:null,note:'',timer:0,finished:false};
  // The real stored value (undefined when it cannot be read) decides writes; jobsSource() only builds the view.
  const jobsStored=()=>{try{return localStorage.getItem(PRODUCTION_JOBS_KEY);}catch(e){}};
- function adoptJobs(batch){if(batch?.id!==jobs.batch?.id)jobs.page=0;jobs.batch=batch;}
+ function adoptJobs(batch){if(batch)jobs.finished=false;jobs.batch=batch;}
  function syncJobs(){
   const read=readJobsBatch(jobsSource(jobsStored(),jobs)),next=read.batch??null;
   if(next?.id!==jobs.batch?.id){jobs.unsaved=null;jobs.note='';}
@@ -723,8 +755,9 @@ const ProductionUI=(()=>{
   if(!estimate.valid||estimate.pending)return;
   const stored=jobsStored(),replace=stored!==undefined&&readJobsBatch(stored).unreadable?stored:null;
   if(replace!==null&&!confirm(t('jobsReplaceConfirm')))return;
-  const now=Date.now(),id=crypto.randomUUID?.()??now+'-'+Math.random();
-  const op={start:jobsBatchFrom(state,estimate,estimate.fuel,now,id),replace};
+  const now=Date.now(),id=crypto.randomUUID?.()??now+'-'+Math.random(),g=groups();
+  // The v:2 snapshot as before: the jobs per character, Main's runs, and the slowest character's job as the length of all.
+  const op={start:jobsBatchFrom({runs:g[0].runs,jobs:estimate.jobs,split:g.map(x=>x.jobs)},estimate,estimate.fuel,now,id),replace};
   if(replace===null)commitJobs(op);else commitAfterDialog(op);
  }
  function closeJobs(){
@@ -732,93 +765,39 @@ const ProductionUI=(()=>{
   if(!jobsView(jobs.batch,Date.now()).hasPending)commitJobs(op);
   else if(confirm(t('jobsCloseConfirm')))commitAfterDialog(op);
  }
- // Without a batch the cards preview the plan being edited; with one they show its snapshot.
- function jobsModel(estimate){
-  if(jobs.batch)return {fuel:jobs.batch.fuel,runs:jobs.batch.runs,list:jobsView(jobs.batch,Date.now()).list};
-  const m=estimate??calculate();
-  if(!m.valid||m.pending)return {list:null};
-  return {fuel:state.fuel,runs:state.runs,list:Array.from({length:state.jobs},(_,index)=>({index,status:'planned',left:m.perJobSeconds,progress:0}))};
- }
- const jobsSignature=list=>(list??[]).map(x=>x.status[0]).join('');
- const jobTime=x=>x.status==='active'?formatDuration(x.left,{seconds:true}):x.status==='ready'?formatDuration(0):x.left==null?'—':formatDuration(x.left);
- const jobWidth=x=>(x.progress*100).toFixed(2)+'%';
- function jobCard(x,model){
-  const recipe=fuels.find(f=>f.id===model.fuel),name=escape(recipe.name+' Blueprint'),base=t('jobLabel',{n:x.index+1});
-  // v:2 batches say which character runs the job (P2 · Job 13); v:1 batches and the preview keep the plain label.
-  const label=x.char?t('jobLabelChar',{c:x.char,label:base}):base;
-  const action=(act,key)=>`<button type="button" class="ghost small" data-jobs-${act} aria-label="${t(key)} · ${label}">${t(key)}</button>`;
-  const actions=(x.status==='active'||x.status==='ready'?action('done','jobFinish'):'')+(x.status==='queued'||x.status==='active'?action('cancel','jobCancel'):'');
-  return `<li class="fp-job" data-job="${x.index}" data-status="${x.status}" tabindex="-1"><img class="ti" src="https://images.evetech.net/types/${recipe.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer">
-   <div class="fp-job-name" title="${name}">${name}</div><div class="fp-job-meta">${label} · ${t('jobRuns',{runs:num(model.runs)})}</div>
-   <div class="fp-job-clock"><span class="fp-job-time" data-job-left>${jobTime(x)}</span><span class="fp-job-state">${t(jobStates[x.status])}</span></div>
-   <div class="fp-job-actions">${actions}</div>${x.status==='active'?`<span class="fp-job-bar" aria-hidden="true" style="width:${jobWidth(x)}"></span>`:''}</li>`;
- }
- // Stable skeleton: paintJobs() fills it, so the pager and the live regions survive partial repaints.
- const jobsPanel=()=>`<div class="fp-jobs no-tr" role="group" aria-labelledby="fp-jobs-title">
-   <div class="fp-jobs-head"><h4 id="fp-jobs-title" tabindex="-1">${t('jobsTitle')}</h4><span class="fp-jobs-summary" data-jobs-summary></span><button type="button" class="ghost small" data-jobs-head></button><span class="fp-jobs-track" aria-hidden="true" hidden><span></span></span></div>
-   <p class="fp-jobs-status" role="status"></p>
-   <details class="fp-jobs-more" ${jobs.open?'open':''}><summary></summary><p class="fp-quiet fp-jobs-empty" hidden>${t('jobsEmpty')}</p><ol class="fp-jobs-list"></ol>
-   <nav class="fp-pager" aria-label="${t('jobsPages')}" hidden><button type="button" class="ghost" data-jobs-page="prev" aria-label="${t('jobsPrev')}">‹</button><span aria-live="polite"></span><button type="button" class="ghost" data-jobs-page="next" aria-label="${t('jobsNext')}">›</button></nav></details>
-   <p class="fp-note">${t('jobsNote')}</p></div>`;
+ // FB-PLAN-03: the timer is one aggregated strip at the top of «Producción prevista»: progress, time left and one
+ // Start ↔ Stop button. The stored batch (v:1/v:2) is unchanged; a batch with nothing pending closes by itself («Listo ✔»).
+ const jobsPanel=()=>`<div class="fp-jobs no-tr" role="group" aria-label="${t('batchRunning')}">
+   <div class="fp-jobs-head"><p class="fp-jobs-summary" data-jobs-summary></p><button type="button" class="ghost small" data-jobs-head></button><span class="fp-jobs-track" aria-hidden="true" hidden><span></span></span></div>
+   <p class="fp-jobs-status" role="status"></p></div>`;
  // The strip of a started batch; tickJobs() moves it every second.
  function paintBatchStrip(box){
   const summary=box.querySelector('[data-jobs-summary]'),track=box.querySelector('.fp-jobs-track');
   const p=jobs.batch&&jobsBatchProgress(jobs.batch,Date.now());
-  summary.textContent=p?t('batchProgress',{done:num(p.done),total:num(p.total),left:formatDuration(p.left,{seconds:true})}):'';
+  const text=p?`<b>${t('batchRunning')}</b> · ${escape(t('batchProgress',{done:num(p.done),total:num(p.total),left:formatDuration(p.left)}))}`:jobs.finished?`<b>${t('batchDone')}</b>`:'';
+  if(summary.innerHTML!==text)summary.innerHTML=text;
+  summary.dataset.state=p?'running':jobs.finished?'done':'idle';
   track.hidden=!p;
   track.firstElementChild.style.width=(p&&p.total?p.done/p.total*100:0).toFixed(2)+'%';
  }
- function jobsFocus(){
-  const el=document.activeElement;
-  if(!el||!root.contains(el)||!el.closest('.fp-jobs'))return null;
-  if(el.matches('summary'))return {summary:true};
-  if(el.dataset.jobsPage)return {pager:el.dataset.jobsPage};
-  const card=el.closest('.fp-job');
-  if(card)return {job:card.dataset.job,act:el.hasAttribute('data-jobs-done')?'done':el.hasAttribute('data-jobs-cancel')?'cancel':null};
-  return {head:true};
- }
- // Same control if it survives; else the card's first action, then the card; the other pager button at an edge.
- function restoreJobsFocus(saved){
-  if(!saved)return;
-  const box=root.querySelector('.fp-jobs'),find=selector=>box.querySelector(selector),usable=el=>el&&!el.disabled&&!el.closest('nav[hidden]')&&(el.matches('summary')||!el.closest('details:not([open])'));
-  let target;
-  if(saved.summary)target=find('.fp-jobs-more>summary');
-  else if(saved.pager)target=[saved.pager,saved.pager==='prev'?'next':'prev'].map(side=>find(`[data-jobs-page="${side}"]`)).find(usable);
-  else if(saved.job!=null){
-   const card=find(`.fp-job[data-job="${saved.job}"]`);
-   target=card&&saved.act?card.querySelector(`[data-jobs-${saved.act}]`)??card.querySelector('button')??card:card;
-  }
-  if(!usable(target))target=find('[data-jobs-head]');
-  if(!usable(target))target=find('#fp-jobs-title');
-  target.focus({preventScroll:true});
- }
- function paintJobs(estimate,focus=jobsFocus()){
+ function paintJobs(estimate){
   const box=root.querySelector('.fp-jobs');
   if(!box)return;
-  const model=jobsModel(estimate),view=jobsPage(model.list??[],jobs.page),running=!!jobs.batch;
-  jobs.page=view.page;jobs.signature=jobsSignature(model.list);
-  box.querySelector('#fp-jobs-title').textContent=t(running?'batchRunning':'jobsTitle');
+  const focused=document.activeElement?.matches?.('[data-jobs-head]');
+  // Everything ready (or cancelled in an older version): the batch closes by itself and says so.
+  if(jobs.batch&&!jobsView(jobs.batch,Date.now()).hasPending){commitJobs({close:true,expect:jobs.batch.id});if(!jobs.batch)jobs.finished=true;}
+  const running=!!jobs.batch,m=running?null:estimate??calculate();
   paintBatchStrip(box);
-  const count=running?jobs.batch.jobs:productionSplitValid(state.split)?state.jobs:null;
-  box.querySelector('.fp-jobs-more>summary').textContent=t('jobsShow',{n:count==null?'—':num(count)});
   const head=box.querySelector('[data-jobs-head]');
-  head.textContent=t(running?'jobsClose':'jobsStart');
+  head.textContent=t(running?'jobsStop':'jobsStart');
   head.toggleAttribute('data-jobs-close',running);head.toggleAttribute('data-jobs-start',!running);
-  head.disabled=!running&&!model.list;
+  head.disabled=!running&&!(m.valid&&!m.pending);
   const status=[jobs.note&&t(jobs.note),jobs.unreadable&&!running&&t('jobsUnreadable')].filter(Boolean).join(' ');
   const note=box.querySelector('.fp-jobs-status');if(note.textContent!==status)note.textContent=status;
-  const list=box.querySelector('.fp-jobs-list');
-  list.innerHTML=view.items.map(x=>jobCard(x,model)).join('');list.hidden=!model.list;
-  box.querySelector('.fp-jobs-empty').hidden=!!model.list;
-  const pager=box.querySelector('.fp-pager'),label=pager.querySelector('span'),text=t('jobsPageOf',{page:view.page+1,pages:view.pages});
-  pager.hidden=view.pages<2;
-  pager.querySelector('[data-jobs-page=prev]').disabled=view.page===0;
-  pager.querySelector('[data-jobs-page=next]').disabled=view.page===view.pages-1;
-  if(label.textContent!==text)label.textContent=text;
-  restoreJobsFocus(focus);
+  if(focused&&!head.disabled)head.focus({preventScroll:true});
   scheduleJobs();
  }
- // The tick only runs while the list is on screen and some job is still queued or running.
+ // The tick only runs while the strip is on screen and some job is still queued or running.
  const jobsVisible=()=>!root.hidden&&state.tab==='plan'&&document.visibilityState!=='hidden';
  function stopJobsTimer(){clearInterval(jobs.timer);jobs.timer=0;}
  function scheduleJobs(){
@@ -827,65 +806,50 @@ const ProductionUI=(()=>{
  }
  function tickJobs(){
   if(!jobsVisible()||!jobs.batch){stopJobsTimer();return;}
-  const view=jobsView(jobs.batch,Date.now());
-  // A status change repaints the list; otherwise only the visible countdowns and bars move.
-  if(jobsSignature(view.list)!==jobs.signature){paintJobs();return;}
+  if(!jobsView(jobs.batch,Date.now()).hasPending){paintJobs();return;}
   const box=root.querySelector('.fp-jobs');
   if(box)paintBatchStrip(box);
-  for(const card of root.querySelectorAll('.fp-job[data-status=active]')){
-   const x=view.list[Number(card.dataset.job)];
-   card.querySelector('[data-job-left]').textContent=jobTime(x);
-   card.querySelector('.fp-job-bar').style.width=jobWidth(x);
-  }
-  if(!view.hasPending)stopJobsTimer();
  }
  function refreshJobs(){syncJobs();paintJobs();}
  window.addEventListener('storage',e=>{if(e.key===null||e.key===PRODUCTION_JOBS_KEY)refreshJobs();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopJobsTimer();else if(!root.hidden)refreshJobs();});
  root.addEventListener('click',e=>{
-  const button=e.target.closest('.fp-jobs button');
+  const button=e.target.closest('.fp-jobs [data-jobs-head]');
   if(!button||button.disabled)return;
-  if(button.dataset.jobsPage)jobs.page+=button.dataset.jobsPage==='next'?1:-1;
-  else if(button.hasAttribute('data-jobs-start'))startJobs();
+  if(button.hasAttribute('data-jobs-start'))startJobs();
   else if(button.hasAttribute('data-jobs-close'))closeJobs();
-  else commitJobs({mark:Number(button.closest('.fp-job').dataset.job),value:button.hasAttribute('data-jobs-done')?'done':'cancel'});
   paintJobs();
  });
  syncJobs();
  function render(){
   renderLater=false;
   lang=S.lang==='en'?'en':'es';
-  setSplit(state.split);
+  setChars(state.chars);
   // Read the native disclosure before replacing its DOM; user choice wins.
   const profileOpen=!!root.querySelector('#fp-industry-profile')?.open;
   const active=root.contains(document.activeElement)?document.activeElement:null;
-  const jobsFocused=jobsFocus();
-  const jobsMore=root.querySelector('.fp-jobs-more');
-  if(jobsMore)jobs.open=jobsMore.open;
-  const splitScroll=root.querySelector('.fp-split')?.scrollTop??0;
-  const stepFocus=active?.dataset.stepper!=null?`[data-stepper="${active.dataset.stepper}"][data-delta="${active.dataset.delta}"]`:null;
+  // FB-PLAN-03: the character controls (name, «Igual», ✕, + Add) get the focus back on the same character.
+  const charFocus=active?.matches('[data-char-name],[data-char-same],[data-char-add]')?['data-char-name','data-char-same','data-char-add'].map(a=>active.hasAttribute(a)?`[${a}${a==='data-char-add'?'':`="${active.getAttribute(a)}"`}]`:null).find(Boolean):null;
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
-  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-split],[data-chars],[data-result-mine],[data-check-input]')?active:null;
-  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,split:active.dataset.split,chars:active.hasAttribute('data-chars'),paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),checkInput:active.dataset.checkInput,value:active.value}:null;
+  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-char-field],[data-char-rename],[data-result-mine],[data-check-input]')?active:null;
+  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,charField:active.dataset.charField,char:active.dataset.char,rename:active.dataset.charRename,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),checkInput:active.dataset.checkInput,value:active.value}:null;
   const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
   const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti';
   const loadedIcons=new Map([...root.querySelectorAll(icons)].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
   const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
-   <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
+   <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel fp-lote"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
-   ${renderSplit()}
-   ${pick('kind',t('kind'),[['BPO',t('labelOriginalBpo')],['BPC',t('labelCopyBpc')]])}${input('me','ME %')}${input('te','TE %')}
-   ${input('runs',t('runs'))}${state.kind==='BPC'?`<div class="fp-wide">${input('available',t('available'))}</div>`:''}
-   <div class="fp-wide">${pick('facility',t('facility'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']])}</div><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
-   ${systemStationSelects('site')}${produceHereBox()}${catalogLine()}
+   ${renderChars()}
+   ${renderSite()}<details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
    ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
    ${state.facility==='station'?rigPick('rigM','material'):['azbel','sotiyo'].includes(state.facility)?rigPick('rigM','combined'):rigPick('rigM','material')+rigPick('rigT','time')}
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
-   ${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}
-   ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
-   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${m.valid&&productionSplitValid(state.split)?quantity(state.jobs*state.runs):'—'}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule no-tr">${t('timeNote')}</p>${renderBpoCard()}${jobsPanel()}<button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button></section></div></section>
+   ${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}${input('regionTax',t('regionTax'),'any',cleanDecimal)}
+   ${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'),'mm-form-span2')}${systemNotice?`<p class="fp-note fp-wide fp-system-notice">${escape(systemNotice)}</p>`:''}</div></details></div>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
+   <button class="ghost fp-next" type="button" data-tab="materials">${t('next')}</button></section>
+   <section class="panel fp-out"><h3 class="fp-panel-title">${t('output')}</h3>${jobsPanel()}${renderOverview(m)}${renderBpoCard(m)}</section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    ${renderSteps(m)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}
@@ -904,20 +868,14 @@ const ProductionUI=(()=>{
    const displayAmount=copy.closest('.fp-budget')?amount.replace(/\.00$/,''):amount;
    copy.replaceChildren(document.createTextNode(displayAmount),unit);
   });
-  const splitBox=root.querySelector('.fp-split');
-  if(splitBox)splitBox.scrollTop=splitScroll;
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
-  else if(stepFocus){
-   // A button that reached its limit hands the focus to its own field.
-   const next=root.querySelector(stepFocus);
-   (next?.disabled?next.parentElement.querySelector('input'):next)?.focus({preventScroll:true});
-  }
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.split!=null?`[data-split="${focus.split}"]`:focus.chars?'[data-chars]':focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
-  paintJobs(m,jobsFocused);
+  else if(charFocus)(root.querySelector(charFocus)??root.querySelector('[data-char-add]'))?.focus({preventScroll:true});
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.charField?`[data-char-field="${focus.charField}"][data-char="${focus.char}"]`:focus.rename!=null?`[data-char-rename="${focus.rename}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  paintJobs(m);
   fitMaterialStats();
-  // An open profile needs the catalog (systems/stations) once assets are authorized.
-  if(root.querySelector('#fp-industry-profile')?.open)queueMicrotask(ensureCatalog);
+  // FB-PLAN-03: «Sistema · Instalación» is on Plan itself: it needs the catalog (systems/stations) once assets are authorized.
+  if(state.tab==='plan')queueMicrotask(ensureCatalog);
 
  }
  // Three figures in a row while all of them fit; otherwise every card switches together to label/value rows.
@@ -990,38 +948,68 @@ const ProductionUI=(()=>{
   field.value=stockUncertain(id)&&!value?'':num(value);
   field.setCustomValidity('');
  });
- // Every keystroke in a P field updates the total, the card and Materials; the field keeps its node, focus and draft.
+ // FB-PLAN-03: every keystroke in a character field keeps digits only within its limits and updates every figure;
+ // the field keeps its node, focus and caret. An emptied field takes its value back when it is left.
  root.addEventListener('input',e=>{
   const field=e.target;
-  if(!field.matches('[data-split]'))return;
-  const value=field.value.trim()===''?NaN:Number(field.value),split=[...state.split];
-  split[Number(field.dataset.split)]=value;
-  if(splitOk(value))field.removeAttribute('aria-invalid');else field.setAttribute('aria-invalid','true');
-  setSplit(split);savePlan();render();
+  if(!field.matches('[data-char-field]'))return;
+  const key=field.dataset.charField,i=Number(field.dataset.char),value=productionClampField(key,field.value);
+  if(value==null){if(field.value!=='')field.value='';return;}
+  if(field.value!==String(value))field.value=String(value);
+  if(!state.chars[i]||state.chars[i][key]===value)return;
+  state.chars[i]={...state.chars[i],[key]:value};setChars(state.chars);savePlan();render();
  });
- // FB-PLAN-02: the number of characters is confirmed on change; a repaint never confirms it, and the repaint it
- // causes waits for the interaction to end so the control being clicked is not replaced.
- root.addEventListener('change',e=>{
+ root.addEventListener('focusout',e=>{
   const field=e.target;
-  if(!field.matches('[data-chars]'))return;
-  if(repainting){iskDrafts.add(field);return;}
-  iskDrafts.delete(field);
-  const n=Number(field.value),valid=Number.isSafeInteger(n)&&n>=1&&n<=PRODUCTION_MAX_CHARACTERS;
-  field.setCustomValidity(valid?'':t('charsRange'));
-  if(!valid){field.setAttribute('aria-invalid','true');return;}
-  field.removeAttribute('aria-invalid');
-  setSplit(resizeSplit(state.split,n));savePlan();renderAfterFocus();
+  if(repainting)return;
+  if(field.matches('[data-char-field]')){
+   const c=state.chars[Number(field.dataset.char)];
+   if(c&&productionClampField(field.dataset.charField,field.value)!==c[field.dataset.charField])field.value=String(c[field.dataset.charField]);
+  }else if(field.matches('[data-char-rename]'))renameChar(field,true,true);
+ });
+ // A click on the name edits it; Enter or leaving saves (empty goes back to the automatic name), Escape cancels.
+ function renameChar(field,save,defer=false){
+  const i=Number(field.dataset.charRename);
+  if(charRename!==i)return;
+  charRename=null;
+  if(save&&state.chars[i]){
+   const name=field.value.trim().slice(0,40),c={...state.chars[i]};
+   if(name)c.name=name;else delete c.name;
+   state.chars[i]=c;savePlan();
+  }
+  if(defer){renderAfterFocus();return;}
+  render();root.querySelector(`[data-char-name="${i}"]`)?.focus({preventScroll:true});
+ }
+ root.addEventListener('keydown',e=>{
+  if(!e.target.matches?.('[data-char-rename]')||!['Enter','Escape'].includes(e.key))return;
+  e.preventDefault();renameChar(e.target,e.key==='Enter');
  });
  root.addEventListener('click',e=>{
-  const button=e.target.closest('[data-stepper]');
-  if(!button||button.disabled)return;
-  const key=button.dataset.stepper,delta=Number(button.dataset.delta);
-  if(key==='chars')setSplit(resizeSplit(state.split,Math.min(PRODUCTION_MAX_CHARACTERS,Math.max(1,state.chars+delta))));
-  else{
-   const i=Number(key),split=[...state.split];
-   if(i<split.length){split[i]=splitOk(split[i])?Math.max(1,split[i]+delta):1;setSplit(split);}
+  const at=sel=>e.target.closest(sel);
+  let el;
+  if((el=at('[data-char-name]'))){
+   charRename=Number(el.dataset.charName);render();
+   const field=root.querySelector(`[data-char-rename="${charRename}"]`);field?.focus({preventScroll:true});field?.select();return;
   }
-  savePlan();render();
+  if(at('[data-char-add]')){
+   // A new Alt starts «Igual» to Main, with the last character's jobs.
+   const main=state.chars[0],last=state.chars.at(-1);
+   setChars([...state.chars,{jobs:last.jobs,runs:main.runs,me:main.me,te:main.te,same:true}]);savePlan();render();
+   root.querySelector('[data-char-add]')?.focus({preventScroll:true});return;
+  }
+  if((el=at('[data-char-remove]'))){
+   const i=Number(el.dataset.charRemove);
+   if(i>0){setChars(state.chars.filter((_,k)=>k!==i));if(charRename!=null)charRename=null;savePlan();render();}
+   root.querySelector('[data-char-add]')?.focus({preventScroll:true});
+  }
+ });
+ // «Igual» copies Main's runs, ME and TE (the formulas read them through productionResolveGroups).
+ root.addEventListener('change',e=>{
+  const box=e.target;
+  if(!box.matches('[data-char-same]'))return;
+  const i=Number(box.dataset.charSame),c={...state.chars[i]};
+  if(box.checked)c.same=true;else{delete c.same;Object.assign(c,{runs:state.chars[0].runs,me:state.chars[0].me,te:state.chars[0].te});}
+  state.chars[i]=c;setChars(state.chars);savePlan();render();
  });
  root.addEventListener('input',e=>{
   const field=e.target;
@@ -1220,7 +1208,7 @@ const ProductionUI=(()=>{
  root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned],[data-result-mine]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
  root.addEventListener('click',e=>{const complete=e.target.closest('[data-complete]');if(complete){const row=calculateManufacturing().rows.find(r=>r.id===Number(complete.dataset.complete));if(row&&row.owned<row.required){setOwned(row.id,row.required);render();root.querySelector(`[data-complete="${row.id}"]`)?.focus();}return;}const toggle=e.target.closest('[data-material-toggle]');if(toggle){const id=toggle.dataset.materialToggle;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();root.querySelector(`[data-material-toggle="${id}"]`)?.focus({preventScroll:true});return;}const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);root.querySelector(`#fp-tab-${state.tab}`)?.focus();});
  root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=PRODUCTION_TABS;setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
- root.addEventListener('change',e=>{if(e.target.matches('[data-split],[data-chars],[data-paid-amount],[data-result-mine],[data-check-bp],[data-check-input]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
+ root.addEventListener('change',e=>{if(e.target.matches('[data-char-field],[data-char-same],[data-char-rename],[data-paid-amount],[data-result-mine],[data-check-bp],[data-check-input]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility')setFacility(state.facility);if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
 
  async function updatePrices(singleId){
   if(loading){if(!singleId)refreshAll=true;return;}

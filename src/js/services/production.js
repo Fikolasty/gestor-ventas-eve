@@ -103,7 +103,8 @@ async function productionInventory(auth,materialIds,system=null){
  const containerTypes=new Set([...candidates].filter(id=>productionContainerTypeCache.get(id)));
  const groups=productionAssetLocations(rows,materialIds,containerTypes);
  const locations=system?groups.filter(g=>Object.keys(g.stock).length):groups;
- const names={},systems={},systemIds={};
+ // types: the structure type of each place, from the same structure read (FB-PLAN-03 detects the installation with it).
+ const names={},systems={},systemIds={},types={};
  await pool([...new Set(locations.map(g=>g.root))],ESI_POOL,async id=>{
   try{
    const station=id>=60000000&&id<64000000;
@@ -112,6 +113,7 @@ async function productionInventory(auth,materialIds,system=null){
    if(typeof place.name==='string'&&place.name.trim())names[id]=place.name;
    const systemId=station?place.system_id:place.solar_system_id;
    if(Number.isSafeInteger(systemId)&&systemId>0)systemIds[id]=systemId;
+   if(!station&&Number.isSafeInteger(place.type_id)&&place.type_id>0)types[id]=place.type_id;
   }catch(e){/* ESI can deny structure metadata without invalidating its assets. */}
  });
  const systemNames=system?{[system.id]:system.name}:{};
@@ -123,7 +125,7 @@ async function productionInventory(auth,materialIds,system=null){
  const containers=selected.filter(g=>g.container).map(g=>g.container);
  for(let i=0;i<containers.length;i+=1000){try{const result=await (await auth.names(containers.slice(i,i+1000))).json();for(const x of result)if(containers.includes(x.item_id)&&typeof x.name==='string'&&x.name!=='None')names[x.item_id]=x.name;}catch(e){/* IDs remain usable without guessing names. */}}
  if(auth.identity()?.id!==pilot.id)throw Error('Character changed');
- const catalog={pilot,locations,names,systems,systemIds,systemNames,itemCount:rows.length,queriedAt:Date.now(),updatedAt:stamp?Date.parse(stamp):null};
+ const catalog={pilot,locations,names,systems,systemIds,systemNames,types,itemCount:rows.length,queriedAt:Date.now(),updatedAt:stamp?Date.parse(stamp):null};
  return system?productionInventoryForSystem(catalog,system):catalog;
 }
 function productionInventoryForSystem(catalog,system,station=null){

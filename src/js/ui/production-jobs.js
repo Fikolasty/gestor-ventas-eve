@@ -2,12 +2,37 @@
 // The calendar is derived from one fixed snapshot, so it survives reloads and never drifts.
 // v:1 batches (one pool of `slots`) stay readable and keep their calendar; new batches are v:2 with the split per character.
 const PRODUCTION_JOBS_KEY='mm.production.jobs.v1';
-// FB-SPLIT-01: the plan's split per character (P1, P2…), kept apart from the timer so closing a batch never erases it.
+// FB-SPLIT-01: the plan per character, kept apart from the timer so closing a batch never erases it.
 const PRODUCTION_PLAN_KEY='mm.production.plan.v1';
-function readProductionPlan(raw){
- try{const plan=JSON.parse(raw);if(plan&&plan.v===1&&productionSplitValid(plan.split))return [...plan.split];}catch(e){}
- return [10];
+// FB-PLAN-03: v:2 keeps one entry per character {jobs,runs,me,te} with its optional name and «Igual» (same, Alts only).
+// A v:1 split (job counts only) migrates with the global runs/ME/TE given in defaults; jobs above 11 are cut to 11.
+// Read entry by entry and field by field: an invalid value is ignored (the default stands) and never discards the rest.
+function readProductionPlan(raw,defaults=PRODUCTION_GROUP_DEFAULTS){
+ const limits=PRODUCTION_GROUP_LIMITS,keys=Object.keys(limits);
+ const inRange=(k,v)=>Number.isSafeInteger(v)&&v>=limits[k][0]&&v<=limits[k][1];
+ const base=Object.fromEntries(keys.map(k=>[k,inRange(k,defaults?.[k])?defaults[k]:PRODUCTION_GROUP_DEFAULTS[k]]));
+ // Jobs are never invalid for being many: they are cut to the 11 slots of one character.
+ const jobs=v=>Number.isSafeInteger(v)&&v>=1?Math.min(v,limits.jobs[1]):null;
+ const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+ let chars=[];
+ try{
+  const plan=JSON.parse(raw);
+  if(plan?.v===1&&Array.isArray(plan.split))chars=plan.split.map(jobs).filter(n=>n!=null).map(n=>({...base,jobs:n}));
+  else if(plan?.v===2&&Array.isArray(plan.chars))chars=plan.chars.filter(object).map(c=>{
+   const out={...base,jobs:jobs(c.jobs)??base.jobs};
+   for(const k of ['runs','me','te'])if(inRange(k,c[k]))out[k]=c[k];
+   if(typeof c.name==='string'&&c.name.trim())out.name=c.name.trim().slice(0,40);
+   if(c.same===true)out.same=true;
+   return out;
+  });
+ }catch(e){}
+ if(!chars.length)chars=[{...base}];
+ // Main is never «Igual»: there is nothing to copy from.
+ delete chars[0].same;
+ return chars;
 }
+// The stored form of a plan: only what a character really has.
+const productionPlanText=chars=>JSON.stringify({v:2,chars:chars.map(({jobs,runs,me,te,name,same},i)=>({jobs,runs,me,te,...(name?{name}:{}),...(i&&same?{same:true}:{})}))});
 function jobsBatchFrom(plan,estimate,recipe,now,id){
  return {v:2,id,fuel:recipe.id,bp:recipe.bp,runs:plan.runs,jobs:plan.jobs,split:[...plan.split],perJob:estimate.perJobSeconds,startedAt:now,marks:{}};
 }
@@ -50,23 +75,6 @@ function jobsSource(raw,{batch,unsaved,closedId}){
  if(stored)return stored.id===batch.id?JSON.stringify({...stored,marks:{...batch.marks,...stored.marks}}):raw;
  return unsaved==='new'?JSON.stringify(batch):raw;
 }
-// New characters start with the last one's jobs (1 while that field is an unfinished draft); fewer keeps the first n.
-function resizeSplit(split,n){
- const last=split.at(-1),fill=Number.isSafeInteger(last)&&last>=1?last:1;
- return Array.from({length:n},(_,i)=>i<split.length?split[i]:fill);
-}
-// Up to `max` characters, one pill each. Beyond that equal neighbours are grouped and, if there are still too many
-// groups, the last pill counts the characters left out. value is null for an unfinished draft.
-function productionSplitPills(split,max=12){
- const groups=[];
- split.forEach((n,i)=>{
-  const value=Number.isSafeInteger(n)&&n>=1?n:null,last=groups.at(-1);
-  if(split.length>max&&last&&last.value===value)last.to=i+1;else groups.push({from:i+1,to:i+1,value});
- });
- if(groups.length<=max)return groups;
- const shown=groups.slice(0,max-1);
- return [...shown,{more:split.length-shown.at(-1).to}];
-}
 // The wave of every job and, in v:2, its character. v:1: floor(i/slots). v:2: jobs go to P1, P2… in order and the
 // wave is floor(k/11) within the character.
 function jobsCalendar(batch){
@@ -100,8 +108,4 @@ function jobsBatchProgress(batch,now){
   else end=Math.max(end,batch.startedAt+(calendar[index].wave+1)*batch.perJob*1000);
  }
  return {done,total,left:(end-now)/1000};
-}
-function jobsPage(list,page,size=11){
- const pages=Math.max(1,Math.ceil(list.length/size)),at=Math.min(pages-1,Math.max(0,page));
- return {items:list.slice(at*size,at*size+size),page:at,pages};
 }

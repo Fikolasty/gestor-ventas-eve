@@ -10,14 +10,49 @@ function productionRigBonus(facility,security,rigM,rigT){
  if(!['station','raitaru','azbel','sotiyo'].includes(facility)||mult==null||m==null||t==null)return null;
  return facility==='station'?{material:0,time:0}:{material:m*mult,time:t*mult};
 }
-// FB-SPLIT-01: jobs are split between 1–99 manual characters (P1, P2…); each runs up to 11 at once.
-// The maximum only guards the input (FB-PLAN-02).
-const PRODUCTION_SLOTS_PER_CHARACTER=11,PRODUCTION_MAX_CHARACTERS=99;
-// 1–99 whole counts ≥1 whose total stays within the 10000-job cap; anything else is not a split.
+// FB-SPLIT-01: jobs are split between manual characters (P1, P2…); each runs up to 11 at once.
+// FB-PLAN-03: there is no cap on characters; the 10000-job total bounds the split (each character has ≥1 job).
+const PRODUCTION_SLOTS_PER_CHARACTER=11,PRODUCTION_MAX_CHARACTERS=10000;
+// Whole counts ≥1 whose total stays within the 10000-job cap; anything else is not a split.
 const productionSplitValid=split=>Array.isArray(split)&&split.length>=1&&split.length<=PRODUCTION_MAX_CHARACTERS&&
  split.every(n=>Number.isSafeInteger(n)&&n>=1)&&split.reduce((a,b)=>a+b,0)<=10000;
 // The busiest character sets the waves: max(ceil(j_i/11)).
 const productionWaves=split=>Math.max(...split.map(n=>Math.ceil(n/PRODUCTION_SLOTS_PER_CHARACTER)));
+// FB-PLAN-03: every character is a group {jobs,runs,me,te}. With ≤11 jobs each, all of a character's jobs run at once.
+// Hard limits of the Plan fields (whole numbers): jobs 1–11, runs ≥1, ME 0–10, TE 0–20.
+const PRODUCTION_GROUP_LIMITS={jobs:[1,PRODUCTION_SLOTS_PER_CHARACTER],runs:[1,1000000],me:[0,10],te:[0,20]};
+const PRODUCTION_GROUP_DEFAULTS={jobs:10,runs:200,me:10,te:20};
+// What a field may hold: digits only, clamped to its limits. null when nothing numeric was typed.
+function productionClampField(key,text){
+ const digits=String(text??'').replace(/\D/g,''),[lo,hi]=PRODUCTION_GROUP_LIMITS[key];
+ return digits?Math.min(hi,Math.max(lo,Number(digits))):null;
+}
+const productionGroupValid=g=>!!g&&typeof g==='object'&&
+ Object.entries(PRODUCTION_GROUP_LIMITS).every(([k,[lo,hi]])=>Number.isSafeInteger(g[k])&&g[k]>=lo&&g[k]<=hi);
+const productionGroupsValid=groups=>Array.isArray(groups)&&groups.length>=1&&groups.every(productionGroupValid)&&
+ groups.reduce((a,g)=>a+g.jobs,0)<=10000;
+// «Igual»: an Alt marked same takes Main's runs, ME and TE; its jobs stay its own. Main is the first character.
+function productionResolveGroups(chars){
+ const main=chars[0];
+ return chars.map((c,i)=>{const from=i>0&&c.same?main:c;return {jobs:c.jobs,runs:from.runs,me:from.me,te:from.te};});
+}
+// Totals of a plan: jobs, runs (Σ jobs×runs) and characters.
+const productionGroupsTotals=groups=>({jobs:groups.reduce((a,g)=>a+g.jobs,0),runs:groups.reduce((a,g)=>a+g.jobs*g.runs,0),chars:groups.length});
+// FB-PLAN-03: the installation type from the structure type the inventory already reads (no new ESI call).
+// Type IDs and names checked against ESI /universe/types (2026-12-08); see docs/PRODUCTION_205.md.
+// Only Raitaru/Azbel/Sotiyo carry a manufacturing bonus; the other Upwell types take the NPC station figures.
+const PRODUCTION_STRUCTURE_TYPES={35825:'Raitaru',35826:'Azbel',35827:'Sotiyo',35832:'Astrahus',35833:'Fortizar',35834:'Keepstar',
+ 35835:'Athanor',35836:'Tatara',47512:"'Moreau' Fortizar",47513:"'Draccous' Fortizar",47514:"'Horizon' Fortizar",47515:"'Marginis' Fortizar",
+ 47516:"'Prometheus' Fortizar",40340:'Upwell Palatine Keepstar'};
+const PRODUCTION_FACILITY_BY_NAME={Raitaru:'raitaru',Azbel:'azbel',Sotiyo:'sotiyo'};
+// {name,facility} for a location: NPC stations by their ID range, structures by type ID. null when it cannot be told.
+function productionFacilityOf(locationId,typeId){
+ if(Number.isSafeInteger(locationId)&&locationId>=60000000&&locationId<64000000)return {name:null,facility:'station'};
+ const name=PRODUCTION_STRUCTURE_TYPES[typeId];
+ return name?{name,facility:PRODUCTION_FACILITY_BY_NAME[name]??'station'}:null;
+}
+// FB-PLAN-03: with p.groups each character is a group; materials, runs, blocks, EIV and installation add up over the groups
+// and the batch lasts as long as the slowest group's job. Without groups the legacy single pool (jobs/runs/me/te) applies.
 function productionEstimate(p,recipe,quotes,adjusted,rates){
  const integer=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
  const percent=v=>Number.isFinite(v)&&v>=0&&v<=100;
@@ -26,12 +61,14 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  const facilities={station:[1,1,1],raitaru:[.99,.85,.97],azbel:[.99,.8,.96],sotiyo:[.99,.7,.95]};
  const facility=facilities[p.facility],mult=productionSecurityMultiplier(p.security);
  const rigM=[0,.02,.024][p.rigM],rigT=[0,.20,.24][p.rigT];
- // With a split, it alone decides the waves (and must add up to the total); without one, the single-pool slots do.
- const pool=p.split!=null?productionSplitValid(p.split)&&p.split.reduce((a,b)=>a+b,0)===p.jobs:integer(p.slots,1);
- const valid=!!recipe&&integer(p.jobs,1)&&integer(p.runs,1)&&pool&&
-  p.jobs<=10000&&p.runs<=1000000&&percent(p.me)&&p.me<=10&&percent(p.te)&&p.te<=20&&
+ const grouped=p.groups!=null,groups=grouped?p.groups:[{jobs:p.jobs,runs:p.runs,me:p.me,te:p.te}];
+ // Groups: each one ≤11 jobs (one wave). Legacy: a split alone decides the waves (and must add up to the total), else the slots do.
+ const pool=grouped?productionGroupsValid(groups):p.split!=null?productionSplitValid(p.split)&&p.split.reduce((a,b)=>a+b,0)===p.jobs:integer(p.slots,1);
+ const jobs=grouped&&pool?groups.reduce((a,g)=>a+g.jobs,0):p.jobs;
+ const valid=!!recipe&&pool&&integer(jobs,1)&&jobs<=10000&&
+  groups.every(g=>integer(g.runs,1)&&g.runs<=1000000&&percent(g.me)&&g.me<=10&&percent(g.te)&&g.te<=20)&&
   integer(p.industry,1)&&p.industry<=5&&integer(p.advanced)&&p.advanced<=5&&
-  ['BPO','BPC'].includes(p.kind)&&(p.kind!=='BPC'||integer(p.available,1)&&p.runs<=p.available)&&
+  ['BPO','BPC'].includes(p.kind)&&(p.kind!=='BPC'||integer(p.available,1)&&groups.every(g=>g.runs<=p.available))&&
   !!facility&&mult!=null&&rigM!=null&&rigT!=null&&(!['azbel','sotiyo'].includes(p.facility)||p.rigM===p.rigT)&&
   ['sell','buy','discount'].includes(p.acquire)&&['order','instant'].includes(p.sale)&&
   money(p.shipping)&&Number.isSafeInteger(Math.round(p.shipping*100))&&Math.abs(p.shipping*100-Math.round(p.shipping*100))<1e-6&&money(p.outbound)&&
@@ -39,14 +76,19 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
   (p.index==null||percent(p.index))&&(p.install==null||money(p.install));
  if(!valid)return {valid:false,rows:[],blocks:0,complete:false,priceComplete:false,shipped:[],purchases:0};
  const bonus=productionRigBonus(p.facility,p.security,p.rigM,p.rigT);
- const mFactor=facility[0]*(1-bonus.material)*(1-p.me/100);
- const seconds=recipe.time*p.runs*(1-p.te/100)*facility[1]*(1-bonus.time)*(1-.04*p.industry)*(1-.03*p.advanced);
- const waves=p.split!=null?productionWaves(p.split):Math.ceil(p.jobs/p.slots),blocks=p.jobs*p.runs*recipe.quantity;
- let purchases=0,opportunity=0,priceComplete=true,opportunityComplete=true,eiv=0,eivComplete=true;
+ const per=groups.map(g=>({jobs:g.jobs,runs:g.runs,me:g.me,te:g.te,mFactor:facility[0]*(1-bonus.material)*(1-g.me/100),eiv:0,
+  seconds:recipe.time*g.runs*(1-g.te/100)*facility[1]*(1-bonus.time)*(1-.04*p.industry)*(1-.03*p.advanced)}));
+ // Characters run in parallel: the slowest group's job is the batch (legacy: one pool, its waves in series).
+ const seconds=Math.max(...per.map(g=>g.seconds));
+ const waves=grouped?1:p.split!=null?productionWaves(p.split):Math.ceil(p.jobs/p.slots);
+ const blocks=per.reduce((a,g)=>a+g.jobs*g.runs*recipe.quantity,0);
+ let purchases=0,opportunity=0,priceComplete=true,opportunityComplete=true,eivComplete=true;
  const rows=recipe.materials.map(material=>{
   const id=material.id,base=material.quantity;
-  const perJob=Math.max(p.runs,Math.ceil(Math.round(base*p.runs*mFactor*100)/100));
-  const stock=productionStock(perJob*p.jobs,p.owned[id]??0),q=quotes[id];
+  // Per job and per group (each with its own runs and ME), then summed over the groups' jobs.
+  const perJobs=per.map(g=>Math.max(g.runs,Math.ceil(Math.round(base*g.runs*g.mFactor*100)/100)));
+  const perJob=per.length===1?perJobs[0]:null;
+  const stock=productionStock(per.reduce((a,g,i)=>a+perJobs[i]*g.jobs,0),p.owned[id]??0),q=quotes[id];
   const buy=positive(q?.topBuy)?q.topBuy:null,sell=positive(q?.topSell)?q.topSell:null;
   const discount=p.discount[id]??0;
   if(!percent(discount))throw new RangeError('Invalid material discount');
@@ -56,7 +98,7 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
   if(cost==null)priceComplete=false;else purchases+=cost;
   const ownedValue=stock.used===0?0:buy!=null?stock.used*buy*rates.instant:null;
   if(ownedValue==null)opportunityComplete=false;else opportunity+=ownedValue;
-  const adj=adjusted[id];if(!money(adj))eivComplete=false;else eiv+=base*p.runs*adj;
+  const adj=adjusted[id];if(!money(adj))eivComplete=false;else per.forEach(g=>{g.eiv+=base*g.runs*adj;});
   const units=p.sent[id]??stock.missing;productionWhole(units,'shipped units');
   return {id,name:material.name,...stock,perJob,buy,sell,price:positive(price)?price:null,cost,
    included:p.included[id]??false,units,shipping:0,queriedAt:q?.queriedAt||null,
@@ -65,7 +107,10 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  const allocation=productionShipping(Math.round(p.shipping*100),rows.map(r=>({typeId:r.id,units:r.units,selected:r.included})));
  rows.forEach(r=>{r.shipping=allocation.rows.find(x=>x.typeId===r.id).shippingCents/100;
   r.landed=r.cost==null?null:r.cost+r.shipping;r.shippingUnit=r.units>0?r.shipping/r.units:null;});
- const install=p.install??(eivComplete&&p.index!=null?Math.ceil(eiv*(p.index/100*facility[2]+(p.facilityTax+p.sccTax+p.alphaTax+p.regionTax)/100))*p.jobs:null);
+ // EIV uses the BASE recipe; the fee is rounded up per job and summed over each group's jobs.
+ const install=p.install??(eivComplete&&p.index!=null?per.reduce((a,g)=>a+Math.ceil(g.eiv*(p.index/100*facility[2]+(p.facilityTax+p.sccTax+p.alphaTax+p.regionTax)/100))*g.jobs,0):null);
+ // The facility (station) tax alone: per batch and the average per job.
+ const stationTax=eivComplete?per.reduce((a,g)=>a+g.eiv*p.facilityTax/100*g.jobs,0):null;
  const expenses=priceComplete&&install!=null?purchases+p.shipping+p.outbound+install:null;
  const economic=expenses!=null&&opportunityComplete?expenses+opportunity:null;
  const product=quotes[recipe.id],salePrice=p.fuelPrice??(p.sale==='order'?product?.topSell:product?.topBuy);
@@ -75,7 +120,9 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  const cashProfit=allocation.complete&&expenses!=null&&net!=null?net-expenses:null;
  const profit=complete?net-economic:null;
  return {valid:true,complete,priceComplete,opportunityComplete,allocation,rows,shipped:rows.filter(r=>r.included&&r.units>0),
-  blocks,purchases,opportunity:opportunityComplete?opportunity:null,install,eiv:eivComplete?eiv*p.jobs:null,
+  jobs,totalRuns:per.reduce((a,g)=>a+g.jobs*g.runs,0),groups:per.map(({jobs,runs,me,te,seconds})=>({jobs,runs,me,te,seconds})),
+  stationTax,stationTaxPerJob:stationTax==null?null:stationTax/jobs,
+  blocks,purchases,opportunity:opportunityComplete?opportunity:null,install,eiv:eivComplete?per.reduce((a,g)=>a+g.eiv*g.jobs,0):null,
   expenses,economic,net,profit,cashProfit,even:allocation.complete&&economic!=null&&rate>0?economic/(blocks*rate):null,
   buySaving:allocation.complete&&economic!=null&&positive(product?.topSell)?blocks*product.topSell-economic:null,
   seconds:seconds*waves,perJobSeconds:seconds,waves,volume:blocks*recipe.volume,
