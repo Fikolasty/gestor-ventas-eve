@@ -3080,8 +3080,8 @@
     "en": "Local proposal · example data"
   },
   "production.plan": {
-    "es": "Plan",
-    "en": "Plan"
+    "es": "Planeación",
+    "en": "Planning"
   },
   "production.materials": {
     "es": "Materiales",
@@ -5913,8 +5913,8 @@
     "en": "Declared by you"
   },
   "production.steps": {
-    "es": "Paso a paso",
-    "en": "Step by step"
+    "es": "Pasos",
+    "en": "Steps"
   },
   "production.stepsHeading": {
     "es": "Tu plan paso a paso",

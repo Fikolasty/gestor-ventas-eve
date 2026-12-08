@@ -44,6 +44,26 @@ class ProductionChecklistTests(unittest.TestCase):
  def stored(self,page,fuel):
   raw=page.evaluate('k=>localStorage.getItem(k)',KEY)
   return json.loads(raw)['plans'].get(str(fuel)) if raw else None
+ def test_steps_tab_opens_and_keeps_its_state_across_tabs_and_reload(self):
+  # CAMBIA: the checklist lives only in «Pasos», third of Planeación · Materiales · Pasos · Resultado.
+  self.p.locator('#fp-tab-plan').click()
+  self.p.wait_for_function('()=>document.querySelector("#fp-steps")?.hidden===true',timeout=WAIT)
+  self.p.locator('#fp-tab-steps').click()
+  self.p.wait_for_function('()=>location.hash==="#produccion/pasos"&&!document.querySelector("#fp-steps").hidden&&document.querySelector("#fp-tab-steps").getAttribute("aria-selected")==="true"',timeout=WAIT)
+  self.assertEqual(self.p.locator('#fp-result .fp-steps,#fp-result [data-step],#fp-plan .fp-steps,#fp-materials .fp-steps').count(),0)
+  self.p.locator('[data-check-done="pi"]').click()
+  self.p.wait_for_function('()=>!!document.querySelector("#fp-steps [data-step=pi][data-state=done]")',timeout=WAIT)
+  self.p.locator('#fp-tab-result').click()
+  self.p.wait_for_function('()=>document.querySelector("#fp-steps").hidden&&!document.querySelector("#fp-result").hidden',timeout=WAIT)
+  self.p.locator('#fp-tab-steps').click()
+  self.p.wait_for_function('()=>!document.querySelector("#fp-steps").hidden&&!!document.querySelector("#fp-steps [data-step=pi][data-state=done]")',timeout=WAIT)
+  # The route remembers the tab as for the others; the plan comes back from mm.production.checklist.v1.
+  self.p.reload(wait_until='domcontentloaded')
+  self.p.wait_for_function('()=>document.querySelector("#fp-tab-steps")?.getAttribute("aria-selected")==="true"&&!document.querySelector("#fp-steps").hidden',timeout=WAIT)
+  self.p.evaluate('''()=>{const s=ProductionUI.state;s.install=100;s.industry=1;
+   FUEL_RECIPES.flatMap(f=>[f,...f.materials]).forEach(t=>{S.api[t.name.toLowerCase()]={id:t.id,topBuy:10,topSell:20,queriedAt:1700000000000};});
+   S.api['helium fuel block'].topSell=5000;ProductionUI.render();}''')
+  self.p.wait_for_function('()=>!!document.querySelector("#fp-steps [data-step=pi][data-state=done]")&&document.querySelector("#fp-steps [data-step=ice]")?.dataset.state==="current"',timeout=WAIT)
  def test_double_click_edits_the_price_and_enter_saves_it(self):
   self.p.locator('[data-check-done="pi"]').click()
   self.p.wait_for_function('()=>!!document.querySelector("[data-step=ice][data-state=current]")',timeout=WAIT)

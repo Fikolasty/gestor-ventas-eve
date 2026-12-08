@@ -4,7 +4,7 @@ Estado: candidata local (2026-12-08). Brief §6 y §13, imágenes 05/06. Riesgo 
 
 ## Qué hace
 
-Cuarta pestaña «Paso a paso» (`#produccion/pasos`, panel `#fp-steps`) con siete pasos: PI, productos del hielo,
+Pestaña «Pasos» (tercera: Planeación · Materiales · Pasos · Resultado; `#produccion/pasos`, panel `#fp-steps`) con siete pasos: PI, productos del hielo,
 Liquid Ozone, llevar todo a la estación, revisar inventario (botón a Materiales, ESI ya autorizado), instalar los
 trabajos (reparto P1…P6 existente) y esperar y vender. Cada paso se marca al terminarlo y desbloquea el siguiente;
 los hechos quedan colapsados con «Elegiste: …» y «Deshacer» solo en el último.

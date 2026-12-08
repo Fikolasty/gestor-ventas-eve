@@ -161,11 +161,13 @@ class ProductionTests(unittest.TestCase):
   self.p.evaluate('''()=>{const s=ProductionUI.state;s.install=100;s.industry=1;
    FUEL_RECIPES.flatMap(f=>[f,...f.materials]).forEach(t=>{S.api[t.name.toLowerCase()]={id:t.id,topBuy:10,topSell:20,queriedAt:1700000000000};});ProductionUI.render();}''')
  def test_native_market_system_and_navigation(self):
-  # FB-CHECKLIST-01: «Paso a paso» is the fourth and last tab.
-  self.show();self.p.locator('#fp-tab-plan').press('End');self.assertTrue(self.p.locator('#fp-steps').is_visible())
-  self.p.locator('#fp-tab-steps').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-result').is_visible())
-  self.p.locator('#fp-tab-result').press('Home');self.assertTrue(self.p.locator('#fp-plan').is_visible())
-  self.p.locator('#fp-tab-plan').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-steps').is_visible())
+  # FB-CHECKLIST-01 (CAMBIA): Planeación · Materiales · Pasos · Resultado; the ids keep their stored names.
+  self.show()
+  self.assertEqual(self.p.locator('.fp-tabs [role=tab]').evaluate_all('l=>l.map(e=>[e.id,e.textContent.trim()])'),[['fp-tab-plan','Planeación'],['fp-tab-materials','Materiales'],['fp-tab-steps','Pasos'],['fp-tab-result','Resultado']])
+  self.p.locator('#fp-tab-plan').press('End');self.assertTrue(self.p.locator('#fp-result').is_visible())
+  self.p.locator('#fp-tab-result').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-steps').is_visible())
+  self.p.locator('#fp-tab-steps').press('Home');self.assertTrue(self.p.locator('#fp-plan').is_visible())
+  self.p.locator('#fp-tab-plan').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-result').is_visible())
   self.p.locator('#fp-tab-materials').click();self.p.locator('[data-production-refresh]').click();self.p.wait_for_function('()=>!document.querySelector("[data-production-refresh]").disabled')
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().purchases>0'),True)
   self.p.locator('#fp-tab-plan').click()
