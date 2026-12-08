@@ -94,6 +94,17 @@ test('7a. cantidad agrupada pegada a un nombre que termina en número',async()=>
   }
 });
 
+test('7c. cantidad de grupos de tres pegada a un nombre que termina en número',async()=>{
+  for(const text of ['Navy Cap Booster 400 123 456 789','Navy Cap Booster 400 (123 456 789)',
+    'Navy Cap Booster 400 x123 456 789','123 456 789 Navy Cap Booster 400','(123 456 789) Navy Cap Booster 400'])
+    await nameQty(text,'Navy Cap Booster 400',123456789);
+  const {api}=load();
+  for(const line of ['Navy Cap Booster 400 123 456 789','Navy Cap Booster 400 (123 456 789)']){
+    const names=plain(api.pasteCandidates(line).variants).map(v=>v.name);
+    assert.ok(names.length<=6&&names.includes('Navy Cap Booster 400'),line+': '+names);
+  }
+});
+
 test('7b. un nombre que empieza como una marca de cantidad se conserva',async()=>{
   const name='X5 Enduring Stasis Webifier';
   for(const [text,qty] of [[name,1],[name+' x10',10],['10 '+name,10],['10 x '+name,10],[name+'\t3',3]]){

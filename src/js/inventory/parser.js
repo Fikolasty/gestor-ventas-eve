@@ -89,8 +89,10 @@ function qtyGroups(tokens){ // [{text,size}]: size = tokens que ocupa cada canti
   const groups=[];
   for(const token of tokens){
     const t=token.replace(/[x×]/gi,''),last=groups[groups.length-1];
-    if(last&&/^\d{3}$/.test(t)&&/^\d{1,3}(?: \d{3})*$/.test(last.text)){last.text+=' '+t;last.size++;}
+    // Una marca x (o paréntesis) separa cantidades: «400 x123 456» son 400 y 123 456.
+    if(last&&!last.closed&&!/^[x×]/i.test(token)&&/^\d{3}$/.test(t)&&/^\d{1,3}(?: \d{3})*$/.test(last.text)){last.text+=' '+t;last.size++;}
     else groups.push({text:t,size:1});
+    groups[groups.length-1].closed=/[x×]$/i.test(token);
   }
   return groups;
 }
@@ -101,7 +103,7 @@ function nearestQty(tokens,afterName){
 function nameVariants(cell){
   // Las marcas x se quedan pegadas a su número, sin borrarse: «X5 Enduring Stasis Webifier» es un item.
   const tokens=pasteName(cell
-    .replace(/\(\s*(?:[x×]\s*)?(\d[\d.,' ]*?)\s*[x×]?\s*\)/gi,' $1 ') // (600)
+    .replace(/\(\s*(?:[x×]\s*)?(\d[\d.,' ]*?)\s*[x×]?\s*\)/gi,' x$1 ') // (600): queda como x600
     .replace(/:(?=\s*[x×]?\s*\d|\s*$)/gi,' ')                         // «Nombre: 600»
     .replace(/(^|\s)(\d[\d.,']*)\s*:/g,'$1$2 ')                       // «600: Nombre»
     .replace(/(^|\s)([x×]) +(?=\d)/gi,'$1$2')                          // x 600
@@ -118,10 +120,12 @@ function nameVariants(cell){
     if(found.size<6&&!found.has(key)&&name.length>=2&&name.length<=100&&/[a-z]/i.test(name))found.set(key,{name,rest:rest||''});
   };
   // Cortes: primero en cada límite entre cantidades agrupadas («400 | 1 200 000»), luego 1, 2 o todos los tokens.
+  // Al final, el nombre puede quedarse con el primer número de un grupo («Navy Cap Booster 400 | 123 456 789»).
   const strips=(run,fromEnd)=>{
     let acc=0;const n=run.length,groups=qtyGroups(run);
     const bounds=(fromEnd?groups.reverse():groups).map(g=>acc+=g.size);
-    return[...bounds,1,2,n].filter((c,i,all)=>c<=n&&all.indexOf(c)===i);
+    const inner=fromEnd&&groups.length&&groups[groups.length-1].size>1?[n-1]:[];
+    return[...bounds,...inner,1,2,n].filter((c,i,all)=>c<=n&&all.indexOf(c)===i);
   };
   const leadCuts=strips(tokens.slice(0,lead),false),tailCuts=strips(tokens.slice(size-tail),true);
   const cut=(a,b)=>add(tokens.slice(a,size-b).join(' '),
