@@ -14,10 +14,11 @@ PNG64=_png64()
 # font independent; heights and y depend on the platform fallback font, so they are not pinned.
 # FB-SPLIT-01 re-measured it on purpose: characters, the P fields and the batch blueprint card are full-width rows and
 # Jobs/Concurrent jobs are gone; the three-column cells keep their x and width (190 px / 148 px).
-LOTE_BASE={'BPO-1440':[603,[[0,603,0],[0,603,1],[0,603,2],[0,190,3],[206,190,3],[413,190,3],[0,190,4],[0,603,5],[0,603,6]]],
- 'BPO-390':[313,[[0,313,0],[0,313,1],[0,313,2],[0,148,3],[164,148,3],[0,148,4],[164,148,4],[0,313,5],[0,313,6]]],
- 'BPC-1440':[603,[[0,603,0],[0,603,1],[0,603,2],[0,190,3],[206,190,3],[413,190,3],[0,190,4],[0,603,5],[0,603,6],[0,603,7]]],
- 'BPC-390':[313,[[0,313,0],[0,313,1],[0,313,2],[0,148,3],[164,148,3],[0,148,4],[164,148,4],[0,313,5],[0,313,6],[0,313,7]]]}
+# FB-PLAN-02: the batch blueprint card moved to the right panel, so there is one full-width row less.
+LOTE_BASE={'BPO-1440':[603,[[0,603,0],[0,603,1],[0,603,2],[0,190,3],[206,190,3],[413,190,3],[0,190,4],[0,603,5]]],
+ 'BPO-390':[313,[[0,313,0],[0,313,1],[0,313,2],[0,148,3],[164,148,3],[0,148,4],[164,148,4],[0,313,5]]],
+ 'BPC-1440':[603,[[0,603,0],[0,603,1],[0,603,2],[0,190,3],[206,190,3],[413,190,3],[0,190,4],[0,603,5],[0,603,6]]],
+ 'BPC-390':[313,[[0,313,0],[0,313,1],[0,313,2],[0,148,3],[164,148,3],[0,148,4],[164,148,4],[0,313,5],[0,313,6]]]}
 def open_production(page):
  # «Producción ⌄» is a disclosure (FB-NAV-MAT-01): open it, then choose Fuel Blocks.
  page.locator('#mmTabProduction').click()
@@ -171,7 +172,7 @@ class ProductionTests(unittest.TestCase):
   self.p.locator('#fp-tab-materials').click();self.p.locator('[data-production-refresh]').click();self.p.wait_for_function('()=>!document.querySelector("[data-production-refresh]").disabled')
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().purchases>0'),True)
   self.p.locator('#fp-tab-plan').click()
-  self.p.locator('#fp-plan details').evaluate('(e)=>e.open=true')
+  self.p.locator('#fp-industry-profile').evaluate('(e)=>e.open=true')
   self.p.locator('[data-production-system]').click();self.p.wait_for_function('()=>ProductionUI.state.index===5')
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().install'),1905500)
   self.assertEqual(self.p.evaluate('ccp[44]'),30);self.assertEqual(self.p.evaluate('ccpAdjusted[44]'),10)
@@ -388,7 +389,7 @@ class ProductionTests(unittest.TestCase):
   per_job.click()
   self.assertEqual(self.p.evaluate('window.__copied'),'38.4')
   self.p.locator('[data-state="facility"]').select_option('azbel')
-  self.p.locator('#fp-plan details').evaluate('(e)=>e.open=true')
+  self.p.locator('#fp-industry-profile').evaluate('(e)=>e.open=true')
   self.p.locator('[data-state="rigM"]').select_option('2')
   self.assertEqual(self.p.evaluate('[ProductionUI.state.rigM,ProductionUI.state.rigT]'),[2,2])
   self.assertEqual(self.p.locator('[data-state="rigT"]').count(),0)
@@ -477,7 +478,7 @@ class ProductionTests(unittest.TestCase):
      self.assertTrue(self.p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
      self.p.evaluate('()=>ProductionUI.setTab("result")');self.assertIsNone(self.p.evaluate('ProductionUI.calculate().profit'))
      self.assertTrue(self.p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
-     self.p.evaluate('()=>ProductionUI.setTab("plan")');self.p.locator('#fp-plan details').evaluate('(e)=>e.open=true')
+     self.p.evaluate('()=>ProductionUI.setTab("plan")');self.p.locator('#fp-industry-profile').evaluate('(e)=>e.open=true')
      self.assertTrue(self.p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
      if width==1440 and lang=='es':self.p.screenshot(path=str(OUT/f'profile-open-es-1440-{"light" if light else "dark"}.png'),full_page=True)
 
@@ -495,14 +496,14 @@ class ProductionTests(unittest.TestCase):
 
  def test_industry_profile_preserves_user_open_state_during_rerenders(self):
   self.show()
-  self.assertFalse(self.p.locator('#fp-plan details').evaluate('(e)=>e.open'))
+  self.assertFalse(self.p.locator('#fp-industry-profile').evaluate('(e)=>e.open'))
   for lang in ['es','en']:
    self.p.evaluate('setLang',lang)
    for width in [1440,980,630,390]:
     self.p.set_viewport_size({'width':width,'height':1100})
     for light in [False,True]:
      self.p.evaluate('(light)=>{document.documentElement.classList.toggle("light",light);ProductionUI.setTab("plan")}',light)
-     profile=self.p.locator('#fp-plan details');profile.locator('summary').click()
+     profile=self.p.locator('#fp-industry-profile');profile.locator('summary').click()
      self.assertTrue(profile.evaluate('(e)=>e.open'))
      for key,value in [('industry','2'),('advanced','1'),('index','4.5'),('facilityTax','1'),('sccTax','4'),('alphaTax','.25'),('regionTax','0'),('install','100'),('outbound','700')]:
       field=self.p.locator(f'[data-state="{key}"]');field.fill(value);field.press('Tab')
@@ -1313,15 +1314,18 @@ class ProductionJobsTests(unittest.TestCase):
   page.on('dialog',page.mm_answer)
   if init:page.add_init_script(init)
   page.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
-  open_production(page)
+  open_production(page);self.expand(page)
   return page
+ # FB-PLAN-02: the job list is folded by default; it stays open across repaints, not across reloads.
+ def expand(self,page):page.locator('.fp-jobs-more').evaluate('e=>e.open=true')
+ def reload(self,page):page.reload();open_production(page);self.expand(page)
  def paused(self,init=None):
   page=self.open(init);self.context.clock.pause_at(EPOCH+60);return page
  def plan(self,page,**values):
   # FB-SPLIT-01: the total is the split per character; jobs=n puts the whole total on P1.
   if 'jobs' in values:values['split']=[values.pop('jobs')]
   page.evaluate('v=>{Object.assign(ProductionUI.state,v);ProductionUI.render()}',values)
- def start(self,page):page.locator('[data-jobs-start]').click();self.settle(page)
+ def start(self,page):self.expand(page);page.locator('[data-jobs-start]').click();self.settle(page)
  # A v:1 batch (single pool of slots) as stored by the version before the split; it must keep its calendar.
  def seed_v1(self,page,jobs,slots):
   page.evaluate('x=>localStorage.setItem(x.key,JSON.stringify({v:1,id:"legacy-v1",fuel:4051,bp:4314,runs:200,jobs:x.jobs,slots:x.slots,perJob:x.per,startedAt:Date.now(),marks:{}}))',
@@ -1331,7 +1335,7 @@ class ProductionJobsTests(unittest.TestCase):
  def settle(self,page):page.evaluate('()=>new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=()=>done();c.port2.postMessage(0);})')
  def statuses(self,page):return page.locator('.fp-job').evaluate_all('es=>es.map(e=>e.dataset.status)')
  def left(self,page,i):return page.locator(f'.fp-job[data-job="{i}"] [data-job-left]').inner_text()
- def act(self,page,i,what):page.locator(f'.fp-job[data-job="{i}"] [data-jobs-{what}]').click()
+ def act(self,page,i,what):self.expand(page);page.locator(f'.fp-job[data-job="{i}"] [data-jobs-{what}]').click()
  def note(self,page):return page.locator('.fp-jobs-status').inner_text()
  def stored(self,page):
   raw=page.evaluate('k=>localStorage.getItem(k)',JOBS_KEY);return None if raw is None else json.loads(raw)
@@ -1340,6 +1344,92 @@ class ProductionJobsTests(unittest.TestCase):
   return page.evaluate('''()=>{const e=document.activeElement,card=e.closest('.fp-job');
    const kind=['jobsDone','jobsCancel','jobsStart','jobsClose','jobsPage','job','state'].find(k=>k in e.dataset);
    return [card?card.dataset.job:null,kind?kind+(['jobsPage','state'].includes(kind)?':'+e.dataset[kind]:''):e.tagName];}''')
+
+ # FB-PLAN-02: a batch started before the redesign keeps its states and times inside the folded list.
+ def test_started_batches_keep_states_and_times_behind_the_fold(self):
+  page=self.paused()
+  base={'id':'old','fuel':4051,'bp':4314,'runs':200,'perJob':PER_JOB,'marks':{'0':'done'}}
+  cases=[({**base,'v':1,'jobs':4,'slots':2},['done','active','queued','queued']),
+   ({**base,'v':2,'jobs':13,'split':[12,1]},['done']+['active']*10)]
+  for batch,statuses in cases:
+   page.evaluate('x=>localStorage.setItem(x[0],JSON.stringify({...x[1],startedAt:Date.now()}))',[JOBS_KEY,batch])
+   page.reload();open_production(page)
+   more=page.locator('.fp-jobs-more')
+   self.assertFalse(more.evaluate('e=>e.open'),'folded by default')
+   self.assertFalse(page.locator('.fp-jobs-list').is_visible())
+   self.assertEqual(page.locator('#fp-jobs-title').text_content(),'Lote en curso')
+   summary=page.locator('[data-jobs-summary]')
+   self.assertEqual(summary.text_content(),f"1/{batch['jobs']} listos · faltan 3d 4h 48m 0s")
+   self.assertTrue(page.locator('[data-jobs-close]').is_visible())
+   self.context.clock.run_for(1000)
+   self.assertEqual(summary.text_content(),f"1/{batch['jobs']} listos · faltan 3d 4h 47m 59s",'the strip ticks while folded')
+   self.assertEqual(more.locator('summary').text_content(),f"Ver trabajos ({batch['jobs']})")
+   more.locator('summary').click()
+   page.locator('.fp-jobs-list').wait_for(state='visible',timeout=5000)
+   self.assertEqual(self.statuses(page),statuses)
+   self.assertEqual(self.left(page,1),'1d 14h 23m 59s')
+   if batch['v']==1:self.assertEqual(self.left(page,2),'1d 14h 24m')
+   page.locator('.fp-job[data-job="1"] [data-jobs-done]').click()
+   page.locator('.fp-job[data-job="2"] [data-jobs-cancel]').click()
+   self.assertEqual(self.statuses(page)[:3],['done','done','cancelled'])
+   self.assertTrue(summary.text_content().startswith(f"2/{batch['jobs']-1} listos"))
+   share=page.locator('.fp-jobs-track>span').evaluate('e=>parseFloat(e.style.width)')
+   self.assertAlmostEqual(share,200/(batch['jobs']-1),delta=.01)
+   stored=self.stored(page)
+   self.assertEqual((stored['v'],stored['marks']),(batch['v'],{'0':'done','1':'done','2':'cancel'}))
+   self.assertTrue(more.evaluate('e=>e.open'),'repaints keep the choice')
+   # The keyboard can fold it again and the focus stays on the summary across a repaint.
+   more.locator('summary').focus();page.keyboard.press('Enter');page.evaluate('ProductionUI.render()')
+   self.assertEqual(page.evaluate('[document.activeElement.tagName,document.querySelector(".fp-jobs-more").open]'),['SUMMARY',False])
+
+ def test_twenty_characters_with_the_stepper(self):
+  # The clock runs: the repaint after typing the number of characters waits in a timer.
+  page=self.open()
+  chars=page.locator('[data-chars]');splits=page.locator('[data-split]')
+  pills=page.locator('#fp-plan .fp-pill')
+  self.assertEqual((chars.input_value(),splits.count()),('1',1))
+  self.assertTrue(page.locator('[data-stepper="chars"][data-delta="-1"]').is_disabled())
+  chars.fill('20');chars.press('Enter')
+  page.wait_for_function('()=>document.querySelectorAll("[data-split]").length===20',timeout=5000)
+  self.assertEqual(json.loads(page.evaluate('()=>localStorage.getItem("mm.production.plan.v1")'))['split'],[10]*20)
+  self.assertEqual(pills.all_text_contents(),['P1–P20 · 10'])
+  self.assertEqual(page.locator('label[for="fp-split-19"]').text_content(),'Personaje 20 · trabajos')
+  fits='''()=>{const split=document.querySelector('.fp-split'),labels=[...split.querySelectorAll('label'),document.querySelector('label[for=fp-chars]')];
+   return {columns:getComputedStyle(split).gridTemplateColumns.split(' ').length,scrolls:split.scrollHeight>split.clientHeight&&getComputedStyle(split).overflowY==='auto',
+    cut:labels.filter(e=>!e.clientWidth||e.scrollWidth>e.clientWidth).map(e=>e.textContent),page:document.documentElement.scrollWidth<=innerWidth+1};}'''
+  for lang in ['es','en']:
+   page.evaluate('setLang',lang)
+   for width,columns in [(1440,3),(630,3),(390,2)]:
+    page.set_viewport_size({'width':width,'height':1100})
+    self.assertEqual(page.evaluate(fits),{'columns':columns,'scrolls':True,'cut':[],'page':True},(lang,width))
+  page.evaluate('setLang','es');page.set_viewport_size({'width':1440,'height':1100})
+  # A per-character button keeps the focus and the place in the scrolled grid.
+  more=page.locator('[data-stepper="19"][data-delta="1"]');more.scroll_into_view_if_needed();more.focus()
+  top=page.locator('.fp-split').evaluate('e=>e.scrollTop');self.assertGreater(top,0)
+  page.keyboard.press('Enter')
+  self.assertEqual(splits.nth(19).input_value(),'11')
+  self.assertEqual(page.evaluate('()=>[document.activeElement.dataset.stepper,document.activeElement.dataset.delta]'),['19','1'])
+  self.assertEqual(page.locator('.fp-split').evaluate('e=>e.scrollTop'),top)
+  self.assertEqual(pills.all_text_contents(),['P1–P19 · 10','P20 · 11'])
+  # Fewer keeps the first values, more copies the last one.
+  page.locator('[data-stepper="chars"][data-delta="-1"]').click()
+  self.assertEqual((chars.input_value(),splits.count()),('19',19))
+  splits.nth(18).fill('7')
+  page.locator('[data-stepper="chars"][data-delta="1"]').click()
+  self.assertEqual((splits.count(),splits.nth(19).input_value()),(20,'7'))
+  # Out of range: marked, nothing changes.
+  for text in ['100','0','']:
+   chars.fill(text);chars.press('Tab')
+   self.assertEqual(chars.get_attribute('aria-invalid'),'true',text)
+   self.assertEqual((splits.count(),page.evaluate('ProductionUI.state.chars')),(20,20),text)
+  # Typing a number and clicking a button right away: the click is not swallowed.
+  chars.fill('2');page.locator('[data-stepper="0"][data-delta="1"]').click()
+  page.wait_for_function('()=>document.querySelectorAll("[data-split]").length===2&&ProductionUI.state.split[0]===11',timeout=5000)
+  # Reaching the minimum disables «−» and hands the focus to the field.
+  down=page.locator('[data-stepper="chars"][data-delta="-1"]');down.focus();page.keyboard.press('Enter')
+  self.assertEqual((splits.count(),down.is_disabled(),page.evaluate('document.activeElement.id')),(1,True,'fp-chars'))
+  self.reload(page)
+  self.assertEqual((splits.count(),splits.first.input_value()),(1,'11'))
 
  def test_planned_durations_use_the_game_format(self):
   page=self.paused()
@@ -1363,6 +1453,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(page.locator('.fp-job-name').first.inner_text(),'Nitrogen Fuel Block Blueprint')
   self.start(page)
   self.assertEqual(self.statuses(page),['active']*3)
+  self.assertEqual(page.locator('#fp-jobs-title').text_content(),'Lote en curso')
   batch=self.stored(page)
   self.assertEqual({k:batch[k] for k in ['v','fuel','bp','runs','jobs','split','perJob','marks']},
    {'v':2,'fuel':4051,'bp':4314,'runs':200,'jobs':3,'split':[3],'perJob':PER_JOB,'marks':{}})
@@ -1377,7 +1468,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.context.clock.fast_forward(3_599_000)
   self.assertEqual(self.left(page,0),'1d 13h 24m 0s')
   self.assertGreater(page.locator('.fp-job-bar').first.evaluate('e=>parseFloat(e.style.width)'),2)
-  page.reload();open_production(page)
+  self.reload(page)
   self.assertEqual(self.statuses(page),['active']*3)
   self.assertEqual(self.left(page,0),'1d 13h 24m 0s')
   self.act(page,0,'done');self.act(page,1,'cancel')
@@ -1397,7 +1488,7 @@ class ProductionJobsTests(unittest.TestCase):
 
  def test_queued_job_starts_by_itself_and_hidden_views_recalculate(self):
   # A queue inside the first page only exists in a v:1 batch (one pool of slots); v:2 gives each character 11.
-  page=self.paused();self.seed_v1(page,2,1);page.reload();open_production(page);self.act(page,0,'done')
+  page=self.paused();self.seed_v1(page,2,1);self.reload(page);self.act(page,0,'done')
   self.assertEqual(self.statuses(page),['done','queued'])
   self.context.clock.fast_forward(PER_JOB*1000)
   self.assertEqual(self.statuses(page),['done','active'])
@@ -1429,7 +1520,7 @@ class ProductionJobsTests(unittest.TestCase):
   c=self.open(deaf)
   self.act(a,0,'done');self.act(c,1,'cancel')          # C never heard about A's mark
   for page in (a,c):
-   page.reload();open_production(page)
+   self.reload(page)
    self.assertEqual(self.statuses(page),['done','cancelled','active','active'])
   b.wait_for_selector('.fp-job[data-job="1"][data-status=cancelled]')
   # C keeps showing batch X while A replaces it with Y.
@@ -1469,7 +1560,7 @@ class ProductionJobsTests(unittest.TestCase):
   page=self.paused()
   for raw in ['{"v":2,"id":"future","jobs":3}','{broken']:
    page.evaluate('x=>localStorage.setItem(x[0],x[1])',[JOBS_KEY,raw])
-   page.reload();open_production(page)
+   self.reload(page)
    self.assertEqual(self.note(page),self.text(page,'jobsUnreadable'))
    self.assertEqual(self.statuses(page),['planned']*10)
    raw_now=lambda:page.evaluate('k=>localStorage.getItem(k)',JOBS_KEY)
@@ -1511,7 +1602,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual((self.statuses(page),self.note(page)),(['done','cancelled','active'],self.text(page,'jobsChanged')))
   self.close(page);revisit()
   self.assertEqual((self.statuses(page),self.note(page)),(['planned']*3,self.text(page,'jobsClearFail')))
-  page.reload();open_production(page)
+  self.reload(page)
   self.assertEqual(self.statuses(page),['done','cancelled','active'])
 
  def raw(self,page):return page.evaluate('k=>localStorage.getItem(k)',JOBS_KEY)
@@ -1548,7 +1639,7 @@ class ProductionJobsTests(unittest.TestCase):
   page=self.paused(FAIL_JS);other=self.open()
   put=lambda target,value:target.evaluate('x=>localStorage.setItem(x[0],x[1])',[JOBS_KEY,value])
   shown,newer,newest=['{"v":%d,"id":"future"}'%v for v in (2,3,4)]
-  put(page,shown);page.reload();open_production(page)
+  put(page,shown);self.reload(page)
   # Another tab stores something else while the dialog is open.
   during=[newer]
   def answer(dialog):
@@ -1567,7 +1658,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.raw(page),newest)
   self.assertEqual((self.statuses(page)[0],self.note(page)),('done',self.text(page,'jobsSaveFail')))
   # The confirmed value itself may still be replaced by the retry.
-  page.reload();open_production(page)
+  self.reload(page)
   page.evaluate('window.__fail=["setItem"]');self.start(page)
   page.evaluate('window.__fail=[]');self.act(page,0,'done')
   self.assertEqual(self.stored(page)['marks'],{'0':'done'})
@@ -1641,7 +1732,7 @@ class ProductionJobsTests(unittest.TestCase):
   if name=='unreadable':page.evaluate('k=>localStorage.setItem(k,\'{"v":2}\')',JOBS_KEY)
   # Every status at once on one page needs the v:1 pool of 3 slots: a v:2 character runs its first 11 together.
   if name=='active':self.seed_v1(page,11,3)
-  page.reload();open_production(page)
+  self.reload(page)
   self.plan(page,fuel=4051)
   if name=='invalid':self.plan(page,jobs=0)
   if name=='pending':self.plan(page,facility='raitaru',rigM=1,security=None)
@@ -1722,5 +1813,6 @@ class ProductionJobsTests(unittest.TestCase):
         page.locator('.fp-jobs').screenshot(path=str(JOBS_OUT/f'panel-{state}-es-{width}-{"light" if light else "dark"}-r1.png'))
       self.assertEqual(geometry[0],geometry[1],(state,lang,width,profile,'theme geometry'))
     # The legacy DOM translator must not rewrite the keyed copy.
-    self.assertEqual(page.locator('#fp-jobs-title').text_content(),'Trabajos' if lang=='es' else 'Jobs')
+    running=state in ('active','second')
+    self.assertEqual(page.locator('#fp-jobs-title').text_content(),('Lote en curso' if running else 'Trabajos') if lang=='es' else ('Batch in progress' if running else 'Jobs'))
     self.assertEqual(page.locator('.fp-jobs>.fp-note').text_content(),self.text(page,'jobsNote'))

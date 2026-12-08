@@ -5589,8 +5589,40 @@
     "en": "Each character runs up to 11 jobs at once; the rest go to another wave."
   },
   "production.charJobs": {
-    "es": "P{n} · trabajos",
-    "en": "P{n} · jobs"
+    "es": "Personaje {n} · trabajos",
+    "en": "Character {n} · jobs"
+  },
+  "production.charsQuestion": {
+    "es": "¿Cuántos personajes fabrican?",
+    "en": "How many characters build?"
+  },
+  "production.stepDown": {
+    "es": "Menos · {label}",
+    "en": "Fewer · {label}"
+  },
+  "production.stepUp": {
+    "es": "Más · {label}",
+    "en": "More · {label}"
+  },
+  "production.charsRange": {
+    "es": "Entre 1 y 99 personajes",
+    "en": "Between 1 and 99 characters"
+  },
+  "production.splitMore": {
+    "es": "+{n} más",
+    "en": "+{n} more"
+  },
+  "production.batchRunning": {
+    "es": "Lote en curso",
+    "en": "Batch in progress"
+  },
+  "production.batchProgress": {
+    "es": "{done}/{total} listos · faltan {left}",
+    "en": "{done}/{total} ready · {left} left"
+  },
+  "production.jobsShow": {
+    "es": "Ver trabajos ({n})",
+    "en": "Show jobs ({n})"
   },
   "production.bpoCard": {
     "es": "Blueprint del lote",

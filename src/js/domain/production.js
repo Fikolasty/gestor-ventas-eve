@@ -10,10 +10,11 @@ function productionRigBonus(facility,security,rigM,rigT){
  if(!['station','raitaru','azbel','sotiyo'].includes(facility)||mult==null||m==null||t==null)return null;
  return facility==='station'?{material:0,time:0}:{material:m*mult,time:t*mult};
 }
-// FB-SPLIT-01: jobs are split between 1–6 manual characters (P1…P6); each runs up to 11 at once.
-const PRODUCTION_SLOTS_PER_CHARACTER=11;
-// 1–6 whole counts ≥1 whose total stays within the 10000-job cap; anything else is not a split.
-const productionSplitValid=split=>Array.isArray(split)&&split.length>=1&&split.length<=6&&
+// FB-SPLIT-01: jobs are split between 1–99 manual characters (P1, P2…); each runs up to 11 at once.
+// The maximum only guards the input (FB-PLAN-02).
+const PRODUCTION_SLOTS_PER_CHARACTER=11,PRODUCTION_MAX_CHARACTERS=99;
+// 1–99 whole counts ≥1 whose total stays within the 10000-job cap; anything else is not a split.
+const productionSplitValid=split=>Array.isArray(split)&&split.length>=1&&split.length<=PRODUCTION_MAX_CHARACTERS&&
  split.every(n=>Number.isSafeInteger(n)&&n>=1)&&split.reduce((a,b)=>a+b,0)<=10000;
 // The busiest character sets the waves: max(ceil(j_i/11)).
 const productionWaves=split=>Math.max(...split.map(n=>Math.ceil(n/PRODUCTION_SLOTS_PER_CHARACTER)));

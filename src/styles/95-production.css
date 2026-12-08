@@ -358,6 +358,14 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
 #production .fp-jobs-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;margin-bottom:8px}
 #production .fp-jobs-head::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,var(--fp-seam),transparent);pointer-events:none}
 #production .fp-jobs-head h4{margin:0;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+/* FB-PLAN-02 — strip of the running batch (summary and thin bar) and the folded job list. */
+#production .fp-jobs-head{flex-wrap:wrap;row-gap:2px}
+#production .fp-jobs-summary{flex:1 1 auto;min-width:0;font-size:13px;line-height:1.4;text-align:center;font-variant-numeric:tabular-nums}
+/* The bar sits on the lower edge of the strip, over its seam, so it adds no height. */
+#production .fp-jobs-track{position:absolute;inset:auto 0 0;z-index:1;height:3px;border-radius:2px;background:var(--line2);overflow:hidden}
+#production .fp-jobs-track>span{display:block;height:100%;background:var(--prod-blue)}
+#production .fp-jobs-more>summary{padding:0;color:var(--prod-blue-text);font-size:13px;font-weight:600;cursor:pointer}
+#production .fp-jobs-more[open]>summary{margin-bottom:6px}
 #production .fp-jobs button.small{margin:0;padding:0 9px;height:26px;min-height:26px;font:600 12px/1 var(--f-ui);white-space:nowrap}
 #production .fp-jobs button:disabled{opacity:.4;cursor:default}
 #production .fp-jobs-status{margin:0 0 8px;font-size:13px;line-height:1.4;color:var(--txt)}
@@ -392,11 +400,26 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
  #production .fp-jobs .fp-job-actions button.small{height:21px;min-height:21px;padding:0 7px;font-size:11px}
 }
 
-/* FB-SPLIT-01 — jobs split between manual characters P1…P6 and the batch blueprint card in YOUR BATCH. */
-#production .fp-chars-help{margin:6px 0 0;font-size:12px}
-#production .fp-split{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px 16px}
-#production .fp-split input[aria-invalid=true]{border-color:var(--loss)}
-#production .fp-bpo{min-width:0;text-align:center}
+/* FB-SPLIT-01 / FB-PLAN-02 — «− N +» steppers per character in YOUR BATCH and the batch blueprint card. */
+#production .fp-chars{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+#production .fp-chars>div:first-child{flex:1 1 190px;min-width:0}
+#production .fp-chars-help{margin:4px 0 0;font-size:12px}
+#production .fp-stepper{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:6px;height:40px;margin-top:var(--control-gap)}
+#production .fp-chars>.fp-stepper{flex:0 0 160px;margin:0}
+#production .fp-stepper>button,#production .fp-stepper>input{box-sizing:border-box;width:100%;min-width:0;height:40px;min-height:40px;margin:0;padding:0;border:1px solid var(--line2);border-radius:9px;background:var(--surface-card);color:var(--txt);font:600 15px/1 var(--f-ui);text-align:center}
+#production .fp-stepper>button{cursor:pointer}
+#production .fp-stepper>button:disabled{opacity:.4;cursor:default}
+#production .fp-stepper>input{appearance:textfield}
+#production .fp-stepper>input::-webkit-inner-spin-button,#production .fp-stepper>input::-webkit-outer-spin-button{appearance:none;margin:0}
+#production .fp-stepper>input[aria-invalid=true]{border-color:var(--loss)}
+#production .fp-split-box{container:fp-split/inline-size}
+#production .fp-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+#production .fp-char{min-width:0}
+#production :is(.fp-char,.fp-chars>div)>label{display:block}
+/* More than 12 characters: about four rows, then it scrolls; the padding keeps the focus ring visible. */
+#production .fp-split-many{max-height:300px;overflow-y:auto;padding:5px}
+@container fp-split (max-width:479px){#production .fp-split{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#production .fp-bpo{min-width:0;margin-top:16px;text-align:center}
 #production .fp-bpo-caption{margin:0;color:var(--mut);font-size:13px}
 #production .fp-bpo .fp-bpo-card{width:100%;margin-top:8px}
 #production .fp-bpo-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;padding-top:12px;border-top:1px solid var(--line2)}
@@ -404,7 +427,7 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
 #production .fp-bpo-stats .fp-v{font-size:16px;line-height:1.4}
 #production .fp-bpo-split{margin-top:12px}
 #production .fp-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:6px}
-#production .fp-pill{padding:4px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--prod-blue-bg2);color:var(--prod-blue-text);font-size:12px;font-weight:650;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
+#production .fp-pill{padding:4px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--hull);color:var(--txt);font-size:12px;font-weight:650;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* FB-RESULT-01 — Result summary (brief §5, image 04). Section blue; red only for a real loss or a validation error. */
 #production .fp-summary{--fp-seam:var(--prod-blue);display:grid;gap:16px;margin-bottom:16px}

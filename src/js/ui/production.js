@@ -31,7 +31,7 @@ const ProductionUI=(()=>{
  const securityText=()=>state.security==null?t('securityPending',{system:systemName}):t('securityValue',{system:systemName,security:t(state.security),mult:productionSecurityMultiplier(state.security)});
  // FB-SPLIT-01: the split is the source; the total and the number of characters are derived from it.
  function setSplit(split){
-  state.split=Array.isArray(split)&&split.length?split.slice(0,6):[10];
+  state.split=Array.isArray(split)&&split.length?split.slice(0,PRODUCTION_MAX_CHARACTERS):[10];
   state.chars=state.split.length;state.jobs=state.split.reduce((a,b)=>a+b,0);
  }
  try{setSplit(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY)));}catch(e){setSplit([10]);}
@@ -294,13 +294,26 @@ const ProductionUI=(()=>{
  // FB-SPLIT-01: the batch blueprint, its total and how the jobs are split between P1…PN.
  function renderBpoCard(){
   const fuel=fuels.find(f=>f.id===state.fuel),valid=productionSplitValid(state.split);
-  const pills=state.split.map((n,i)=>`<span class="fp-pill">${t('jobLabelChar',{c:i+1,label:splitOk(n)?num(n):'—'})}</span>`).join('');
-  return `<div class="fp-wide fp-bpo no-tr"><p class="fp-bpo-caption">${t('bpoCard')}</p><article class="fp-root-card fp-bpo-card" aria-labelledby="fp-bpo-name">
+  const pills=productionSplitPills(state.split).map(p=>`<span class="fp-pill">${p.more?t('splitMore',{n:num(p.more)}):t('jobLabelChar',{c:p.from===p.to?p.from:p.from+'–P'+p.to,label:p.value==null?'—':num(p.value)})}</span>`).join('');
+  return `<div class="fp-bpo no-tr"><p class="fp-bpo-caption">${t('bpoCard')}</p><article class="fp-root-card fp-bpo-card" aria-labelledby="fp-bpo-name">
     <span class="fp-root-icon"><img class="ti" data-tid="bp${fuel.bp}" src="https://images.evetech.net/types/${fuel.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer"></span><h4 id="fp-bpo-name">${escape(fuel.name+' Blueprint')}</h4>
     <p class="fp-root-kind">${t('bpoKind',{kind:escape(state.kind),me:escape(state.me),te:escape(state.te),runs:Number.isFinite(state.runs)?num(state.runs):'—'})}</p>
     <div class="fp-bpo-stats"><div data-bpo="total"><span class="fp-k">${t('totalJobs')}</span><span class="fp-v">${valid?quantity(state.jobs):'—'}</span></div><div data-bpo="chars"><span class="fp-k">${t('characters')}</span><span class="fp-v">${quantity(state.split.length)}</span></div></div>
     <span class="fp-k fp-bpo-split">${t('split')}</span><div class="fp-pills">${pills}</div>
    </article></div>`;
+ }
+ // FB-PLAN-02: «− N +». The buttons carry data-stepper ("chars" or the character index); the field stays editable.
+ function stepper(step,label,attrs,value,max){
+  const button=(delta,key,off)=>`<button type="button" data-stepper="${step}" data-delta="${delta}" aria-label="${escape(t(key,{label}))}" ${off?'disabled':''}>${delta<0?'−':'+'}</button>`;
+  return `<div class="fp-stepper">${button(-1,'stepDown',value===1)}<input ${attrs} type="number" min="1" ${max?`max="${max}"`:''} step="1" value="${Number.isFinite(value)?value:''}">${button(1,'stepUp',!!max&&value>=max)}</div>`;
+ }
+ function renderSplit(){
+  const chars=`<div class="fp-wide fp-chars no-tr"><div><label for="fp-chars">${t('charsQuestion')}</label><p class="fp-note fp-chars-help">${t('charactersHelp')}</p></div>${stepper('chars',t('characters'),'id="fp-chars" data-chars',state.chars,PRODUCTION_MAX_CHARACTERS)}</div>`;
+  const fields=state.split.map((n,i)=>{
+   const label=t('charJobs',{n:i+1});
+   return `<div class="fp-char"><label for="fp-split-${i}">${label}</label>${stepper(i,label,`id="fp-split-${i}" data-split="${i}"${splitOk(n)?'':' aria-invalid="true"'}`,n)}</div>`;
+  }).join('');
+  return `${chars}<div class="fp-wide fp-split-box no-tr"><div class="fp-split${state.split.length>12?' fp-split-many':''}">${fields}</div></div>`;
  }
  function renderRootCard(m){
   const fuel=m.fuel,valid=m.valid&&productionSplitValid(state.split);
@@ -663,7 +676,7 @@ const ProductionUI=(()=>{
  const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-skills]','#fp-industry-profile>summary','.fp-security-output'];
  // ---------- Local job timer (FB-JOBS-01). Only PRODUCTION_JOBS_KEY is read or written; no ESI. ----------
  // unsaved/closedId remember what the browser refused to persist, so a failed write never loses the view.
- const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,replaced:null,note:'',page:0,timer:0,signature:''};
+ const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,replaced:null,note:'',page:0,timer:0,signature:'',open:false};
  const jobStates={planned:'jobPlanned',queued:'jobQueued',active:'jobActive',ready:'jobReady',done:'jobDone',cancelled:'jobCancelled'};
  // The real stored value (undefined when it cannot be read) decides writes; jobsSource() only builds the view.
  const jobsStored=()=>{try{return localStorage.getItem(PRODUCTION_JOBS_KEY);}catch(e){}};
@@ -742,13 +755,23 @@ const ProductionUI=(()=>{
  }
  // Stable skeleton: paintJobs() fills it, so the pager and the live regions survive partial repaints.
  const jobsPanel=()=>`<div class="fp-jobs no-tr" role="group" aria-labelledby="fp-jobs-title">
-   <div class="fp-jobs-head"><h4 id="fp-jobs-title" tabindex="-1">${t('jobsTitle')}</h4><button type="button" class="ghost small" data-jobs-head></button></div>
-   <p class="fp-jobs-status" role="status"></p><p class="fp-quiet fp-jobs-empty" hidden>${t('jobsEmpty')}</p><ol class="fp-jobs-list"></ol>
-   <nav class="fp-pager" aria-label="${t('jobsPages')}" hidden><button type="button" class="ghost" data-jobs-page="prev" aria-label="${t('jobsPrev')}">‹</button><span aria-live="polite"></span><button type="button" class="ghost" data-jobs-page="next" aria-label="${t('jobsNext')}">›</button></nav>
+   <div class="fp-jobs-head"><h4 id="fp-jobs-title" tabindex="-1">${t('jobsTitle')}</h4><span class="fp-jobs-summary" data-jobs-summary></span><button type="button" class="ghost small" data-jobs-head></button><span class="fp-jobs-track" aria-hidden="true" hidden><span></span></span></div>
+   <p class="fp-jobs-status" role="status"></p>
+   <details class="fp-jobs-more" ${jobs.open?'open':''}><summary></summary><p class="fp-quiet fp-jobs-empty" hidden>${t('jobsEmpty')}</p><ol class="fp-jobs-list"></ol>
+   <nav class="fp-pager" aria-label="${t('jobsPages')}" hidden><button type="button" class="ghost" data-jobs-page="prev" aria-label="${t('jobsPrev')}">‹</button><span aria-live="polite"></span><button type="button" class="ghost" data-jobs-page="next" aria-label="${t('jobsNext')}">›</button></nav></details>
    <p class="fp-note">${t('jobsNote')}</p></div>`;
+ // The strip of a started batch; tickJobs() moves it every second.
+ function paintBatchStrip(box){
+  const summary=box.querySelector('[data-jobs-summary]'),track=box.querySelector('.fp-jobs-track');
+  const p=jobs.batch&&jobsBatchProgress(jobs.batch,Date.now());
+  summary.textContent=p?t('batchProgress',{done:num(p.done),total:num(p.total),left:formatDuration(p.left,{seconds:true})}):'';
+  track.hidden=!p;
+  track.firstElementChild.style.width=(p&&p.total?p.done/p.total*100:0).toFixed(2)+'%';
+ }
  function jobsFocus(){
   const el=document.activeElement;
   if(!el||!root.contains(el)||!el.closest('.fp-jobs'))return null;
+  if(el.matches('summary'))return {summary:true};
   if(el.dataset.jobsPage)return {pager:el.dataset.jobsPage};
   const card=el.closest('.fp-job');
   if(card)return {job:card.dataset.job,act:el.hasAttribute('data-jobs-done')?'done':el.hasAttribute('data-jobs-cancel')?'cancel':null};
@@ -757,9 +780,10 @@ const ProductionUI=(()=>{
  // Same control if it survives; else the card's first action, then the card; the other pager button at an edge.
  function restoreJobsFocus(saved){
   if(!saved)return;
-  const box=root.querySelector('.fp-jobs'),find=selector=>box.querySelector(selector),usable=el=>el&&!el.disabled&&!el.closest('nav[hidden]');
+  const box=root.querySelector('.fp-jobs'),find=selector=>box.querySelector(selector),usable=el=>el&&!el.disabled&&!el.closest('nav[hidden]')&&(el.matches('summary')||!el.closest('details:not([open])'));
   let target;
-  if(saved.pager)target=[saved.pager,saved.pager==='prev'?'next':'prev'].map(side=>find(`[data-jobs-page="${side}"]`)).find(usable);
+  if(saved.summary)target=find('.fp-jobs-more>summary');
+  else if(saved.pager)target=[saved.pager,saved.pager==='prev'?'next':'prev'].map(side=>find(`[data-jobs-page="${side}"]`)).find(usable);
   else if(saved.job!=null){
    const card=find(`.fp-job[data-job="${saved.job}"]`);
    target=card&&saved.act?card.querySelector(`[data-jobs-${saved.act}]`)??card.querySelector('button')??card:card;
@@ -773,6 +797,10 @@ const ProductionUI=(()=>{
   if(!box)return;
   const model=jobsModel(estimate),view=jobsPage(model.list??[],jobs.page),running=!!jobs.batch;
   jobs.page=view.page;jobs.signature=jobsSignature(model.list);
+  box.querySelector('#fp-jobs-title').textContent=t(running?'batchRunning':'jobsTitle');
+  paintBatchStrip(box);
+  const count=running?jobs.batch.jobs:productionSplitValid(state.split)?state.jobs:null;
+  box.querySelector('.fp-jobs-more>summary').textContent=t('jobsShow',{n:count==null?'—':num(count)});
   const head=box.querySelector('[data-jobs-head]');
   head.textContent=t(running?'jobsClose':'jobsStart');
   head.toggleAttribute('data-jobs-close',running);head.toggleAttribute('data-jobs-start',!running);
@@ -802,6 +830,8 @@ const ProductionUI=(()=>{
   const view=jobsView(jobs.batch,Date.now());
   // A status change repaints the list; otherwise only the visible countdowns and bars move.
   if(jobsSignature(view.list)!==jobs.signature){paintJobs();return;}
+  const box=root.querySelector('.fp-jobs');
+  if(box)paintBatchStrip(box);
   for(const card of root.querySelectorAll('.fp-job[data-status=active]')){
    const x=view.list[Number(card.dataset.job)];
    card.querySelector('[data-job-left]').textContent=jobTime(x);
@@ -830,9 +860,13 @@ const ProductionUI=(()=>{
   const profileOpen=!!root.querySelector('#fp-industry-profile')?.open;
   const active=root.contains(document.activeElement)?document.activeElement:null;
   const jobsFocused=jobsFocus();
+  const jobsMore=root.querySelector('.fp-jobs-more');
+  if(jobsMore)jobs.open=jobsMore.open;
+  const splitScroll=root.querySelector('.fp-split')?.scrollTop??0;
+  const stepFocus=active?.dataset.stepper!=null?`[data-stepper="${active.dataset.stepper}"][data-delta="${active.dataset.delta}"]`:null;
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
-  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-split],[data-result-mine],[data-check-input]')?active:null;
-  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,split:active.dataset.split,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),checkInput:active.dataset.checkInput,value:active.value}:null;
+  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-split],[data-chars],[data-result-mine],[data-check-input]')?active:null;
+  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,split:active.dataset.split,chars:active.hasAttribute('data-chars'),paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),checkInput:active.dataset.checkInput,value:active.value}:null;
   const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
   const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti';
@@ -841,11 +875,9 @@ const ProductionUI=(()=>{
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
-   <div class="fp-wide">${pick('chars',t('characters'),[1,2,3,4,5,6].map(n=>[n,n]))}<p class="fp-note fp-chars-help">${t('charactersHelp')}</p></div>
-   <div class="fp-wide fp-split">${state.split.map((n,i)=>`<label>${t('charJobs',{n:i+1})}<input data-split="${i}" type="number" min="1" step="1" value="${Number.isFinite(n)?n:''}"${splitOk(n)?'':' aria-invalid="true"'}></label>`).join('')}</div>
+   ${renderSplit()}
    ${pick('kind',t('kind'),[['BPO',t('labelOriginalBpo')],['BPC',t('labelCopyBpc')]])}${input('me','ME %')}${input('te','TE %')}
    ${input('runs',t('runs'))}${state.kind==='BPC'?`<div class="fp-wide">${input('available',t('available'))}</div>`:''}
-   ${renderBpoCard()}
    <div class="fp-wide">${pick('facility',t('facility'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']])}</div><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
    ${systemStationSelects('site')}${produceHereBox()}${catalogLine()}
    ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
@@ -853,7 +885,7 @@ const ProductionUI=(()=>{
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
    ${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}
    ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
-   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${m.valid&&productionSplitValid(state.split)?quantity(state.jobs*state.runs):'—'}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule no-tr">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button>${jobsPanel()}</section></div></section>
+   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${m.valid&&productionSplitValid(state.split)?quantity(state.jobs*state.runs):'—'}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule no-tr">${t('timeNote')}</p>${renderBpoCard()}${jobsPanel()}<button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button></section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    ${renderSteps(m)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}
@@ -872,9 +904,16 @@ const ProductionUI=(()=>{
    const displayAmount=copy.closest('.fp-budget')?amount.replace(/\.00$/,''):amount;
    copy.replaceChildren(document.createTextNode(displayAmount),unit);
   });
+  const splitBox=root.querySelector('.fp-split');
+  if(splitBox)splitBox.scrollTop=splitScroll;
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.split!=null?`[data-split="${focus.split}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  else if(stepFocus){
+   // A button that reached its limit hands the focus to its own field.
+   const next=root.querySelector(stepFocus);
+   (next?.disabled?next.parentElement.querySelector('input'):next)?.focus({preventScroll:true});
+  }
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.split!=null?`[data-split="${focus.split}"]`:focus.chars?'[data-chars]':focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
   paintJobs(m,jobsFocused);
   fitMaterialStats();
   // An open profile needs the catalog (systems/stations) once assets are authorized.
@@ -959,6 +998,30 @@ const ProductionUI=(()=>{
   split[Number(field.dataset.split)]=value;
   if(splitOk(value))field.removeAttribute('aria-invalid');else field.setAttribute('aria-invalid','true');
   setSplit(split);savePlan();render();
+ });
+ // FB-PLAN-02: the number of characters is confirmed on change; a repaint never confirms it, and the repaint it
+ // causes waits for the interaction to end so the control being clicked is not replaced.
+ root.addEventListener('change',e=>{
+  const field=e.target;
+  if(!field.matches('[data-chars]'))return;
+  if(repainting){iskDrafts.add(field);return;}
+  iskDrafts.delete(field);
+  const n=Number(field.value),valid=Number.isSafeInteger(n)&&n>=1&&n<=PRODUCTION_MAX_CHARACTERS;
+  field.setCustomValidity(valid?'':t('charsRange'));
+  if(!valid){field.setAttribute('aria-invalid','true');return;}
+  field.removeAttribute('aria-invalid');
+  setSplit(resizeSplit(state.split,n));savePlan();renderAfterFocus();
+ });
+ root.addEventListener('click',e=>{
+  const button=e.target.closest('[data-stepper]');
+  if(!button||button.disabled)return;
+  const key=button.dataset.stepper,delta=Number(button.dataset.delta);
+  if(key==='chars')setSplit(resizeSplit(state.split,Math.min(PRODUCTION_MAX_CHARACTERS,Math.max(1,state.chars+delta))));
+  else{
+   const i=Number(key),split=[...state.split];
+   if(i<split.length){split[i]=splitOk(split[i])?Math.max(1,split[i]+delta):1;setSplit(split);}
+  }
+  savePlan();render();
  });
  root.addEventListener('input',e=>{
   const field=e.target;
@@ -1157,7 +1220,7 @@ const ProductionUI=(()=>{
  root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned],[data-result-mine]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
  root.addEventListener('click',e=>{const complete=e.target.closest('[data-complete]');if(complete){const row=calculateManufacturing().rows.find(r=>r.id===Number(complete.dataset.complete));if(row&&row.owned<row.required){setOwned(row.id,row.required);render();root.querySelector(`[data-complete="${row.id}"]`)?.focus();}return;}const toggle=e.target.closest('[data-material-toggle]');if(toggle){const id=toggle.dataset.materialToggle;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();root.querySelector(`[data-material-toggle="${id}"]`)?.focus({preventScroll:true});return;}const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);root.querySelector(`#fp-tab-${state.tab}`)?.focus();});
  root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=PRODUCTION_TABS;setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
- root.addEventListener('change',e=>{if(e.target.matches('[data-split],[data-paid-amount],[data-result-mine],[data-check-bp],[data-check-input]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;if(key==='chars'){setSplit(Array.from({length:state.chars},(_,i)=>state.split[i]??1));savePlan();}}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
+ root.addEventListener('change',e=>{if(e.target.matches('[data-split],[data-chars],[data-paid-amount],[data-result-mine],[data-check-bp],[data-check-input]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
 
  async function updatePrices(singleId){
   if(loading){if(!singleId)refreshAll=true;return;}

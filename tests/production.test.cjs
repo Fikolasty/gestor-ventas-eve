@@ -208,7 +208,7 @@ test('A missing security is unknown and never becomes the null-sec multiplier',(
  p.security='null';assert.equal(estimate(p).valid,true);
 });
 
-// FB-SPLIT-01: jobs split between 1–6 manual characters (P1…P6), 11 slots each.
+// FB-SPLIT-01: jobs split between 1–99 manual characters (FB-PLAN-02), 11 slots each.
 const split=vm.runInNewContext(src('production-materials.js')+src('production-data.js')+src('production.js')+
  fs.readFileSync(path.join(__dirname,'../src/js/ui/format.js'),'utf8')+'\n({productionEstimate,productionWaves,PRODUCTION_SLOTS_PER_CHARACTER,formatDuration})');
 const splitPlan=(parts,extra={})=>{const p={...plan(),...extra,split:parts,jobs:parts.reduce((a,b)=>a+b,0)};delete p.slots;return p;};
@@ -243,11 +243,12 @@ test('characters run in parallel: 2744 min per job is also the batch duration',(
  assert.equal(split.formatDuration(twice.seconds),'3d 19h 28m');
 });
 test('an invalid split is rejected, never coerced',()=>{
- for(const parts of [[],[0],[1.5],[1,2,3,4,5,6,7],['3'],[NaN],[-1]]){
+ for(const parts of [[],[0],[1.5],Array(100).fill(1),['3'],[NaN],[-1]]){
   const p={...plan(),split:parts,jobs:3};delete p.slots;
   assert.equal(estimate(p).valid,false,JSON.stringify(parts));
  }
  assert.equal(estimate({...splitPlan([3,4]),jobs:8}).valid,false,'the split must add up to the total');
  assert.equal(estimate(splitPlan([5000,5001])).valid,false,'the total keeps its 10000 cap');
  assert.equal(estimate(splitPlan([1,1,1,1,1,1])).valid,true);
+ assert.equal(estimate(splitPlan(Array(99).fill(1))).valid,true);
 });
