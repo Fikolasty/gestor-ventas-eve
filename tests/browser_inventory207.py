@@ -471,6 +471,27 @@ class InventoryTests(base.unittest.TestCase):
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().rows.find(r=>r.id===9848).owned'),0,'the other materials follow the chosen station (60003761 holds no Robotics)')
   self.p.evaluate('()=>ProductionUI.setTab("materials")')
   self.assertEqual(self.p.locator('#fp-materials [data-import-station]').input_value(),'60003761')
+ # REVISION-2-1 P1: a bonused structure in another system is only a draft until «Producir aquí»: exploring it or
+ # going back never changes the facility, its tax, the rigs or any figure; confirming applies its type with its system.
+ def test_draft_installation_applies_only_with_its_system(self):
+  self.records.append(asset(300,44,10,1035000000001,'Hangar','item'))
+  self.p.route('**/universe/structures/1035000000001/**',lambda r:r.fulfill(json={'name':'Fixture Sotiyo','solar_system_id':30001234,'type_id':35827}))
+  self.login([SKILLS,ASSETS,STRUCTURES]);self.wait_inventory()
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:1,rigT:1,facilityTax:3});ProductionUI.render()}')
+  self.open_site()
+  look='()=>{const s=ProductionUI.state,m=ProductionUI.calculate();return JSON.stringify([s.facility,s.rigM,s.rigT,s.facilityTax,s.systemId,m.perJobSeconds,m.install,m.rows.map(r=>[r.id,r.required])])}'
+  before=self.p.evaluate(look)
+  self.p.locator(SITE+' [data-site-system]').select_option('30001234')
+  self.p.locator(SITE+' [data-site-station]').select_option('1035000000001')
+  self.assertIn('Sotiyo',self.p.locator(SITE).inner_text(),'the draft still shows the detected type')
+  self.assertEqual(self.p.evaluate(look),before,'exploring a structure in another system changes nothing')
+  self.p.locator(SITE+' [data-site-system]').select_option('30000142')
+  self.assertEqual(self.p.evaluate(look),before,'discarding the draft changes nothing')
+  self.p.locator(SITE+' [data-site-system]').select_option('30001234')
+  self.p.locator(SITE+' [data-site-station]').select_option('1035000000001')
+  self.p.locator(SITE+' [data-produce-here]').check()
+  self.wait_saved('HY-RWO');self.wait_system(30001234,'null')
+  self.assertEqual(self.p.evaluate('()=>{const s=ProductionUI.state;return [s.facility,s.rigM,s.rigT,s.facilityTax]}'),['sotiyo',1,1,1])
  def test_profile_without_assets(self):
   self.set_pref('HY-RWO');self.wait_saved('HY-RWO')
   self.login([SKILLS])

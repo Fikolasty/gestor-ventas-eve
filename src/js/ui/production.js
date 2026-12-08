@@ -37,9 +37,11 @@ const ProductionUI=(()=>{
  }
  // The groups the formulas use: an Alt with «Igual» takes Main's runs, ME and TE.
  const groups=(chars=state.chars)=>productionResolveGroups(chars);
- try{setChars(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY)));}catch(e){setChars(null);}
- // Every field is clamped as it is typed, so what is written is always a valid plan.
- function savePlan(){try{localStorage.setItem(PRODUCTION_PLAN_KEY,productionPlanText(state.chars));}catch(e){}}
+ // REVISION-2-1: a v:1 plan cut to 11 jobs per character stays stored as it was until the user confirms the cut.
+ let planCut=null;
+ try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);planCut=productionPlanCut(raw);setChars(readProductionPlan(raw));}catch(e){setChars(null);}
+ // Every field is clamped as it is typed, so what is written is always a valid plan. Nothing is written while a cut is unconfirmed.
+ function savePlan(){if(planCut)return;try{localStorage.setItem(PRODUCTION_PLAN_KEY,productionPlanText(state.chars));}catch(e){}}
  // FB-RESULT-01: what the user types in Result lives only in PRODUCTION_RESULT_KEY, read field by field.
  let result=readProductionResult(null);
  try{result=readProductionResult(localStorage.getItem(PRODUCTION_RESULT_KEY));}catch(e){}
@@ -232,9 +234,11 @@ const ProductionUI=(()=>{
    if(!system)return;
    field.value=system.name;
    field.dispatchEvent(new Event('input',{bubbles:true}));
-   const station=siteDraft.station;
+   // REVISION-2-1: an installation chosen in a draft system waited for this: its bonuses apply together with its system.
+   const station=siteDraft.station,kind=siteDraft.system!=null&&siteDraft.system!==state.systemId?siteKind():null;
    syncProductionSystem();
    siteDraft.station=station;
+   if(kind&&kind.facility!==state.facility)setFacility(kind.facility);
    // The stock filter already follows this system: Materials must not treat the new preference as a reset.
    if(catalog){configuredSystem=field.value;defaultSystem=system;}
    // Stock filter follows the chosen place, keeping every manual quantity.
@@ -252,8 +256,10 @@ const ProductionUI=(()=>{
    if(e.target.matches('[data-site-system]')){siteDraft.system=Number(e.target.value);siteDraft.station=null;}
    else if(e.target.matches('[data-site-station]')){
     siteDraft.station=Number(e.target.value)||null;
-    // FB-PLAN-03: the installation's type sets the bonuses the type selector used to set.
-    const kind=siteKind();if(kind&&kind.facility!==state.facility)setFacility(kind.facility);
+    // FB-PLAN-03: the installation's type sets the bonuses the type selector used to set. REVISION-2-1: only in the
+    // confirmed system; in a draft system they wait for «Producir aquí», which confirms both together.
+    const kind=siteKind(),confirmed=systemState==='ok'&&(siteDraft.system==null||siteDraft.system===state.systemId);
+    if(confirmed&&kind&&kind.facility!==state.facility)setFacility(kind.facility);
    }
    else produceHere(e.target.checked);
    render();
@@ -324,7 +330,8 @@ const ProductionUI=(()=>{
    const alt=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label><button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">✕</button>`:'';
    return `<div class="fp-char-row" data-char-row="${i}"><div class="fp-char-head">${title}${alt}</div><div class="fp-char-fields">${charField(c,i,'jobs',t('jobs'))}${charField(c,i,'runs','Runs')}${charField(c,i,'me','ME',true)}${charField(c,i,'te','TE',true)}</div></div>`;
   }).join('');
-  return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p><div class="fp-chars-list">${rows}</div><button type="button" class="ghost small fp-char-add" data-char-add>${t('charAdd')}</button></div>`;
+  const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
+  return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p>${cut}<div class="fp-chars-list">${rows}</div><button type="button" class="ghost small fp-char-add" data-char-add>${t('charAdd')}</button></div>`;
  }
  // FB-PLAN-03: «Sistema · Instalación» from the authorized inventory; the type is detected from the structure.
  // Only when it cannot be told does the small type selector appear.
@@ -991,6 +998,7 @@ const ProductionUI=(()=>{
    charRename=Number(el.dataset.charName);render();
    const field=root.querySelector(`[data-char-rename="${charRename}"]`);field?.focus({preventScroll:true});field?.select();return;
   }
+  if(at('[data-plan-cut-confirm]')){planCut=null;savePlan();render();root.querySelector('[data-char-add]')?.focus({preventScroll:true});return;}
   if(at('[data-char-add]')){
    // A new Alt starts «Igual» to Main, with the last character's jobs.
    const main=state.chars[0],last=state.chars.at(-1);

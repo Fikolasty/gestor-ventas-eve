@@ -3402,6 +3402,27 @@ Tamaño C (economía y persistencia local). La pestaña Resultado de Fuel Blocks
 
 Tamaño C. Pestaña «Pasos» de Fuel Blocks (orden Planeación · Materiales · Pasos · Resultado; «Plan» pasa a llamarse «Planeación», id y ruta `plan` sin cambios) (brief §6/§13, imágenes 05/06): siete pasos, prioridad Máxima ganancia / Más rápido de conseguir sin pérdida, precio propio con courier donde aplica, planos opcionales, texto de minería, chips copiables y persistencia `mm.production.checklist.v1`; Resultado pierde «Resultado de producción» y «Rentabilidad en Jita», «Análisis de venta» pasa a azul. Todo en el azul de la sección; verde solo al copiar una cifra, rojo solo para pérdida real. Detalle canónico: [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md). Sin scopes ni llamadas ESI nuevas; publicación pendiente.
 
-## Producción: Plan con steppers y tarjeta única del lote — FB-PLAN-02 (2026-12-08, candidata local)
+## Producción: Plan con steppers y tarjeta única del lote — FB-PLAN-02 (2026-12-08, histórico)
+
+> **Histórico:** sustituida por FB-PLAN-03 (sección siguiente) por orden del propietario antes de publicarse. Los steppers, las píldoras, la lista «Ver trabajos» y el formato de plan descritos aquí ya no existen.
 
 Pestaña Plan según la imagen 02: stepper «− N +» para el número de personajes (1–99; el tope de 6 de FB-SPLIT-01 vino del brief por error) y uno por personaje («Personaje N · trabajos»), en 3 columnas (2 si el hueco mide menos de 480 px; desplazable con más de 12). Los personajes nuevos copian el valor del último. Píldoras neutras; con más de 12 personajes se agrupan los iguales consecutivos y el resto se cuenta («+N más»). La tarjeta «Blueprint del lote» pasa a «Producción prevista», seguida de la franja del lote (progreso, tiempo restante, «Cerrar lote») y la lista de trabajos plegada «Ver trabajos (N)». Los botones del stepper llevan `data-stepper` (no `data-step`, que es de los pasos de la pestaña «Pasos»: con el mismo atributo, cada clic en el checklist repintaba la pantalla). Solo cambia el tope en `productionSplitValid` (`PRODUCTION_MAX_CHARACTERS`); fórmulas, tandas y los formatos `mm.production.plan.v1` y `mm.production.jobs.v1` (v:1 y v:2) no cambian. Evidencia: `tests/production-jobs.test.cjs`, `tests/production.test.cjs`, `tests/browser_production205.py`. Certificación OQS BLOCKED: sin revisión independiente (orden del propietario). No es LIVE.
+
+## Producción: Planeación por personaje — FB-PLAN-03 (2026-12-08, candidata local)
+
+Tamaño C (fórmulas por grupo y persistencia local). Sustituye FB-PLAN-02 por orden del propietario (CAMBIO-2). «Tu lote»: una fila por personaje (Main/Alt N con nombre editable; Trabajos 1–11 · Runs ≥1 · ME 0–10 % · TE 0–20 %, solo dígitos; «Igual» en los Alts; ✕; «+ Añadir personaje», sin tope de personajes) y «Sistema · Instalación · Impuesto %» con el tipo detectado por `type_id`, sin textos de ayuda. «Producción prevista»: franja del lote arriba con un solo botón Iniciar ↔ Detener, cifras en azul, impuesto de la estación por trabajo y por lote y tarjeta mínima; fuera la lista de trabajos, las píldoras y las tandas. Contrato técnico: [PRODUCTION_205.md § FB-PLAN-03](PRODUCTION_205.md#fb-plan-03--plan-por-personaje-e-instalación-detectada).
+
+| Ficha OQS | Valor |
+|---|---|
+| ID | FB-PLAN-03 |
+| Requisito | Planeación por personaje con fórmulas por grupo (materiales, runs, instalación e impuesto sumados; duración = el personaje más lento), una sola estimación de dominio para Materiales, Pasos y Resultado, `mm.production.plan.v1` v:2 con migración de v:1 |
+| Riesgo | Medio: cambia fórmulas (multigrupo) y el formato guardado del plan; con un solo grupo el resultado es idéntico al anterior |
+| Aceptación observable | Con un grupo, mismas cifras que la función previa; límites 11/10/20 al escribir; «Igual»; un plan v:1 que pierde trabajos al recortar a 11 queda guardado tal cual hasta que el usuario confirma; los lotes v:1/v:2 ya iniciados conservan estados y tiempos y un lote nuevo cuenta a cada personaje con su propia duración, también tras recargar; la instalación de otro sistema solo se aplica con «Producir aquí»; filas de personaje sin cortes a 390/630/980/1440 en ES/EN y Light/Dark |
+| Prueba | `tests/production-groups.test.cjs`, `tests/production-jobs.test.cjs`, `ProductionJobsTests` de `tests/browser_production205.py`, `tests/browser_inventory207.py` |
+| Revisor | Codex, una ronda (REVISION-2-1 de la cadena de agentes) |
+
+**Evidencia de gates del commit revisado `e03799d`** (copia LF, script de la cadena): T-build OK (validación del sitio generado), T-syntax OK, T-node 460/460, T-py 33 OK (1 omitida), T-mining PASS, Chromium 252 OK (4 omitidas).
+
+**Revisión independiente:** Codex encontró 5 P1 y 1 P2. El arreglo final corrige los 5 P1 con su prueba previa: duración por personaje en el lote nuevo (`perChar`, extensión compatible de v:2; los lotes guardados sin ella mantienen su calendario), instalación de otro sistema aplicada solo al confirmar el sitio, plan v:1 recortado conservado hasta confirmar, filas de personaje apiladas según el ancho real de la tarjeta, y este registro. El P2 (guardar planes de más de 10.000 trabajos) consta en [INTEGRATION_PENDING.md](INTEGRATION_PENDING.md). Por orden de la cadena no hay segunda revisión; los gates del arreglo los ejecuta la cadena al registrarlo.
+
+**Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE (sin Fiko, Actions ni HTTPS).

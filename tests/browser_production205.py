@@ -1382,9 +1382,63 @@ class ProductionJobsTests(unittest.TestCase):
   # The name is edited with one click; Enter saves it.
   page.locator('[data-char-name="1"]').click();page.locator('[data-char-rename="1"]').fill('Hauler');page.keyboard.press('Enter')
   self.assertEqual(page.locator('[data-char-name="1"]').text_content(),'Hauler')
-  page.set_viewport_size({'width':630,'height':1100})
-  cut=page.evaluate('''()=>[...document.querySelectorAll('.fp-char-row *')].filter(e=>e.getClientRects().length&&e.clientWidth&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&e.scrollWidth>e.clientWidth+1).map(e=>e.textContent)''')
-  self.assertEqual(cut,[])
-  self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
-  rows=page.evaluate('()=>{const r=document.querySelector(".fp-char-row"),h=r.querySelector(".fp-char-head").getBoundingClientRect(),f=r.querySelector(".fp-char-fields").getBoundingClientRect();return f.top>=h.bottom-.5}')
-  self.assertTrue(rows,'two lines at 630 px')
+  page.locator('[data-char-name="1"]').click();page.locator('[data-char-rename="1"]').fill('Alt hauler with a long name');page.keyboard.press('Enter')
+  # REVISION-2-1 P1: Main and Alt keep their whole name and controls at every width, ES/EN, Light/Dark; the row stacks
+  # by the card's own width (980 px leaves the Plan column narrow too) and no control overlaps another or the fields.
+  page.evaluate('()=>{ProductionUI.state.chars[0].name="Fikolasty Industrial";ProductionUI.render()}')
+  for width in [390,630,980,1440]:
+   for lang in ['es','en']:
+    for light in [False,True]:
+     label=(width,lang,light)
+     page.set_viewport_size({'width':width,'height':1100})
+     page.evaluate('x=>{setLang(x.lang);document.documentElement.classList.toggle("light",x.light);ProductionUI.render()}',{'lang':lang,'light':light})
+     cut=page.evaluate('''()=>[...document.querySelectorAll('.fp-char-row *')].filter(e=>e.getClientRects().length&&e.clientWidth&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&e.scrollWidth>e.clientWidth+1).map(e=>e.textContent)''')
+     self.assertEqual(cut,[],label)
+     self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),label)
+     info=page.evaluate('''()=>[...document.querySelectorAll('.fp-char-row')].map(r=>{
+       const box=e=>e.getBoundingClientRect(),row=box(r),f=box(r.querySelector('.fp-char-fields'));
+       const parts=[...r.querySelectorAll('.fp-char-name,.fp-same,.fp-char-remove')].map(box);
+       const apart=(a,b)=>a.right<=b.left+.5||b.right<=a.left+.5||a.bottom<=b.top+.5||b.bottom<=a.top+.5;
+       return {inside:parts.every(b=>b.left>=row.left-.5&&b.right<=row.right+.5),
+        clear:parts.every(b=>apart(b,f))&&parts.every((a,i)=>parts.every((b,k)=>i===k||apart(a,b))),
+        stacked:f.top>=Math.max(...parts.map(b=>b.bottom))-.5,
+        name:box(r.querySelector('.fp-char-name')).width}})''')
+     for k,row in enumerate(info):
+      self.assertTrue(row['inside'] and row['clear'],(label,k,row))
+      self.assertGreaterEqual(row['name'],40,(label,k,'the name keeps room to be read'))
+     if width<=980:self.assertTrue(all(row['stacked'] for row in info),(label,'two lines'))
+  page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light");ProductionUI.render()}')
+
+ # REVISION-2-1 P1: each character runs on its own job length; after the faster one finishes the strip counts it,
+ # also after a reload (the length per character is stored with the batch).
+ def test_each_character_keeps_its_own_time_after_reload(self):
+  page=self.paused();self.chars(page,11,4)
+  page.evaluate('()=>{ProductionUI.state.chars[1].runs=100;ProductionUI.render()}')
+  self.start(page)
+  self.assertEqual(self.stored(page)['perChar'],[PER_JOB,PER_JOB//2])
+  self.context.clock.fast_forward(PER_JOB//2*1000+1000)
+  self.reload(page)
+  page.wait_for_function('()=>document.querySelector("[data-jobs-summary]").textContent.startsWith("Lote en curso · 4/15 · ")',timeout=5000)
+
+ # REVISION-2-1 P1: a v:1 plan that loses jobs to the 11-per-character cut stays stored until the user confirms it.
+ def test_cut_v1_plan_is_kept_until_confirmed(self):
+  page=self.open()
+  original=json.dumps({'v':1,'split':[25,5]})
+  page.evaluate('x=>localStorage.setItem("mm.production.plan.v1",x)',original)
+  self.reload(page)
+  stored=lambda:page.evaluate('()=>localStorage.getItem("mm.production.plan.v1")')
+  note=page.locator('.fp-plan-cut')
+  self.assertIn('30',note.text_content());self.assertIn('16',note.text_content())
+  self.assertEqual(page.evaluate('ProductionUI.state.chars.map(c=>c.jobs)'),[11,5])
+  # Renaming Main or editing a field does not replace the stored plan before confirming.
+  page.locator('[data-char-name="0"]').click();page.locator('[data-char-rename="0"]').fill('Main renamed');page.keyboard.press('Enter')
+  page.locator('[data-char-field="runs"][data-char="0"]').fill('150')
+  page.wait_for_function('()=>ProductionUI.state.chars[0].runs===150',timeout=5000)
+  self.assertEqual(stored(),original)
+  self.reload(page)
+  self.assertEqual(stored(),original);self.assertEqual(page.locator('.fp-plan-cut').count(),1)
+  page.locator('[data-plan-cut-confirm]').click()
+  self.assertEqual(page.locator('.fp-plan-cut').count(),0)
+  self.assertEqual([c['jobs'] for c in json.loads(stored())['chars']],[11,5])
+  self.reload(page)
+  self.assertEqual(page.locator('.fp-plan-cut').count(),0)

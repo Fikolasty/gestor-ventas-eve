@@ -216,3 +216,23 @@ test('the module is bundled right before the Production UI and never touches sto
  const code=read('src/js/ui/production-jobs.js').replace(/\/\/.*$/gm,'');
  assert.doesNotMatch(code,/localStorage|sessionStorage|document\.|window\.|fetch\(/);
 });
+
+// REVISION-2-1 P1: each character keeps its own job length. A new batch stores it per character (perChar, a compatible
+// extension); a batch without it (v:1/v:2 stored before) keeps the single perJob calendar.
+test('a new batch times each character by its own job length, also after a reload',()=>{
+ const estimate={perJobSeconds:2*PER,groups:[{jobs:11,seconds:2*PER},{jobs:4,seconds:PER}]};
+ const made=jobs.jobsBatchFrom({runs:200,jobs:15,split:[11,4]},estimate,nitrogen,T0,'lot-g');
+ assert.deepEqual(plain(made.perChar),[2*PER,PER]);
+ assert.equal(made.perJob,2*PER,'perJob stays the slowest character for older readers');
+ const reloaded=jobs.readJobsBatch(JSON.stringify(made)).batch;
+ assert.ok(reloaded,'the extended snapshot is readable');
+ assert.deepEqual(plain(jobs.jobsBatchProgress(reloaded,T0+PER*1000+1000)),{done:4,total:15,left:PER-1});
+ assert.deepEqual(statuses(reloaded,T0+PER*1000),[...Array(11).fill('active'),...Array(4).fill('ready')]);
+ assert.deepEqual(plain(jobs.jobsBatchProgress(reloaded,T0+2*PER*1000)),{done:15,total:15,left:0});
+ // A stored batch without perChar keeps the old calendar: everyone waits for perJob.
+ const old={...plain(made)};delete old.perChar;
+ assert.deepEqual(plain(jobs.jobsBatchProgress(jobs.readJobsBatch(JSON.stringify(old)).batch,T0+PER*1000+1000)),{done:0,total:15,left:PER-1});
+ // An untrustworthy perChar makes the batch unreadable, never a wrong calendar.
+ for(const bad of [[PER],[PER,0],[PER,'x'],{0:PER,1:PER}])
+  assert.equal(jobs.readJobsBatch(JSON.stringify({...made,perChar:bad})).unreadable,true,JSON.stringify(bad));
+});

@@ -69,7 +69,7 @@ const LEGACY=`function legacyProductionEstimate(p,recipe,quotes,adjusted,rates){
 }`;
 const d=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+
  read('src/js/ui/production-jobs.js')+LEGACY+'\n({productionEstimate,legacyProductionEstimate,productionClampField,productionGroupsValid,productionResolveGroups,'+
- 'productionGroupsTotals,productionFacilityOf,readProductionPlan,productionPlanText,PRODUCTION_GROUP_LIMITS,recipes:FUEL_RECIPES})');
+ 'productionGroupsTotals,productionFacilityOf,readProductionPlan,productionPlanText,productionPlanCut,PRODUCTION_GROUP_LIMITS,recipes:FUEL_RECIPES})');
 const plain=v=>JSON.parse(JSON.stringify(v));
 const rates={broker:.0115,instant:.9663,order:.9548};
 const base=()=>({fuel:4247,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',owned:{},sent:{},included:{},manual:{},discount:{},
@@ -166,4 +166,12 @@ test('the installation type comes from the structure type ID; NPC stations by th
  assert.equal(d.productionFacilityOf(1035466617946,undefined),null);
  assert.equal(d.productionFacilityOf(1035466617946,12345),null);
  assert.equal(d.productionFacilityOf(null,null),null);
+});
+
+// REVISION-2-1 P1: a v:1 plan that loses jobs to the 11-per-character cut is reported, so the UI keeps it stored until confirmed.
+test('a v:1 plan cut to 11 per character reports its original and kept totals; anything else reports nothing',()=>{
+ assert.deepEqual(plain(d.productionPlanCut(JSON.stringify({v:1,split:[25,5]}))),{from:30,to:16});
+ assert.deepEqual(plain(d.productionPlanCut(JSON.stringify({v:1,split:[5000,0,'3',2]}))),{from:5002,to:13});
+ for(const text of [null,'{',JSON.stringify({v:1,split:[11,5]}),JSON.stringify({v:2,chars:[{jobs:11,runs:1,me:0,te:0}]}),JSON.stringify({v:1,split:'x'})])
+  assert.equal(d.productionPlanCut(text),null,String(text));
 });

@@ -31,10 +31,24 @@ function readProductionPlan(raw,defaults=PRODUCTION_GROUP_DEFAULTS){
  delete chars[0].same;
  return chars;
 }
+// REVISION-2-1: a v:1 plan that loses jobs to the cut ({from,to} totals), else null. The UI keeps such a plan stored
+// as it was until the user confirms the cut, so no unrelated edit replaces it silently.
+function productionPlanCut(raw){
+ try{
+  const plan=JSON.parse(raw);
+  if(plan?.v!==1||!Array.isArray(plan.split))return null;
+  const kept=plan.split.filter(v=>Number.isSafeInteger(v)&&v>=1);
+  const from=kept.reduce((a,n)=>a+n,0),to=kept.reduce((a,n)=>a+Math.min(n,PRODUCTION_GROUP_LIMITS.jobs[1]),0);
+  return from>to?{from,to}:null;
+ }catch(e){return null;}
+}
 // The stored form of a plan: only what a character really has.
 const productionPlanText=chars=>JSON.stringify({v:2,chars:chars.map(({jobs,runs,me,te,name,same},i)=>({jobs,runs,me,te,...(name?{name}:{}),...(i&&same?{same:true}:{})}))});
+// REVISION-2-1: perChar (one job length per character, from the group estimate) is a compatible extension of v:2;
+// perJob stays the slowest one, so a version that ignores perChar still reads the batch.
 function jobsBatchFrom(plan,estimate,recipe,now,id){
- return {v:2,id,fuel:recipe.id,bp:recipe.bp,runs:plan.runs,jobs:plan.jobs,split:[...plan.split],perJob:estimate.perJobSeconds,startedAt:now,marks:{}};
+ const perChar=estimate.groups?.length===plan.split.length?{perChar:estimate.groups.map(g=>g.seconds)}:{};
+ return {v:2,id,fuel:recipe.id,bp:recipe.bp,runs:plan.runs,jobs:plan.jobs,split:[...plan.split],perJob:estimate.perJobSeconds,...perChar,startedAt:now,marks:{}};
 }
 // {batch} (null when nothing is stored) or {unreadable:true}: anything this version cannot trust is left untouched.
 function readJobsBatch(raw){
@@ -42,7 +56,8 @@ function readJobsBatch(raw){
  try{
   const b=JSON.parse(raw),whole=(v,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=1&&v<=max;
   const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
-  const pool=b?.v===1?whole(b.slots):b?.v===2&&productionSplitValid(b.split)&&b.split.reduce((a,n)=>a+n,0)===b.jobs;
+  const pool=b?.v===1?whole(b.slots):b?.v===2&&productionSplitValid(b.split)&&b.split.reduce((a,n)=>a+n,0)===b.jobs&&
+   (b.perChar===undefined||Array.isArray(b.perChar)&&b.perChar.length===b.split.length&&b.perChar.every(s=>Number.isFinite(s)&&s>0));
   const valid=object(b)&&pool&&typeof b.id==='string'&&b.id!==''&&FUEL_RECIPES.some(r=>r.id===b.fuel)&&
    whole(b.jobs,10000)&&whole(b.runs)&&Number.isFinite(b.perJob)&&b.perJob>0&&Number.isFinite(b.startedAt)&&
    object(b.marks)&&Object.entries(b.marks).every(([i,mark])=>/^\d+$/.test(i)&&Number(i)<b.jobs&&(mark==='done'||mark==='cancel'));
@@ -75,24 +90,24 @@ function jobsSource(raw,{batch,unsaved,closedId}){
  if(stored)return stored.id===batch.id?JSON.stringify({...stored,marks:{...batch.marks,...stored.marks}}):raw;
  return unsaved==='new'?JSON.stringify(batch):raw;
 }
-// The wave of every job and, in v:2, its character. v:1: floor(i/slots). v:2: jobs go to P1, P2… in order and the
-// wave is floor(k/11) within the character.
+// The wave of every job, its length in seconds and, in v:2, its character. v:1: floor(i/slots). v:2: jobs go to P1, P2…
+// in order and the wave is floor(k/11) within the character; the length is the character's own when perChar is stored.
 function jobsCalendar(batch){
- if(batch.v!==2)return Array.from({length:batch.jobs},(_,index)=>({wave:Math.floor(index/batch.slots)}));
- return batch.split.flatMap((n,c)=>Array.from({length:n},(_,k)=>({char:c+1,wave:Math.floor(k/PRODUCTION_SLOTS_PER_CHARACTER)})));
+ if(batch.v!==2)return Array.from({length:batch.jobs},(_,index)=>({wave:Math.floor(index/batch.slots),length:batch.perJob}));
+ return batch.split.flatMap((n,c)=>Array.from({length:n},(_,k)=>({char:c+1,wave:Math.floor(k/PRODUCTION_SLOTS_PER_CHARACTER),length:batch.perChar?.[c]??batch.perJob})));
 }
 // Job i starts when its wave does; a mark wins over the clock. Finishing early never moves the calendar.
 function jobsView(batch,now){
- const length=batch.perJob*1000,calendar=jobsCalendar(batch);
+ const calendar=jobsCalendar(batch);
  let hasPending=false;
  const list=Array.from({length:batch.jobs},(_,index)=>{
-  const {char,wave}=calendar[index],who=char?{char}:{};
+  const {char,wave}=calendar[index],length=calendar[index].length*1000,who=char?{char}:{};
   const mark=batch.marks[index];
   if(mark)return {index,...who,status:mark==='done'?'done':'cancelled',left:null,progress:0};
   const start=batch.startedAt+wave*length,end=start+length;
   if(now>=end)return {index,...who,status:'ready',left:0,progress:1};
   hasPending=true;
-  return now<start?{index,...who,status:'queued',left:batch.perJob,progress:0}:
+  return now<start?{index,...who,status:'queued',left:calendar[index].length,progress:0}:
    {index,...who,status:'active',left:(end-now)/1000,progress:(now-start)/length};
  });
  return {list,hasPending};
@@ -105,7 +120,7 @@ function jobsBatchProgress(batch,now){
   if(status==='cancelled')continue;
   total++;
   if(status==='done'||status==='ready')done++;
-  else end=Math.max(end,batch.startedAt+(calendar[index].wave+1)*batch.perJob*1000);
+  else end=Math.max(end,batch.startedAt+(calendar[index].wave+1)*calendar[index].length*1000);
  }
  return {done,total,left:(end-now)/1000};
 }

@@ -6559,6 +6559,14 @@
     "es": "+ Añadir personaje",
     "en": "+ Add character"
   },
+  "production.planCut": {
+    "es": "El plan guardado tenía {from} trabajos; con un máximo de 11 por personaje quedan {to}. No se guarda ningún cambio hasta que confirmes.",
+    "en": "The saved plan had {from} jobs; with at most 11 per character, {to} remain. No change is saved until you confirm."
+  },
+  "production.planCutConfirm": {
+    "es": "Confirmar",
+    "en": "Confirm"
+  },
   "production.siteSystem": {
     "es": "Sistema",
     "en": "System"

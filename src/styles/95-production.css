@@ -373,10 +373,10 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
 
 /* FB-PLAN-03 — one row per character: name (click to rename), «Igual», ✕ and four small fields typed directly. */
 #production .fp-chars-title{margin:0 0 8px;color:var(--mut);font-size:13px}
-#production .fp-chars-list{display:grid;gap:10px}
+#production .fp-chars-list{display:grid;gap:10px;container:fp-chars/inline-size}
 #production .fp-char-row{display:flex;align-items:flex-end;gap:8px 14px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
 #production .fp-char-head{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;min-height:36px}
-#production .fp-char-name{min-width:0;max-width:100%;margin:0;padding:4px 6px;border:1px dashed transparent;border-radius:6px;background:none;color:var(--txt);font:650 14px/1.3 var(--f-ui);text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+#production .fp-char-name{min-width:0;max-width:100%;margin:0;padding:4px 6px;border:1px dashed transparent;border-radius:6px;background:none;color:var(--txt);font:650 14px/1.3 var(--f-ui);text-align:start;white-space:normal;overflow-wrap:anywhere;cursor:text}
 #production .fp-char-name:hover,#production .fp-char-name:focus-visible{border-color:var(--line2)}
 #production .fp-char-rename{flex:1 1 auto;min-width:0;width:100%;height:32px;min-height:32px;margin:0;padding:0 8px;font-size:14px}
 #production .fp-same{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;color:var(--txt);font-size:13px;white-space:nowrap;cursor:pointer}
@@ -393,11 +393,16 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-cf-box:has(input:disabled){opacity:.7}
 #production .fp-cf-pct{flex:none;margin-left:2px;color:var(--mut);font-size:13px}
 #production .fp-char-add{margin:10px 0 0;padding:0 12px;height:32px;min-height:32px}
-/* One column (phones and 630 px): the name line above, the four fields below; nothing is cut. */
-@media(max-width:760px){
+/* REVISION-2-1: the card's own width decides (980 px leaves the Plan column narrow too): the name line above, the four
+   fields below whenever one line cannot hold the name, «Igual», ✕ and the four fields; nothing is cut. */
+@container fp-chars (max-width:619px){
  #production .fp-char-row{flex-direction:column;align-items:stretch}
  #production .fp-char-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+/* REVISION-2-1: a v:1 plan cut to 11 per character waits for confirmation. */
+#production .fp-plan-cut{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13px;line-height:1.4;color:var(--txt)}
+#production .fp-plan-cut p{flex:1 1 220px;min-width:0;margin:0}
+#production .fp-plan-cut button{margin:0;padding:0 12px;height:28px;min-height:28px}
 /* «Sistema · Instalación · Impuesto %» use the shared form grid. */
 #production .fp-site>.mm-form-grid{margin-top:0}
 #production .fp-bpo{min-width:0;margin-top:18px;text-align:center}
