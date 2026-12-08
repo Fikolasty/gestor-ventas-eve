@@ -136,6 +136,10 @@ function derive(o){
   o.m3u=o.m3uMan!=null?o.m3uMan:(j.vol!=null?j.vol:(o.pasteM3u!=null?o.pasteM3u:(PRODUCTS.has(o.name.toLowerCase())?prodVol(o.name):null)));
 }
 let pasteSeq=0,pasteNote=null; // pasteNote: resultado del último pegado, para repintar al cambiar de idioma
+// pasteSeq es la versión del texto: cada edición del usuario o borrado con ✕ la sube, y un reconocimiento que vuelve
+// de ESI con una versión vieja se descarta. pasteGone: items quitados con ✕ desde la última edición del texto;
+// ninguna lectura posterior los resucita aunque su línea no se haya podido quitar del texto.
+const pasteGone=new Set();
 function paintPasteNote(){
   const box=$('pasteMiss'),miss=pasteNote?pasteNote.unknown:[];
   box.textContent='';box.hidden=!miss.length;
@@ -155,11 +159,12 @@ new MutationObserver(()=>{if(pasteNote)paintPasteNote();}).observe(document.docu
 async function syncFromPaste(fromPaste){
   const seq=++pasteSeq,txt=$('paste').value;
   // postTypeNames solo se llama si hay nombres sin caché: con todo en caché no se ve ninguna espera.
-  const {rows,unknown,fallback}=await parsePasteSmart(txt,chunk=>{
+  let {rows,unknown,fallback}=await parsePasteSmart(txt,chunk=>{
     if(seq===pasteSeq){pasteNote=null;status('status',tx('inventory.pasteReading'));}
     return postTypeNames(chunk);
   });
-  if(seq!==pasteSeq)return; // llegó otro pegado mientras se reconocía este
+  if(seq!==pasteSeq)return; // el texto cambió (pegado, edición o ✕) mientras se reconocía: resultado obsoleto
+  if(pasteGone.size)rows=rows.filter(r=>!pasteGone.has(r.name.toLowerCase()));
   const had=S.items.length;
   const old=new Map(S.items.map(o=>[o.name.toLowerCase(),o]));
   S.items=rows.map(r=>{
@@ -246,12 +251,19 @@ function setLoading(on,txt,frac,dim){
   if(on){$('ldTxt').textContent=txt||'Cargando…';$('ldBar').style.width=Math.round((frac||0)*100)+'%';}
 }
 let pasteT=null,esiT=null;
-$('paste').addEventListener('paste',()=>{clearTimeout(pasteT);pasteT=setTimeout(()=>syncFromPaste(true),80);});
-$('paste').addEventListener('input',()=>{clearTimeout(pasteT);pasteT=setTimeout(()=>syncFromPaste(false),500);});
+// Editar el texto invalida al instante cualquier reconocimiento en curso, aunque el nuevo empiece tras la pausa.
+function pasteEdited(){pasteGone.clear();pasteSeq++;clearTimeout(pasteT);}
+$('paste').addEventListener('paste',()=>{pasteEdited();pasteT=setTimeout(()=>syncFromPaste(true),80);});
+$('paste').addEventListener('input',()=>{pasteEdited();pasteT=setTimeout(()=>syncFromPaste(false),500);});
 
 // Elimina items del texto original sin acumular copias del inventario en memoria.
+// El ✕ se aplica al instante sobre la lista; el reconocimiento del texto nuevo corre detrás y no puede devolverlo.
 function removeFromPaste(name){
   const key=name.toLowerCase();
+  pasteGone.add(key);pasteSeq++;
+  S.items=S.items.filter(o=>o.name.toLowerCase()!==key);
+  if(pasteNote)pasteNote.count=S.items.length;
+  syncLots();autoRepro();refreshNow();
   $('paste').value=$('paste').value.replace(/\r/g,'').split('\n').filter(line=>{
     const row=parseLineCached(line);
     return !(row&&!row.bad&&row.name.toLowerCase()===key);

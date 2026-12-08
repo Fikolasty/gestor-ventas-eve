@@ -68,8 +68,29 @@ class Ledger173Tests(unittest.TestCase):
   self.assertEqual(self.page.locator('#lots .lot-panel-grid>details').count(),4)
   self.page.locator('[data-unit-page="1"]').click();self.page.locator('[data-unit-page="1"]').click()
   self.assertEqual(self.page.locator('#lots>.lot:visible').count(),3)
+  before=set(self.page.evaluate('S.items.map(o=>o.name)'))
   self.page.locator('#lots>.lot:visible .lot-x').first.click()
-  self.assertEqual(self.page.evaluate('S.items.length'),22)
+  # ✕ applies at once; then wait (bounded, not timed) for the background re-read of the text to finish:
+  # it is the step that could bring the item back.
+  self.page.wait_for_function('S.items.length===22',timeout=15000)
+  self.page.wait_for_function('pasteNote!==null',timeout=15000)
+  after=self.page.evaluate('S.items.map(o=>o.name)')
+  self.assertEqual(len(after),22);self.assertEqual(len(before-set(after)),1);self.assertLessEqual(set(after),before)
+ def test_late_name_lookup_never_revives_a_removed_item_or_overwrites_an_edited_quantity(self):
+  # The test holds every /universe/ids/ reply and releases them by hand: order, not speed, decides the outcome.
+  self.page.evaluate("""()=>{window.held=[];postTypeNames=chunk=>new Promise(done=>held.push(()=>done({inventory_types:chunk.map((name,i)=>({id:900+i,name}))})));
+   $('paste').value='Example paste\\t300\\nLong module name with several variants\\t5';syncFromPaste(false);}""")
+  self.page.wait_for_function('held.length===1',timeout=15000)
+  self.page.evaluate("()=>{S.items[1].qty=7;S.items[1].qtyDeduced=false;}")
+  self.page.locator('#lots>.lot',has_text='Example paste').locator('.lot-x').click()
+  self.assertEqual(self.page.evaluate('S.items.map(o=>o.name)'),['Long module name with several variants'])
+  self.page.wait_for_function('held.length===2',timeout=15000)
+  self.page.evaluate('()=>held[0]()')  # stale reply: the text changed after it was asked
+  self.assertEqual(self.page.evaluate('S.items.map(o=>[o.name,o.qty])'),[['Long module name with several variants',7]])
+  self.page.evaluate('()=>held[1]()')
+  self.page.wait_for_function('pasteNote!==null',timeout=15000)
+  self.assertEqual(self.page.evaluate('S.items.map(o=>[o.name,o.qty])'),[['Long module name with several variants',7]])
+  self.assertNotIn('Example paste',self.page.evaluate("$('paste').value"))
  def test_import_preserves_investment_profit_and_ship_switch(self):
   self.page.evaluate('()=>{setFlip(true);C.buyMode="sell";refreshNow()}')
   expect(self.page.locator('#ledgerSaleMode')).to_be_hidden();expect(self.page.locator('#ledgerTradeTotals')).to_be_hidden()
