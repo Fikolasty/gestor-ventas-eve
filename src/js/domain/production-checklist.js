@@ -1,6 +1,6 @@
 // FB-CHECKLIST-01: Fuel Blocks step-by-step plan (brief §6/§13). Pure: no DOM, settings or storage.
 // Option costs, the recommendation (maximum profit / fastest to get without a loss), mining figures and
-// the defensive reader/writer of mm.production.checklist.v1. Quotes, rates and tariffs come in as arguments.
+// the defensive reader/writer of mm.production.checklist.v1 (one plan per Fuel Block). Quotes, rates and tariffs come in as arguments.
 const PRODUCTION_CHECKLIST_KEY='mm.production.checklist.v1';
 const CHECKLIST_STEPS=['pi','ice','ozone','haul','stock','jobs','sell'];
 const CHECKLIST_BUY_STEPS=['pi','ice','ozone'];
@@ -18,8 +18,11 @@ const checklistObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const checklistIsk=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e15;
 // One option of one step. rows=[{id,qty,volume}] (volume per unit), quotes {topBuy,topSell} by id.
 // Courier (m³ × tariff) only where the goods travel from Jita: buy order and instant purchase.
+// qty null = still unknown (partial ESI inventory): the whole step stays pending, whatever the option.
+// Nothing to get = 0 ISK: your saved price is kept for later shortages but never charged on a covered step.
 function checklistOptionCost({option,rows,quotes,broker,courierM3,custom}){
- const wanted=rows.filter(row=>row.qty>0),own=checklistIsk(custom)&&CHECKLIST_EDITABLE.includes(option);
+ if(rows.some(row=>!Number.isSafeInteger(row.qty)))return {key:option,price:null,courier:0,total:null,available:false,custom:false};
+ const wanted=rows.filter(row=>row.qty>0),own=wanted.length>0&&checklistIsk(custom)&&CHECKLIST_EDITABLE.includes(option);
  const travels=option==='order'||option==='instant';
  const courier=travels?wanted.reduce((sum,row)=>sum+row.qty*row.volume*courierM3,0):0;
  const quote=(row,key)=>{const v=quotes[row.id]?.[key];return checklistNumber(v)&&v>0?v:null;};
@@ -121,8 +124,8 @@ function checklistUndo(state,id,recommended){
  if(CHECKLIST_BUY_STEPS.includes(id)&&frozen!==recommended)next.over[id]=frozen;
  return next;
 }
-// Defensive reader: anything unreadable gives the defaults and each invalid field is dropped on its own.
-function readProductionChecklist(raw){
+// Defensive reader of one plan: anything unreadable gives the defaults and each invalid field is dropped on its own.
+function readChecklistPlan(raw){
  const out=checklistDefaults();
  let data=raw;
  try{if(typeof raw==='string')data=JSON.parse(raw);}catch(e){return out;}
@@ -148,8 +151,36 @@ function readProductionChecklist(raw){
  }
  return out;
 }
-// Whitelist writer: confirm, copied, editing and draft can never reach storage.
+// Whitelist writer of one plan: confirm, copied, editing and draft can never reach storage.
 function serializeChecklist(state){
  const {done,mode,includeBp,over,custom}=state;
  return JSON.stringify({v:1,done,mode,includeBp,over,custom});
+}
+// Stored value: {v:1, plans:{<Fuel Block type id>: plan}}. Choices and prices belong to one recipe, so switching
+// recipe shows that recipe's own plan and the previous one stays untouched for when you come back.
+const checklistFuelKey=fuel=>/^[1-9]\d{0,9}$/.test(String(fuel))?String(fuel):null;
+function checklistPlans(raw){
+ let data=raw;
+ try{if(typeof raw==='string')data=JSON.parse(raw);}catch(e){return {};}
+ const plans={};
+ if(!checklistObject(data)||data.v!==1||!checklistObject(data.plans))return plans;
+ for(const [fuel,plan] of Object.entries(data.plans)){const key=checklistFuelKey(fuel);if(key&&checklistObject(plan))plans[key]=readChecklistPlan(plan);}
+ return plans;
+}
+function readProductionChecklist(raw,fuel){
+ const key=checklistFuelKey(fuel),plans=checklistPlans(raw);
+ return key&&Object.hasOwn(plans,key)?plans[key]:checklistDefaults();
+}
+// The text to store after setting (or, with state null, removing) one recipe's plan; null = nothing left to store.
+function writeProductionChecklist(raw,fuel,state){
+ const key=checklistFuelKey(fuel),plans=checklistPlans(raw);
+ if(key){if(state)plans[key]=JSON.parse(serializeChecklist(state));else delete plans[key];}
+ const out={};for(const [id,plan] of Object.entries(plans))out[id]=JSON.parse(serializeChecklist(plan));
+ return Object.keys(out).length?JSON.stringify({v:1,plans:out}):null;
+}
+// Every change is an operation on the plan as currently stored (another tab may have changed it): op(stored plan)
+// returns the next plan, or null to reset it. A stale view therefore never restores or overwrites what is stored.
+function checklistApply(raw,fuel,op){
+ const next=op(readProductionChecklist(raw,fuel)),text=writeProductionChecklist(raw,fuel,next);
+ return {state:readProductionChecklist(text,fuel),text};
 }

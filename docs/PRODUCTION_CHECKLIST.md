@@ -9,7 +9,11 @@ Liquid Ozone, llevar todo a la estación, revisar inventario (botón a Materiale
 trabajos (reparto P1…P6 existente) y esperar y vender. Cada paso se marca al terminarlo y desbloquea el siguiente;
 los hechos quedan colapsados con «Elegiste: …» y «Deshacer» solo en el último.
 
-Cantidades = lo que **falta** tras tu inventario (`missing` del estimado de Materiales).
+Cantidades = lo que **falta** tras tu inventario (`missing` del estimado de Materiales). Si el inventario ESI es
+parcial para un material que falta (existencias sin resolver), el paso queda **pendiente**: sin chips ni tarjetas,
+«Ya lo conseguí» deshabilitado y gasto/ganancia «—» hasta verificar o escribir la cantidad en Materiales. Un paso
+cubierto («Ya tienes todo», también Liquid Ozone cubierto por el regalo del hielo) cuesta 0: tu precio propio se
+conserva para cuando vuelva a faltar, pero no se cobra.
 
 ## Algoritmo (`src/js/domain/production-checklist.js`, puro)
 
@@ -48,10 +52,14 @@ que deja 28,092,479). Solo Helium tiene hielo en Catch: con otros isótopos «Mi
 
 ## Persistencia
 
-`mm.production.checklist.v1` = `{v:1, done, mode, includeBp, over, custom}`; lector defensivo campo a campo (`done`
-es un prefijo contiguo de los siete pasos), escritor con lista blanca: `confirm`, `copied`, `editing` y `draft`
-nunca se guardan. «↺ Reiniciar plan» confirma en el mismo sitio y borra solo esa clave. `mm.production.plan.v1` y
-`mm.production.result.v1` no cambian.
+`mm.production.checklist.v1` = `{v:1, plans:{<id del Fuel Block>: {v:1, done, mode, includeBp, over, custom}}}`:
+un plan por receta, así cambiar de Helium a Oxygen muestra el plan de Oxygen y el de Helium sigue intacto al volver.
+Lector defensivo campo a campo (`done` es un prefijo contiguo de los siete pasos; ids o planes ilegibles se descartan
+uno a uno), escritor con lista blanca: `confirm`, `copied`, `editing` y `draft` nunca se guardan. Cada cambio se
+aplica sobre el plan **guardado en ese momento** (`checklistApply`), no sobre la copia en pantalla, y el evento
+`storage` repinta las demás pestañas: una pestaña desactualizada no borra pasos hechos en otra ni restaura un plan
+reiniciado. «↺ Reiniciar plan» confirma en el mismo sitio y borra solo el plan de la receta actual (la clave
+desaparece cuando no queda ninguno). `mm.production.plan.v1` y `mm.production.result.v1` no cambian.
 
 ## Planos (BP)
 

@@ -9,7 +9,7 @@ const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const r=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+
  read('src/js/domain/production-result.js')+read('src/js/domain/production-checklist.js')+
- '\n({PRODUCTION_CHECKLIST_KEY,CHECKLIST_STEPS,CHECKLIST_ICE,checklistOptionCost,iceMiningPlan,ozoneMiningPlan,checklistRecommend,checklistStepOptions,checklistSetMode,checklistDone,checklistUndo,readProductionChecklist,serializeChecklist,checklistDefaults})');
+ '\n({PRODUCTION_CHECKLIST_KEY,CHECKLIST_STEPS,CHECKLIST_ICE,checklistOptionCost,iceMiningPlan,ozoneMiningPlan,checklistRecommend,checklistStepOptions,checklistSetMode,checklistDone,checklistUndo,readChecklistPlan,readProductionChecklist,writeProductionChecklist,checklistApply,serializeChecklist,checklistDefaults})');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const rows=[{id:1,qty:100,volume:2},{id:2,qty:10,volume:.5}];
 const quotes={1:{topBuy:10,topSell:12},2:{topBuy:100,topSell:120}};
@@ -35,6 +35,35 @@ test('option costs: contract without courier, order and instant with courier, lo
  assert.deepEqual(plain(cost('local',{custom:7000})),{key:'local',price:7000,courier:0,total:7000,available:true,custom:true});
  // Nothing to get: every buying option costs zero.
  assert.equal(r.checklistOptionCost({option:'instant',rows:[{id:1,qty:0,volume:2}],quotes:{},broker:.03,courierM3:150}).total,0);
+});
+
+test('a covered step costs nothing even with your price saved, and the price stays for later shortages',()=>{
+ // REVISION-1-1 P1: «Ya tienes todo» with a saved own price of 50,000 ISK charged the 50,000 ISK.
+ const covered=[{id:1,qty:0,volume:2},{id:2,qty:0,volume:.5}];
+ for(const option of ['contract','order','instant','local']){
+  const o=r.checklistOptionCost({option,rows:covered,quotes,broker:.03,courierM3:150,custom:50000});
+  assert.deepEqual(plain(o),{key:option,price:0,courier:0,total:0,available:true,custom:false},option);
+ }
+ // The same saved price applies again as soon as something is missing.
+ assert.equal(r.checklistOptionCost({option:'local',rows:[{id:1,qty:1,volume:2}],quotes,broker:.03,courierM3:150,custom:50000}).total,50000);
+ // Liquid Ozone covered by the ice gift: the ozone gift options cost nothing, your local price is not charged.
+ const list=[{id:'pi',options:[opt('make',0)]},{id:'ice',options:[opt('make',0),opt('contract',200)]},
+  {id:'ozone',options:[opt('make',0),opt('local',50000)],gift:{step:'ice',key:'make',options:['make','local'].map(option=>
+   r.checklistOptionCost({option,rows:[{id:16273,qty:0,volume:.4}],quotes:{},broker:.03,courierM3:150,custom:option==='local'?50000:undefined}))}}];
+ const out=r.checklistRecommend({steps:list,mode:'profit',done:{pi:'make',ice:'make'},over:{ozone:'local'},base:14300,bp:0});
+ assert.equal(out.cost,0);assert.equal(out.profit,14300);assert.equal(out.loss,false);
+});
+
+test('a quantity still pending (partial ESI inventory) leaves every option of the step pending',()=>{
+ // REVISION-1-1 P1: unresolved stock must not read as a definitive shortage.
+ const unsure=[{id:1,qty:null,volume:2},{id:2,qty:10,volume:.5}];
+ for(const option of ['make','contract','order','instant','local']){
+  const o=r.checklistOptionCost({option,rows:unsure,quotes,broker:.03,courierM3:150,custom:5000});
+  assert.equal(o.available,false,option);assert.equal(o.total,null,option);
+ }
+ const list=steps();list[0].options=list[0].options.map(o=>({...o,total:null,available:false}));
+ const out=r.checklistRecommend({steps:list,mode:'profit',done:{},over:{},base:1000,bp:0});
+ assert.equal(out.chosen.pi,null);assert.equal(out.cost,null);assert.equal(out.profit,null);assert.equal(out.loss,false);
 });
 
 const opt=(key,total,available=true)=>({key,total,available});
@@ -181,33 +210,75 @@ test('ice yields are the reprocessing dataset values (verify against the SDE)',(
  assert.deepEqual(plain(ice.darkGlitter),{HW:dark['Heavy Water'],LO:dark['Liquid Ozone'],Sr:dark['Strontium Clathrates']});
 });
 
-test('persistence: defensive reader, field by field, and a whitelist writer',()=>{
+test('persistence: defensive reader of one plan, field by field, and a whitelist writer',()=>{
  const defaults={v:1,done:{},mode:'profit',includeBp:false,over:{},custom:{}};
  assert.equal(r.PRODUCTION_CHECKLIST_KEY,'mm.production.checklist.v1');
  assert.deepEqual([...r.CHECKLIST_STEPS],['pi','ice','ozone','haul','stock','jobs','sell']);
  for(const raw of [null,'','{','[]','"x"','42',JSON.stringify({v:2,mode:'fast'}),JSON.stringify({mode:'fast'})])
-  assert.deepEqual(plain(r.readProductionChecklist(raw)),defaults,String(raw));
+  assert.deepEqual(plain(r.readChecklistPlan(raw)),defaults,String(raw));
  const good={v:1,mode:'fast',includeBp:true,done:{pi:'instant',ice:'make',ozone:'local',haul:true},over:{stock:'make',ice:'order',sell:'x'},
   custom:{ice:{order:24918691125,make:5,local:-1},ozone:{local:3.5,contract:1e16},bp:150000000,pi:'x',haul:{order:1}}};
- assert.deepEqual(plain(r.readProductionChecklist(JSON.stringify(good))),{v:1,mode:'fast',includeBp:true,
+ assert.deepEqual(plain(r.readChecklistPlan(JSON.stringify(good))),{v:1,mode:'fast',includeBp:true,
   done:{pi:'instant',ice:'make',ozone:'local',haul:true},over:{},custom:{ice:{order:24918691125},bp:150000000}});
  // Each invalid field falls back on its own.
- assert.deepEqual(plain(r.readProductionChecklist({v:1,mode:'slow',includeBp:'yes',done:[],over:{pi:'nope',ice:'contract'},custom:null})),
+ assert.deepEqual(plain(r.readChecklistPlan({v:1,mode:'slow',includeBp:'yes',done:[],over:{pi:'nope',ice:'contract'},custom:null})),
   {...defaults,over:{ice:'contract'}});
  // done is a contiguous prefix: the first gap cuts it; step values must match the step kind.
- assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:'make',ozone:'make',haul:true}}).done),{pi:'make'});
- assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:true}}).done),{});
- assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:'make',ice:'make',ozone:'make',haul:'make'}}).done),{pi:'make',ice:'make',ozone:'make'});
- assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:'make'},over:{pi:'order',ice:'order'}}).over),{ice:'order'});
+ assert.deepEqual(plain(r.readChecklistPlan({v:1,done:{pi:'make',ozone:'make',haul:true}}).done),{pi:'make'});
+ assert.deepEqual(plain(r.readChecklistPlan({v:1,done:{pi:true}}).done),{});
+ assert.deepEqual(plain(r.readChecklistPlan({v:1,done:{pi:'make',ice:'make',ozone:'make',haul:'make'}}).done),{pi:'make',ice:'make',ozone:'make'});
+ assert.deepEqual(plain(r.readChecklistPlan({v:1,done:{pi:'make'},over:{pi:'order',ice:'order'}}).over),{ice:'order'});
  // The writer emits only the six persisted keys: transient UI state never reaches storage.
  const live={...good,confirm:true,copied:'16274',editing:{step:'ice',key:'order'},draft:'123'};
  const saved=JSON.parse(r.serializeChecklist(live));
  assert.deepEqual(Object.keys(saved).sort(),['custom','done','includeBp','mode','over','v']);
  for(const key of ['confirm','copied','editing','draft'])assert.ok(!r.serializeChecklist(live).includes('"'+key+'"'),key);
  // Round trip; a reset is the defaults.
- const once=r.readProductionChecklist(r.serializeChecklist(r.readProductionChecklist(good)));
- assert.deepEqual(plain(r.readProductionChecklist(r.serializeChecklist(once))),plain(once));
+ const once=r.readChecklistPlan(r.serializeChecklist(r.readChecklistPlan(good)));
+ assert.deepEqual(plain(r.readChecklistPlan(r.serializeChecklist(once))),plain(once));
  assert.deepEqual(plain(r.checklistDefaults()),defaults);
+});
+
+test('persistence by Fuel Block: switching recipe shows a new plan and keeps the previous one',()=>{
+ // REVISION-1-1 P1: Helium progress must not apply to Oxygen (its ice cannot be mined in Catch).
+ const HE=4247,OX=4312;
+ let raw=r.writeProductionChecklist(null,HE,{...r.checklistDefaults(),done:{pi:'make',ice:'make'},custom:{ozone:{local:9}}});
+ assert.deepEqual(plain(r.readProductionChecklist(raw,HE).done),{pi:'make',ice:'make'});
+ assert.deepEqual(plain(r.readProductionChecklist(raw,OX)),plain(r.checklistDefaults()));
+ raw=r.writeProductionChecklist(raw,OX,{...r.checklistDefaults(),mode:'fast'});
+ // Back to Helium (and after a reload, which reads the same text): the Helium plan is intact.
+ assert.deepEqual(plain(r.readProductionChecklist(raw,HE).done),{pi:'make',ice:'make'});
+ assert.deepEqual(plain(r.readProductionChecklist(raw,HE).custom),{ozone:{local:9}});
+ assert.equal(r.readProductionChecklist(raw,OX).mode,'fast');
+ assert.deepEqual(Object.keys(JSON.parse(raw)).sort(),['plans','v']);
+ // Resetting one recipe removes only its plan; the last one removes the key (null).
+ raw=r.writeProductionChecklist(raw,OX,null);
+ assert.deepEqual(Object.keys(JSON.parse(raw).plans),[String(HE)]);
+ assert.equal(r.writeProductionChecklist(raw,HE,null),null);
+ // Unreadable fuel ids or plans are dropped one by one.
+ const mixed=JSON.stringify({v:1,plans:{x:{v:1,mode:'fast'},'4051':'nope','4246':{v:1,mode:'fast',done:{pi:true}}}});
+ assert.deepEqual(Object.keys(JSON.parse(r.writeProductionChecklist(mixed,HE,r.checklistDefaults())).plans).sort(),['4246','4247']);
+ assert.equal(r.readProductionChecklist(mixed,4246).mode,'fast');assert.deepEqual(plain(r.readProductionChecklist(mixed,4246).done),{});
+ assert.deepEqual(plain(r.readProductionChecklist(mixed,'x')),plain(r.checklistDefaults()));
+});
+
+test('two tabs: every change applies to the stored plan, never to a stale copy',()=>{
+ // REVISION-1-1 P1: tab A marks PI done, tab B (still showing the old plan) changes the priority.
+ const HE=4247,stale=r.checklistDefaults();
+ let stored=r.checklistApply(null,HE,s=>r.checklistDone(s,'pi','make')).text;
+ const b=r.checklistApply(stored,HE,s=>r.checklistSetMode(s,'fast'));
+ assert.equal(b.state.mode,'fast');assert.deepEqual(plain(b.state.done),{pi:'make'});
+ assert.deepEqual(plain(r.readProductionChecklist(b.text,HE)),plain(b.state));
+ assert.equal(stale.mode,'profit');
+ // Tab A resets the plan; tab B, still showing PI done, changes the priority: the reset plan is not restored.
+ stored=r.checklistApply(b.text,HE,()=>null).text;
+ assert.equal(stored,null);
+ const late=r.checklistApply(stored,HE,s=>r.checklistSetMode(s,'profit'));
+ assert.deepEqual(plain(late.state.done),{});assert.equal(late.state.mode,'profit');
+ // A stale «done» for a step the other tab already marked does nothing.
+ stored=r.checklistApply(null,HE,s=>r.checklistDone(s,'pi','make')).text;
+ const again=r.checklistApply(stored,HE,s=>r.checklistDone(s,'pi','instant'));
+ assert.deepEqual(plain(again.state.done),{pi:'make'});
 });
 
 test('every new checklist and settings string has Spanish and English',()=>{

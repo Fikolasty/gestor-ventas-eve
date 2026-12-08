@@ -6120,6 +6120,10 @@
     "es": "Ya tienes todo",
     "en": "You already have everything"
   },
+  "production.checkStockPending": {
+    "es": "Tu inventario está incompleto para este paso: aún no sabemos cuánto te falta. Verifica las existencias o escribe la cantidad en Materiales.",
+    "en": "Your inventory is incomplete for this step: we don't know yet how much you're missing. Check your stock or type the quantity in Materials."
+  },
   "production.checkWhatToDo": {
     "es": "Qué hacer",
     "en": "What to do"

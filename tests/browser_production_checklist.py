@@ -1,4 +1,5 @@
-"""FB-CHECKLIST-01 «Paso a paso»: your own price is a real input outside the button, and the chips copy.
+"""FB-CHECKLIST-01 «Paso a paso»: your own price is a real input outside the button, the chips copy to the real
+clipboard, each recipe keeps its own plan and two tabs never overwrite each other's progress.
 Synthetic prices only; no network. Every asynchronous effect is awaited with wait_for_function and a time limit."""
 import json,pathlib,unittest
 from playwright.sync_api import sync_playwright
@@ -12,19 +13,37 @@ class ProductionChecklistTests(unittest.TestCase):
  @classmethod
  def tearDownClass(cls):cls.browser.close();cls.pw.stop()
  def setUp(self):
-  self.p=self.browser.new_page(viewport={'width':1440,'height':1100},reduced_motion='reduce');self.errors=[]
-  self.p.on('pageerror',lambda e:self.errors.append(str(e)))
-  self.p.route('https://**/*',lambda r:r.abort())
-  self.p.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
+  # Real Chromium clipboard (REVISION-1-1 P1): the page writes it and the test reads it back.
+  self.context=self.browser.new_context(viewport={'width':1440,'height':1100},reduced_motion='reduce',permissions=['clipboard-read','clipboard-write'])
+  self.errors=[];self.p=self.open_page()
+ def open_page(self):
+  page=self.context.new_page()
+  page.on('pageerror',lambda e:self.errors.append(str(e)))
+  page.route('https://**/*',lambda r:r.abort())
+  page.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
+  self.prepare(page);return page
+ def prepare(self,page):
+  self.p,previous=page,getattr(self,'p',None)
   self.p.locator('#mmTabProduction').click()
   self.p.locator('[data-production-product="fuel-blocks"]').click()
   # Same synthetic quotes as browser_production205.py, plus a sale price for the block.
   self.p.evaluate('''()=>{const s=ProductionUI.state;s.install=100;s.industry=1;
    FUEL_RECIPES.flatMap(f=>[f,...f.materials]).forEach(t=>{S.api[t.name.toLowerCase()]={id:t.id,topBuy:10,topSell:20,queriedAt:1700000000000};});
    S.api['helium fuel block'].topSell=5000;ProductionUI.setTab('steps');}''')
-  self.p.wait_for_function('()=>!!document.querySelector("#fp-steps [data-step=pi][data-state=current]")',timeout=WAIT)
+  # After a reload the stored plan may already have PI done: wait for the list, whatever its progress.
+  self.p.wait_for_function('()=>!!document.querySelector("#fp-steps [data-step=pi]")',timeout=WAIT)
+  if previous is not None:self.p=previous
  def tearDown(self):
-  self.assertEqual(self.errors,[]);self.p.close()
+  self.assertEqual(self.errors,[]);self.context.close()
+ def fuel(self,page,fuel):
+  # The recipe selector of Plan, as the user changes it.
+  page.evaluate('()=>ProductionUI.setTab("plan")')
+  page.locator('#fp-plan select[data-state="fuel"]').select_option(str(fuel))
+  page.evaluate('()=>ProductionUI.setTab("steps")')
+  page.wait_for_function('f=>ProductionUI.state.fuel===f&&!!document.querySelector("#fp-steps [data-step=pi]")',arg=fuel,timeout=WAIT)
+ def stored(self,page,fuel):
+  raw=page.evaluate('k=>localStorage.getItem(k)',KEY)
+  return json.loads(raw)['plans'].get(str(fuel)) if raw else None
  def test_double_click_edits_the_price_and_enter_saves_it(self):
   self.p.locator('[data-check-done="pi"]').click()
   self.p.wait_for_function('()=>!!document.querySelector("[data-step=ice][data-state=current]")',timeout=WAIT)
@@ -41,13 +60,13 @@ class ProductionChecklistTests(unittest.TestCase):
   card=self.p.locator('[data-step="ice"] [data-opt="order"]')
   self.assertIn('TU PRECIO',card.inner_text().upper())
   self.assertIn('11,111,111,111',card.inner_text())
-  saved=json.loads(self.p.evaluate('k=>localStorage.getItem(k)',KEY))
+  saved=self.stored(self.p,4247)
   self.assertEqual(saved['custom']['ice']['order'],11111111111)
   # Double click also selected it, and transient UI state never reaches storage.
   self.assertEqual(saved['over'],{'ice':'order'})
   self.assertEqual(sorted(saved),['custom','done','includeBp','mode','over','v'])
  def test_chip_copies_name_and_plain_quantity(self):
-  self.p.evaluate('()=>{window.__copied=null;Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>{window.__copied=v}}});}')
+  self.p.evaluate('()=>navigator.clipboard.writeText("before")')
   self.p.locator('[data-check-done="pi"]').click()
   self.p.wait_for_function('()=>!!document.querySelector("[data-step=ice][data-state=current]")',timeout=WAIT)
   missing=self.p.evaluate('()=>ProductionUI.calculate().rows.find(r=>r.id===16274).missing')
@@ -55,6 +74,44 @@ class ProductionChecklistTests(unittest.TestCase):
   chip=self.p.locator('[data-step="ice"] [data-chip="16274"]')
   chip.click()
   self.p.wait_for_function('()=>document.querySelector("[data-step=ice] [data-chip=\'16274\']")?.textContent.includes("✔")',timeout=WAIT)
-  self.assertEqual(self.p.evaluate('window.__copied'),f'Helium Isotopes {missing}')
+  self.assertEqual(self.p.evaluate('()=>navigator.clipboard.readText()'),f'Helium Isotopes {missing}')
   self.assertEqual(chip.inner_text(),self.p.evaluate('tx("production.checkCopied")'))
+ def test_each_recipe_keeps_its_own_plan_across_reloads(self):
+  # REVISION-1-1 P1: Helium mined in step 2, then Oxygen (whose ice is not in Catch) must not inherit it.
+  for step in ['pi','ice']:
+   self.p.locator(f'[data-check-done="{step}"]').click()
+   self.p.wait_for_function('s=>!!document.querySelector(`[data-step=${s}][data-state=done]`)',arg=step,timeout=WAIT)
+  self.assertEqual(self.stored(self.p,4247)['done'],{'pi':'make','ice':'make'})
+  self.fuel(self.p,4312)
+  self.p.wait_for_function('()=>document.querySelector("[data-step=pi]").dataset.state==="current"&&document.querySelector("[data-step=ice]").dataset.state==="locked"',timeout=WAIT)
+  self.assertIsNone(self.stored(self.p,4312))
+  self.p.reload(wait_until='domcontentloaded');self.prepare(self.p)
+  self.fuel(self.p,4312)
+  self.assertEqual(self.p.locator('[data-step="ice"]').get_attribute('data-state'),'locked')
+  self.p.locator('[data-check-done="pi"]').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=ice]")?.dataset.state==="current"',timeout=WAIT)
+  # Mining is not offered for Oxygen; the Helium plan is still there when coming back.
+  self.assertTrue(self.p.locator('[data-step="ice"] [data-opt="make"]').evaluate('e=>e.hasAttribute("data-off")'))
+  self.fuel(self.p,4247)
+  self.p.wait_for_function('()=>document.querySelector("[data-step=ice]")?.dataset.state==="done"&&document.querySelector("[data-step=ozone]")?.dataset.state==="current"',timeout=WAIT)
+  self.assertEqual(self.stored(self.p,4247)['done'],{'pi':'make','ice':'make'})
+  self.assertEqual(self.stored(self.p,4312)['done'],{'pi':'make'})
+ def test_two_tabs_never_overwrite_each_other(self):
+  # REVISION-1-1 P1: tab A marks PI done, tab B changes the priority; then A resets and B must not restore it.
+  b=self.open_page()
+  self.p.locator('[data-check-done="pi"]').click()
+  self.p.wait_for_function('()=>!!document.querySelector("[data-step=pi][data-state=done]")',timeout=WAIT)
+  b.locator('[data-check-mode="fast"]').click()
+  b.wait_for_function('()=>document.querySelector("[data-check-mode=fast]")?.getAttribute("aria-pressed")==="true"',timeout=WAIT)
+  saved=self.stored(b,4247)
+  self.assertEqual((saved['mode'],saved['done']),('fast',{'pi':'make'}))
+  b.wait_for_function('()=>document.querySelector("[data-step=pi]")?.dataset.state==="done"',timeout=WAIT)
+  self.p.wait_for_function('()=>document.querySelector("[data-check-mode=fast]")?.getAttribute("aria-pressed")==="true"',timeout=WAIT)
+  self.p.locator('[data-check-reset]').click();self.p.locator('[data-check-reset-yes]').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=pi]")?.dataset.state==="current"',timeout=WAIT)
+  self.assertIsNone(self.p.evaluate('k=>localStorage.getItem(k)',KEY))
+  b.locator('[data-check-mode="profit"]').click()
+  b.wait_for_function('()=>document.querySelector("[data-check-mode=profit]")?.getAttribute("aria-pressed")==="true"',timeout=WAIT)
+  self.assertEqual(self.stored(b,4247)['done'],{})
+  self.assertEqual(b.locator('[data-step="pi"]').get_attribute('data-state'),'current')
 if __name__=='__main__':unittest.main()

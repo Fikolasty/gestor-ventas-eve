@@ -449,10 +449,25 @@ const ProductionUI=(()=>{
 
  // ---------- Step by step (FB-CHECKLIST-01, brief §6/§13): seven steps, a recommended option per step and your own prices. ----------
  // Only PRODUCTION_CHECKLIST_KEY is read or written here; confirm, copied, editing and draft stay in memory (checkUi).
- let check=readProductionChecklist(null),checkSaved=true;
- try{check=readProductionChecklist(localStorage.getItem(PRODUCTION_CHECKLIST_KEY));}catch(e){}
+ // The key holds one plan per Fuel Block: check is always the plan of state.fuel, read from storage.
+ // checkRaw is the last stored text this tab knows; after a refused write it is the copy kept in memory.
+ let check=checklistDefaults(),checkRaw=null,checkFuel=null,checkSaved=true;
  const checkUi={confirm:false,editing:null};
- function saveCheck(){try{localStorage.setItem(PRODUCTION_CHECKLIST_KEY,serializeChecklist(check));checkSaved=true;}catch(e){checkSaved=false;}}
+ const checkStored=()=>{try{return localStorage.getItem(PRODUCTION_CHECKLIST_KEY);}catch(e){}};
+ function syncCheck(){
+  const stored=checkSaved?checkStored():undefined;if(stored!==undefined)checkRaw=stored;
+  // Another recipe: its own plan, with nothing half-edited carried over.
+  if(checkFuel!==state.fuel){checkUi.confirm=false;checkUi.editing=null;}
+  check=readProductionChecklist(checkRaw,state.fuel);checkFuel=state.fuel;
+ }
+ // Every change is applied to the plan as stored now (another tab may have changed it), never to the copy on screen.
+ // op(plan) returns the next plan or null (reset); while it runs, check is that stored plan so checkModel sees it.
+ function checkApply(op){
+  syncCheck();
+  const out=checklistApply(checkRaw,state.fuel,plan=>{check=plan;return op(plan);});
+  checkRaw=out.text;check=out.state;
+  try{if(out.text==null)localStorage.removeItem(PRODUCTION_CHECKLIST_KEY);else localStorage.setItem(PRODUCTION_CHECKLIST_KEY,out.text);checkSaved=true;}catch(e){checkSaved=false;}
+ }
  const CHECK_PI=[9848,44,3689,9832,3683],CHECK_HW=16272,CHECK_SR=16275,CHECK_LO=16273,CHECK_HELIUM=16274;
  const CHECK_OPTION_KEYS={contract:'checkOptContract',order:'checkOptOrder',instant:'checkOptInstant',local:'checkOptLocal'};
  const CHECK_STEP_KEYS={pi:['stepsPiTitle','stepsPiDesc'],ice:['stepsIceTitle','stepsIceDesc'],ozone:['stepsOzoneTitle','stepsOzoneDesc'],haul:['stepsHaulTitle'],stock:['stepsStockTitle','stepsStockDesc'],jobs:['stepsJobsTitle'],sell:['stepsSellTitle']};
@@ -467,10 +482,13 @@ const ProductionUI=(()=>{
  const optionLabel=(step,key)=>key==='make'?t(step==='pi'?'checkOptMakePi':'checkOptMakeIce'):t(CHECK_OPTION_KEYS[key],{system:systemName});
  const blueprintPrice=fuel=>{const q=S.api[(fuel.name+' Blueprint').toLowerCase()];return check.custom.bp??(q?.topSell>0?Math.round(q.topSell):null);};
  function checkModel(m){
+  if(checkFuel!==state.fuel)syncCheck();
   const est=calculateManufacturing(),fuel=fuels.find(f=>f.id===state.fuel),r=resultModel(m);
   const valid=!!est.valid&&!est.pending&&!!m.valid&&!m.pending&&productionSplitValid(state.split);
   const unit=id=>fuel.materials.find(x=>x.id===id);
-  const row=id=>{const found=est.rows.find(x=>x.id===id);return {id,name:unit(id).name,qty:valid&&Number.isSafeInteger(found?.missing)?found.missing:0,volume:unit(id).volume};};
+  // Partial ESI inventory: a shortage of a material whose stock is unresolved is not known yet (qty null), as in Materials.
+  const row=id=>{const found=est.rows.find(x=>x.id===id),unsure=valid&&found?.missing>0&&stockUncertain(id);
+   return {id,name:unit(id).name,qty:unsure?null:valid&&Number.isSafeInteger(found?.missing)?found.missing:0,volume:unit(id).volume};};
   const quotes=Object.fromEntries(est.rows.map(x=>[x.id,{topBuy:x.buy,topSell:x.sell}]));
   const isotope=fuel.materials.find(x=>/Isotopes$/.test(x.name)).id,helium=isotope===CHECK_HELIUM,pct=icePct(),rate=resultInJita()?0:courierM3();
   const options=(id,rows,make)=>CHECKLIST_OPTIONS.map(key=>{
@@ -479,7 +497,7 @@ const ProductionUI=(()=>{
   });
   const pi=CHECK_PI.map(row),ice=[isotope,CHECK_HW,CHECK_SR].map(row),ozone=[row(CHECK_LO)];
   const mine=helium?iceMiningPlan({isotope:ice[0].qty,heavyWater:ice[1].qty,strontium:ice[2].qty},pct):null;
-  const gift=mine?[{...ozone[0],qty:Math.max(0,ozone[0].qty-mine.ozoneGift)}]:null;
+  const gift=mine?[{...ozone[0],qty:ozone[0].qty==null?null:Math.max(0,ozone[0].qty-mine.ozoneGift)}]:null;
   const steps=[{id:'pi',rows:pi,options:options('pi',pi,true)},{id:'ice',rows:ice,options:options('ice',ice,!!mine)},
    {id:'ozone',rows:ozone,options:options('ozone',ozone,true),gift:gift?{step:'ice',key:'make',rows:gift,options:options('ozone',gift,true)}:undefined}];
   // base = revenue − installation − block transport, with Result's own place and price; the checklist pays its own courier.
@@ -555,6 +573,8 @@ const ProductionUI=(()=>{
   if(step){
    const rows=c.rowsOf(step).filter(x=>x.qty>0),key=c.rec.chosen[id];
    if(!current)return '';
+   if(c.rowsOf(step).some(x=>x.qty==null))return `<div class="fp-step-body"><p class="fp-what" data-check-pending>${t('checkStockPending')}</p>
+    <button type="button" class="ghost small fp-step-esi" data-tab="materials">${t('stepsStockEsi')}</button></div>`;
    if(!rows.length)return `<div class="fp-step-body"><p class="fp-what">${t('checkHaveAll')}</p></div>`;
    const chips=rows.map(x=>`<button type="button" class="fp-chip" data-chip="${x.id}" data-copy-text="${escape(x.name+' '+x.qty)}">${escape(x.name)} · ${num(x.qty)}</button>`).join('')+
     `<button type="button" class="fp-chip fp-chip-all" data-chip="all" data-copy-text="${escape(rows.map(x=>x.name+' '+x.qty).join('\n'))}">${t('checkCopyAll')}</button>`;
@@ -580,7 +600,7 @@ const ProductionUI=(()=>{
   const title=t(titleKey,{system:escape(systemName),n:num(state.jobs)});
   const step=c.steps.find(s=>s.id===id);
   const picked=key=>{const o=step&&c.optionsOf(step).find(x=>x.key===key);return key?`${escape(optionLabel(id,key))} · ${o?.available?shortIsk(o.total):'—'}`:'—';};
-  const nothing=step&&!c.rowsOf(step).some(x=>x.qty>0);
+  const nothing=step&&!c.rowsOf(step).some(x=>x.qty==null||x.qty>0);
   let line='';
   if(done&&buy)line=`<p class="fp-step-pick">${t('checkPicked',{choice:nothing?t('checkHaveAll'):picked(check.done[id])})}</p>`;
   else if(current&&buy&&!nothing)line=`<p class="fp-step-pick">${t('checkNow',{choice:picked(c.rec.chosen[id])})}</p>`;
@@ -989,12 +1009,14 @@ const ProductionUI=(()=>{
   saveResult();renderAfterFocus();
  });
  // FB-CHECKLIST-01 controls. Every choice is saved at once; the focus returns to the same control after the repaint.
- function checkCommit(next,selector){check=next;saveCheck();render();if(selector)root.querySelector(selector)?.focus({preventScroll:true});}
- // Picking the recommended option is not an own choice: only a different one is kept in over.
- function checkPick(step,key){
-  const rec=checkModel(calculate()).rec,over={...check.over};
+ function checkCommit(op,selector){checkApply(op);render();if(selector)root.querySelector(selector)?.focus({preventScroll:true});}
+ // Picking the recommended option is not an own choice: only a different one is kept in over. Runs inside checkApply.
+ function checkPick(plan,step,key){
+  if(Object.hasOwn(plan.done,step))return plan;
+  check=plan;
+  const rec=checkModel(calculate()).rec,over={...plan.over};
   if(rec.recommended[step]===key)delete over[step];else over[step]=key;
-  check={...check,over};
+  return {...plan,over};
  }
  function checkEdit(id){
   const [step,key]=id.split(':'),c=checkModel(calculate());
@@ -1002,10 +1024,10 @@ const ProductionUI=(()=>{
    const o=c.optionsOf(c.steps.find(s=>s.id===step)).find(x=>x.key===key);
    if(!o||key==='make')return;
    // Double click also selects the option (an unavailable one is selected once your price makes it available).
-   if(o.available)checkPick(step,key);
+   if(o.available)checkApply(plan=>checkPick(plan,step,key));
    checkUi.editing={step,key,start:Number.isFinite(o.price)&&o.available?num(Math.round(o.price)):''};
   }else checkUi.editing={step,key,start:c.bpPrice==null?'':num(c.bpPrice)};
-  saveCheck();render();
+  render();
   const field=root.querySelector(`[data-check-input="${id}"]`);
   if(field){field.focus({preventScroll:true});field.select();}
  }
@@ -1017,19 +1039,16 @@ const ProductionUI=(()=>{
   if(save){
    const raw=field.value.trim(),value=raw===''?null:stockNumber(raw);
    if(raw!==''&&(value==null||value>1e15)){field.setCustomValidity(t('checkPriceInvalid'));return;}
-   const custom={...check.custom};
-   if(editing.step==='bp'){if(value==null)delete custom.bp;else custom.bp=value;}
-   else{
+   checkApply(plan=>{
+    const custom={...plan.custom};
+    if(editing.step==='bp'){if(value==null)delete custom.bp;else custom.bp=value;return {...plan,custom};}
     const entry={...custom[editing.step]};
     if(value==null)delete entry[editing.key];else entry[editing.key]=value;
     if(Object.keys(entry).length)custom[editing.step]=entry;else delete custom[editing.step];
-   }
-   check={...check,custom};
-   if(editing.step!=='bp'){
+    const next=check={...plan,custom};
     const c=checkModel(calculate()),o=c.optionsOf(c.steps.find(s=>s.id===editing.step)).find(x=>x.key===editing.key);
-    if(o?.available&&c.rec.chosen[editing.step]!==editing.key)checkPick(editing.step,editing.key);
-   }
-   saveCheck();
+    return o?.available&&c.rec.chosen[editing.step]!==editing.key?checkPick(next,editing.step,editing.key):next;
+   });
   }
   checkUi.editing=null;
   if(defer){renderAfterFocus();return;}
@@ -1055,22 +1074,21 @@ const ProductionUI=(()=>{
  root.addEventListener('click',e=>{
   const at=sel=>e.target.closest(sel);
   let el;
-  if((el=at('[data-check-mode]'))){checkCommit(checklistSetMode(check,el.dataset.checkMode),`[data-check-mode="${el.dataset.checkMode}"]`);return;}
+  if((el=at('[data-check-mode]'))){const mode=el.dataset.checkMode;checkCommit(plan=>checklistSetMode(plan,mode),`[data-check-mode="${mode}"]`);return;}
   if(at('[data-check-reset]')){checkUi.confirm=true;render();root.querySelector('[data-check-reset-yes]')?.focus({preventScroll:true});return;}
   if(at('[data-check-reset-no]')){checkUi.confirm=false;render();root.querySelector('[data-check-reset]')?.focus({preventScroll:true});return;}
   if(at('[data-check-reset-yes]')){
-   // Only the checklist key is removed: the split (plan.v1) and Result (result.v1) stay.
-   try{localStorage.removeItem(PRODUCTION_CHECKLIST_KEY);checkSaved=true;}catch(e){checkSaved=false;}
-   check=checklistDefaults();checkUi.confirm=false;checkUi.editing=null;render();
+   // Only this recipe's plan is removed (the key goes once no plan is left): plan.v1 and result.v1 stay.
+   checkApply(()=>null);checkUi.confirm=false;checkUi.editing=null;render();
    root.querySelector('[data-check-reset]')?.focus({preventScroll:true});return;
   }
   if((el=at('[data-check-done]'))){
-   const id=el.dataset.checkDone,c=checkModel(calculate());
-   checkCommit(checklistDone(check,id,c.rec.chosen[id]),'[data-check-undo]');return;
+   const id=el.dataset.checkDone;
+   checkCommit(plan=>checklistDone(plan,id,checkModel(calculate()).rec.chosen[id]),'[data-check-undo]');return;
   }
   if((el=at('[data-check-undo]'))){
-   const id=el.dataset.checkUndo,c=checkModel(calculate());
-   checkCommit(checklistUndo(check,id,c.rec.recommended[id]),`[data-check-done="${id}"]`);return;
+   const id=el.dataset.checkUndo;
+   checkCommit(plan=>checklistUndo(plan,id,checkModel(calculate()).rec.recommended[id]),`[data-check-done="${id}"]`);return;
   }
   if((el=at('[data-chip]'))){checkCopy(el,el.dataset.copyText);return;}
   if((el=at('.fp-mine-qty'))){checkCopy(el,el.dataset.copyDigits);return;}
@@ -1083,7 +1101,7 @@ const ProductionUI=(()=>{
    const button=card.querySelector('[data-check-pick]');
    if(!button||button.disabled)return;
    const [step,key]=button.dataset.checkPick.split(':');
-   checkPick(step,key);checkCommit(check,`[data-check-pick="${step}:${key}"]`);
+   checkCommit(plan=>checkPick(plan,step,key),`[data-check-pick="${step}:${key}"]`);
   }
  });
  root.addEventListener('dblclick',e=>{const price=e.target.closest('[data-check-price]');if(price)checkEdit(price.dataset.checkPrice);});
@@ -1103,7 +1121,12 @@ const ProductionUI=(()=>{
  root.addEventListener('focusout',e=>{if(e.target.matches('[data-check-input]')&&!repainting&&checkUi.editing)checkSavePrice(e.target,true,true);});
  root.addEventListener('change',e=>{
   if(!e.target.matches('[data-check-bp]'))return;
-  checkCommit({...check,includeBp:e.target.checked},'[data-check-bp]');
+  const on=e.target.checked;checkCommit(plan=>({...plan,includeBp:on}),'[data-check-bp]');
+ });
+ // Another tab changed the checklist: show what is stored (an open price editor is left alone until it closes).
+ window.addEventListener('storage',e=>{
+  if(e.key!==null&&e.key!==PRODUCTION_CHECKLIST_KEY)return;
+  syncCheck();if(!root.hidden&&!checkUi.editing)render();
  });
  function setTab(tab,writeRoute=true){
   if(!Object.hasOwn(productionRoutes,tab))return;
