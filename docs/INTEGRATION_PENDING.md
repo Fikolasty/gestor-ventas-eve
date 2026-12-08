@@ -326,6 +326,8 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 ## Cadena de agentes · produccion-fuel-blocks-trabajos-personaj
 
 Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
-- [P2] ronda 1 `src/js/ui/production.js:275`: Al volver de la autorización de inventario, el borrador puede cambiar el reparto que se acaba de leer de localStorage. Reproduje dos casos con el código de restauración: un borrador anterior al cambio con 3 trabajos pasa a los 10 predeterminados tras el primer render y un borrador con [10,9,11] oculta el reparto [12,9,11] ya guardado desde otra pestaña.
-- [P2] ronda 1 `src/js/ui/production.js:298`: Materiales muestra cifras copiables de un reparto inválido. Con 1,5/9/11 y 200 runs por trabajo, la tarjeta raíz muestra 22 trabajos y 4.300 runs, mientras la tarjeta de Plan oculta el total y el motor rechaza el reparto.
 - [P3] ronda 1 `src/js/domain/production.js:16`: El validador acepta arrays dispersos porque `every` y `reduce` omiten los huecos. Reproduje que una llamada directa con `[12,,1]` y 13 trabajos devuelve `valid: true`, pero las tandas y la duración son `NaN`.
+
+## Cadena de agentes · produccion-fuel-blocks-pestana-resultado
+
+- [P3] `src/js/ui/production.js`: Resultado conserva debajo de los bloques nuevos (§5) la comparación anterior por bloque, «Ganancia según cómo vendes» y el análisis de venta. Decidir si se integran o se retiran.

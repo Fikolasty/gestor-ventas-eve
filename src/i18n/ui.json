@@ -5715,5 +5715,201 @@
   "inventory.pasteUnknownMore": {
     "es": "+{count} más",
     "en": "+{count} more"
+  },
+  "production.resultEarned": {
+    "es": "Ganaste",
+    "en": "You earned"
+  },
+  "production.resultSpent": {
+    "es": "Gastaste",
+    "en": "You spent"
+  },
+  "production.resultSellFor": {
+    "es": "Vendes por",
+    "en": "You sell for"
+  },
+  "production.resultTotalTime": {
+    "es": "Tiempo total",
+    "en": "Total time"
+  },
+  "production.resultPerHour": {
+    "es": "Ganas por hora",
+    "en": "You earn per hour"
+  },
+  "production.resultWhereHeading": {
+    "es": "¿Dónde y a qué precio vendes?",
+    "en": "Where and at what price do you sell?"
+  },
+  "production.resultWhere": {
+    "es": "Dónde",
+    "en": "Where"
+  },
+  "production.resultAtPrice": {
+    "es": "A qué precio",
+    "en": "At what price"
+  },
+  "production.resultMyPrice": {
+    "es": "Mi precio",
+    "en": "My price"
+  },
+  "production.resultStatusLine": {
+    "es": "Vendes en {where} a {price} por Fuel Block ({source})",
+    "en": "You sell in {where} at {price} per Fuel Block ({source})"
+  },
+  "production.resultNoTransport": {
+    "es": "sin transporte, vendes donde produces",
+    "en": "no transport, you sell where you produce"
+  },
+  "production.resultTransport": {
+    "es": "transporte {amount} · descuenta impuesto de venta y broker",
+    "en": "transport {amount} · minus sales tax and broker"
+  },
+  "production.resultSystemPriceMissing": {
+    "es": "No hay precio público del mercado de {system}: escribe Mi precio",
+    "en": "There is no public market price in {system}: type My price"
+  },
+  "production.resultMineEmpty": {
+    "es": "Escribe tu precio por Fuel Block.",
+    "en": "Type your price per Fuel Block."
+  },
+  "production.resultMineInvalid": {
+    "es": "Escribe un número entero de ISK mayor que 0.",
+    "en": "Type a whole ISK amount above 0."
+  },
+  "production.resultPaidHeading": {
+    "es": "Lo que pagaste por cada material",
+    "en": "What you paid for each material"
+  },
+  "production.resultPaidSub": {
+    "es": "Lo que tenías vale lo que costaría hoy en Jita. El costo real es el promedio con lo que compraste. ✔ = verificado con tu cuenta ({n} de {total}).",
+    "en": "What you had is worth what it would cost today in Jita. Real cost is the average with what you bought. ✔ = verified with your account ({n} of {total})."
+  },
+  "production.resultUses": {
+    "es": "Usas {n}",
+    "en": "You use {n}"
+  },
+  "production.resultHadBought": {
+    "es": "Tenías {had} · Compraste {bought}",
+    "en": "You had {had} · You bought {bought}"
+  },
+  "production.resultOrigin": {
+    "es": "Dónde lo compraste",
+    "en": "Where you bought it"
+  },
+  "production.resultOriginOrder": {
+    "es": "Jita · orden",
+    "en": "Jita · order"
+  },
+  "production.resultOriginDirect": {
+    "es": "Jita · directa",
+    "en": "Jita · direct"
+  },
+  "production.resultOriginPlayer": {
+    "es": "Otro jugador",
+    "en": "Another player"
+  },
+  "production.resultPaidUnit": {
+    "es": "Pagaste por unidad",
+    "en": "You paid per unit"
+  },
+  "production.resultPaidLot": {
+    "es": "Precio del lote",
+    "en": "Lot price"
+  },
+  "production.resultRealUnit": {
+    "es": "Costo real c/u",
+    "en": "Real cost each"
+  },
+  "production.resultTotal": {
+    "es": "Total",
+    "en": "Total"
+  },
+  "production.resultMaterialsTotal": {
+    "es": "Materiales",
+    "en": "Materials"
+  },
+  "production.resultInstallTotal": {
+    "es": "Instalar los trabajos",
+    "en": "Job installation"
+  },
+  "production.resultTransportTotal": {
+    "es": "Transporte",
+    "en": "Transport"
+  },
+  "production.resultWorthHeading": {
+    "es": "¿Valió la pena fabricar?",
+    "en": "Was manufacturing worth it?"
+  },
+  "production.resultWorthSub": {
+    "es": "Fabricar contra vender los materiales tal cual, incluyendo lo que compraste.",
+    "en": "Manufacturing versus selling the materials as they are, including what you bought."
+  },
+  "production.resultMake": {
+    "es": "Fabricar y vender",
+    "en": "Manufacture and sell"
+  },
+  "production.resultSellMaterials": {
+    "es": "Vender los materiales",
+    "en": "Sell the materials"
+  },
+  "production.resultBest": {
+    "es": "★ La mejor opción",
+    "en": "★ The best option"
+  },
+  "production.resultOption": {
+    "es": "Opción",
+    "en": "Option"
+  },
+  "production.resultIskProfit": {
+    "es": "ISK de ganancia",
+    "en": "ISK profit"
+  },
+  "production.resultInstant": {
+    "es": "al instante",
+    "en": "instantly"
+  },
+  "production.resultWithOrder": {
+    "es": "Con orden de venta: {amount}",
+    "en": "With a sell order: {amount}"
+  },
+  "production.resultBannerWin": {
+    "es": "Sí valió la pena fabricar",
+    "en": "Manufacturing was worth it"
+  },
+  "production.resultBannerWinText": {
+    "es": "Ganaste {amount} más que si hubieras vendido los materiales tal cual.",
+    "en": "You earned {amount} more than selling the materials as they were."
+  },
+  "production.resultBannerLose": {
+    "es": "Te convenía vender los materiales",
+    "en": "Selling the materials was better"
+  },
+  "production.resultBannerLoseText": {
+    "es": "Vender los materiales al instante daba {amount} más que fabricar.",
+    "en": "Selling the materials instantly gave {amount} more than manufacturing."
+  },
+  "production.resultBannerLoss": {
+    "es": "Fabricar dio pérdida",
+    "en": "Manufacturing made a loss"
+  },
+  "production.resultBannerLossText": {
+    "es": "Perdiste {amount} fabricando.",
+    "en": "You lost {amount} manufacturing."
+  },
+  "production.resultBannerPending": {
+    "es": "Falta un dato para comparar",
+    "en": "A figure is missing to compare"
+  },
+  "production.resultBannerPendingText": {
+    "es": "Completa los precios y lo que pagaste para ver el veredicto.",
+    "en": "Complete the prices and what you paid to see the verdict."
+  },
+  "production.resultVerified": {
+    "es": "Verificado con tu cuenta",
+    "en": "Verified with your account"
+  },
+  "production.resultDeclared": {
+    "es": "Declarado por ti",
+    "en": "Declared by you"
   }
 }

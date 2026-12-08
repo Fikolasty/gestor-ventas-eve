@@ -35,6 +35,11 @@ const ProductionUI=(()=>{
  // Only a valid split is ever written; a draft with an empty or zero field stays on screen only.
  function savePlan(){if(productionSplitValid(state.split))try{localStorage.setItem(PRODUCTION_PLAN_KEY,JSON.stringify({v:1,split:state.split}));}catch(e){}}
  const splitOk=n=>Number.isSafeInteger(n)&&n>=1;
+ // FB-RESULT-01: what the user types in Result lives only in PRODUCTION_RESULT_KEY, read field by field.
+ let result=readProductionResult(null);
+ try{result=readProductionResult(localStorage.getItem(PRODUCTION_RESULT_KEY));}catch(e){}
+ // A refused write keeps the screen working in memory, as savePlan does.
+ function saveResult(){try{localStorage.setItem(PRODUCTION_RESULT_KEY,JSON.stringify(result));}catch(e){}}
  const pick=(key,label,options,cls='')=>`<label${cls?` class="${cls}"`:''}>${label}<select data-state="${key}" ${state.facility==='station'&&['rigM','rigT'].includes(key)?'disabled':''}>${options.map(([v,l])=>`<option value="${v}" ${String(state[key])===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>`;
  function calculate(plan=state){
   const fuel=fuels.find(f=>f.id===plan.fuel);
@@ -272,7 +277,9 @@ const ProductionUI=(()=>{
   if(raw){
    const draft=JSON.parse(raw);
    if(Date.now()-draft.at<600000&&draft.state){
-    for(const key of Object.keys(state))if(Object.hasOwn(draft.state,key))state[key]=draft.state[key];
+    // The split is never restored from the draft: the last saved one wins, also if another tab wrote it.
+    for(const key of Object.keys(state))if(!['split','jobs','chars'].includes(key)&&Object.hasOwn(draft.state,key))state[key]=draft.state[key];
+    try{setSplit(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY)));}catch(e){}
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;
@@ -293,10 +300,11 @@ const ProductionUI=(()=>{
    </article></div>`;
  }
  function renderRootCard(m){
-  const fuel=m.fuel;
+  const fuel=m.fuel,valid=m.valid&&productionSplitValid(state.split);
+  // An invalid split (1.5/9/11) never leaves a copyable total.
   const stats=[
-   ['jobs',quantity(state.jobs)],
-   ['totalRuns',quantity(state.jobs*state.runs)],
+   ['jobs',valid?quantity(state.jobs):'—'],
+   ['totalRuns',valid?quantity(state.jobs*state.runs):'—'],
    ['produced',m.valid?quantity(m.blocks):'—'],
    ['perJobShort',quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))],
    ['waves',m.valid?quantity(m.waves):'—'],
@@ -360,6 +368,79 @@ const ProductionUI=(()=>{
    <div class="fp-material-controls"><label>${t('shipping')}<span class="fp-isk-input"><input data-state="shipping" type="number" min="0" step=".01" value="${state.shipping}" aria-label="${t('shipping')}"><span aria-hidden="true">ISK</span></span></label></div>
    <footer class="fp-material-footer"><p>${m.shipped.length?`<strong>${quantity(m.shipped.length)} ${t('labelShippedMaterials')}</strong> · ${money(-state.shipping/m.shipped.length)} ${t('perLot')}`:t(state.shipping>0?'none':'noShipment')}</p></footer></details>
    </section></section>`;
+ }
+
+ // ---------- Result (FB-RESULT-01, brief §5): earnings, where and at what price, real cost per material, verdict. ----------
+ // With Jita as the production system there is only one place: selling "in the system" is selling in Jita.
+ const resultInJita=()=>systemState==='ok'&&state.systemId===30000142;
+ function resultModel(m){
+  const valid=!!m.valid&&!m.pending&&productionSplitValid(state.split);
+  const where=resultInJita()?'jita':result.where,price=resultInJita()&&result.price==='system'?'jita':result.price;
+  const quote=quoteMap()[state.fuel];
+  // No public structure market without new scopes: the system price stays pending until "My price" is typed.
+  const blockPrice=price==='jita'?(quote?.topSell>0?quote.topSell:null):price==='mine'?result.mine??null:null;
+  const cards=valid?m.rows.filter(row=>row.required>0).map(row=>{
+   const saved=result.materials[row.id]??{},origin=saved.origin??'order',auto=resultAutoPrice(origin,row,C.broker);
+   const cost=stockUncertain(row.id)&&row.missing>0?{total:null,unit:null,paid:null}:
+    resultMaterialCost({needed:row.required,had:row.used,bought:row.missing,instant:row.sell,origin,paid:saved.paid,auto});
+   // Verified only when the authorized ESI inventory supplied the quantity and the purchase was not declared.
+   return {row,origin,paid:saved.paid,auto,cost,verified:!!inventory&&!inventoryOverrides.has(row.id)&&!stockUncertain(row.id)&&origin!=='player'};
+  }):[];
+  const materials=valid&&cards.every(card=>card.cost.total!=null)?cards.reduce((sum,card)=>sum+card.cost.total,0):null;
+  const inbound=valid?state.shipping:null,install=valid?m.install:null;
+  const earnings=resultEarnings({materials,install,inbound,outbound:state.outbound,where,price:blockPrice,blocks:valid?m.blocks:null,rateJita:rateJita(),seconds:valid?m.seconds:null});
+  const sell=resultSellMaterials({rows:cards.map(card=>card.row),inbound,materials,rateInst:rateInst(),rateJita:rateJita()});
+  return {valid,where,price,blockPrice,cards,materials,install,earnings,sell,verdict:resultVerdict(earnings.profit,sell.instant.profit)};
+ }
+ function renderResultSummary(m){
+  const r=resultModel(m),e=r.earnings,jitaOnly=resultInJita(),place=escape(systemName);
+  // Blue for what you earn; red only for a real loss. Pending figures are a plain dash, never copyable.
+  const fig=(n,{blue=false,unit=false,cents=false}={})=>Number.isFinite(n)?
+   `<span class="fp-fig${n<0?' fp-neg':blue?' fp-blue':''}">${money(cents?Math.round(n*100)/100:Math.round(n),false)}${unit?'<small>ISK</small>':''}</span>`:'<span class="fp-fig">—</span>';
+  const isk=n=>num(Math.round(Math.abs(n)))+' ISK',signed=n=>Number.isFinite(n)?(n<0?'−':'+')+isk(n):'—';
+  const seg=(attr,value,label,on)=>`<button type="button" ${attr}="${value}" aria-pressed="${on}">${label}</button>`;
+  const reason=!r.valid?(m.pending?t('systemPending',{system:place}):t('validation')):r.price==='system'?t('resultSystemPriceMissing',{system:place}):
+   r.price==='mine'&&r.blockPrice==null?t('resultMineEmpty'):r.blockPrice==null?t('quoteMissing'):t('resultBannerPendingText');
+  const status=!r.valid||r.blockPrice==null?reason:
+   t('resultStatusLine',{where:r.where==='jita'?'Jita':place,price:formatIskInput(r.blockPrice)+' ISK',source:r.price==='mine'?t('resultMyPrice'):'Jita'})+' · '+
+   (r.where==='jita'?t('resultTransport',{amount:num(Math.round(state.outbound||0))+' ISK'}):t('resultNoTransport'));
+  const card=c=>{
+   const {row,origin,cost}=c,lot=origin==='player',label=t(lot?'resultPaidLot':'resultPaidUnit'),mark=t(c.verified?'resultVerified':'resultDeclared');
+   return `<article class="fp-paid-card" data-paid-id="${row.id}" data-origin="${origin}">
+    <span class="fp-paid-label">${typeIconHtml(row.id)}<span class="fp-paid-name">${escape(row.name)}<span class="fp-check" role="img" data-verified="${c.verified}" title="${mark}" aria-label="${mark}">${c.verified?'✔':''}</span></span></span>
+    <p class="fp-paid-uses">${t('resultUses',{n:num(row.required)})}</p><p class="fp-paid-had">${t('resultHadBought',{had:num(row.used),bought:num(row.missing)})}</p>
+    <div class="fp-seg fp-seg-small" role="group" aria-label="${t('resultOrigin')} · ${escape(row.name)}">${[['order','resultOriginOrder'],['direct','resultOriginDirect'],['player','resultOriginPlayer']].map(([v,k])=>seg('data-paid-origin',v,t(k),origin===v)).join('')}</div>
+    <label class="fp-paid-field"><span>${label}</span><span class="fp-isk-input"><input data-paid-amount="${row.id}" data-isk type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${formatIskInput(c.paid)}" placeholder="${c.auto==null?'—':formatIskInput(c.auto)}" aria-label="${label} · ${escape(row.name)}" ${row.missing>0?'':'disabled'}><span aria-hidden="true">ISK</span></span></label>
+    <div class="fp-paid-figs"><div data-paid="unit"><span class="fp-k">${t('resultRealUnit')}</span><span class="fp-v">${fig(cost.unit,{blue:true,cents:true})}</span></div><div data-paid="total"><span class="fp-k">${t('resultTotal')}</span><span class="fp-v">${fig(cost.total)}</span></div></div>
+   </article>`;
+  };
+  const option=(key,label,value,caption,extra='')=>{
+   const best=r.verdict.best===key;
+   return `<article class="fp-verdict-option" data-option="${key}" ${best?'data-best':''}><p class="fp-verdict-tag">${t(best?'resultBest':'resultOption')}</p><h4>${label}</h4>
+    <strong class="fp-verdict-value">${fig(value,{blue:best})}</strong><p class="fp-verdict-caption">${caption}</p>${extra}</article>`;
+  };
+  const v=r.verdict,banner=v.tone==='pending'?[t('resultBannerPending'),reason]:v.tone==='loss'?[t('resultBannerLoss'),t('resultBannerLossText',{amount:isk(e.profit)})]:
+   v.tone==='win'?[t('resultBannerWin'),t('resultBannerWinText',{amount:isk(v.diff)})]:[t('resultBannerLose'),t('resultBannerLoseText',{amount:isk(v.diff)})];
+  const verified=r.cards.filter(c=>c.verified).length;
+  return `<div class="fp-summary">
+   <section class="panel fp-earn" aria-labelledby="fp-earn-label"><p class="fp-earn-k" id="fp-earn-label">${t('resultEarned')}</p>
+    <strong class="fp-earn-v" data-result="profit">${fig(e.profit,{blue:true,unit:true})}</strong>
+    <dl class="fp-earn-row"><div data-result="spent"><dt>${t('resultSpent')}</dt><dd>${fig(e.spent)}</dd></div><div data-result="revenue"><dt>${t('resultSellFor')}</dt><dd>${fig(e.revenue)}</dd></div>
+     <div data-result="time"><dt>${t('resultTotalTime')}</dt><dd>${r.valid?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div><div data-result="perHour"><dt>${t('resultPerHour')}</dt><dd>${fig(e.perHour,{blue:true})}</dd></div></dl></section>
+   <section class="panel fp-sell" aria-labelledby="fp-sell-heading"><h3 class="fp-panel-title" id="fp-sell-heading">${t('resultWhereHeading')}</h3>
+    <div class="fp-sell-groups"><div class="fp-sell-group"><span class="fp-k" id="fp-where-label">${t('resultWhere')}</span><div class="fp-seg" role="group" aria-labelledby="fp-where-label">${(jitaOnly?[]:[['system',place]]).concat([['jita','Jita']]).map(([value,label])=>seg('data-result-where',value,label,r.where===value)).join('')}</div></div>
+     <div class="fp-sell-group"><span class="fp-k" id="fp-price-label">${t('resultAtPrice')}</span><div class="fp-seg" role="group" aria-labelledby="fp-price-label">${[['jita','Jita'],...(jitaOnly?[]:[['system',place]]),['mine',t('resultMyPrice')]].map(([value,label])=>seg('data-result-price',value,label,r.price===value)).join('')}</div></div>
+     ${r.price==='mine'?`<label class="fp-sell-group fp-mine"><span class="fp-k">${t('resultMyPrice')}</span><span class="fp-isk-input"><input data-result-mine type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${result.mine==null?'':num(result.mine)}"><span aria-hidden="true">ISK</span></span></label>`:''}</div>
+    <p class="fp-sell-status" role="status">${status}</p></section>
+   <section class="panel fp-paid" aria-labelledby="fp-paid-heading"><h3 class="fp-panel-title" id="fp-paid-heading">${t('resultPaidHeading')}</h3>
+    <p class="fp-summary-sub">${t('resultPaidSub',{n:verified,total:m.fuel?.materials.length??9})}</p>
+    ${r.cards.length?`<div class="fp-paid-grid">${r.cards.map(card).join('')}</div>`:`<p class="fp-validation">${reason}</p>`}
+    <dl class="fp-paid-totals"><div data-paid-total="materials"><dt>${t('resultMaterialsTotal')}</dt><dd>${fig(r.materials)}</dd></div><div data-paid-total="install"><dt>${t('resultInstallTotal')}</dt><dd>${fig(r.install)}</dd></div><div data-paid-total="transport"><dt>${t('resultTransportTotal')}</dt><dd>${fig(e.shipping)}</dd></div></dl></section>
+   <section class="panel fp-verdict" aria-labelledby="fp-verdict-heading"><h3 class="fp-panel-title" id="fp-verdict-heading">${t('resultWorthHeading')}</h3>
+    <p class="fp-summary-sub">${t('resultWorthSub')}</p>
+    <div class="fp-verdict-options">${option('make',t('resultMake'),e.profit,t('resultIskProfit'))}${option('materials',t('resultSellMaterials'),r.sell.instant.profit,t('resultIskProfit')+' · '+t('resultInstant'),`<p class="fp-verdict-order">${t('resultWithOrder',{amount:signed(r.sell.order.profit)})}</p>`)}</div>
+    <div class="fp-verdict-banner" data-tone="${v.tone}" role="status"><strong>${banner[0]}</strong><p>${banner[1]}</p></div></section>
+  </div>`;
  }
 
  function renderManufacturing(modes){
@@ -591,8 +672,8 @@ const ProductionUI=(()=>{
   const active=root.contains(document.activeElement)?document.activeElement:null;
   const jobsFocused=jobsFocus();
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
-  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-split]')?active:null;
-  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,split:active.dataset.split,value:active.value}:null;
+  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-split],[data-result-mine]')?active:null;
+  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,split:active.dataset.split,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),value:active.value}:null;
   const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
   const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti';
@@ -613,9 +694,9 @@ const ProductionUI=(()=>{
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
    ${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}
    ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
-   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${quantity(state.jobs*state.runs)}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule no-tr">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button>${jobsPanel()}</section></div></section>
+   <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${m.valid&&productionSplitValid(state.split)?quantity(state.jobs*state.runs):'—'}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule no-tr">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button>${jobsPanel()}</section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
-   <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderManufacturing(modes)}${renderSaleComparison(m.fuel)}
+   <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}${renderManufacturing(modes)}${renderSaleComparison(m.fuel)}
    <details class="fp-disclosure fp-sale-analysis" id="fp-sale-analysis" ${open('fp-sale-analysis')}><summary>${t('compareSaleAnalysis')}</summary>
    <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
    <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),m.purchases==null?null:-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
@@ -633,7 +714,7 @@ const ProductionUI=(()=>{
   });
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.split!=null?`[data-split="${focus.split}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.split!=null?`[data-split="${focus.split}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
   paintJobs(m,jobsFocused);
   fitMaterialStats();
   // An open profile needs the catalog (systems/stations) once assets are authorized.
@@ -659,9 +740,23 @@ const ProductionUI=(()=>{
   const n=Number(text.replace(/[,\s]/g,''));
   return Number.isSafeInteger(n)?n:null;
  };
+ // Digits only, with en-US thousands as the user types; the caret stays after the same digit. null: not a whole number.
+ function typeDigits(field){
+  const value=stockNumber(field.value);
+  if(value==null)return null;
+  const digitsBefore=field.value.slice(0,field.selectionStart).replace(/\D/g,'').length;
+  field.value=field.value.trim()?num(value):'';
+  let caret=0;
+  for(let digits=0;caret<field.value.length&&digits<digitsBefore;caret++){
+   if(/\d/.test(field.value[caret]))digits++;
+  }
+  field.setSelectionRange(caret,caret);
+  return value;
+ }
+ const digitField=field=>field.dataset.material==='owned'||field.hasAttribute?.('data-result-mine');
  root.addEventListener('beforeinput',e=>{
   const field=e.target;
-  if(field.dataset.material!=='owned'||e.inputType!=='deleteContentBackward')return;
+  if(!digitField(field)||e.inputType!=='deleteContentBackward')return;
   const start=field.selectionStart;
   if(start===field.selectionEnd&&field.value[start-1]===',')field.setSelectionRange(start-2,start);
  });
@@ -669,6 +764,12 @@ const ProductionUI=(()=>{
   const field=e.target;
   // Chrome will not fire change again for a draft it already reported during a repaint: confirm it here.
   if(iskDrafts.has(field)&&!repainting){field.dispatchEvent(new Event('change',{bubbles:true}));return;}
+  // An empty "My price" goes back to the automatic Jita price once the field is left.
+  if(field.hasAttribute('data-result-mine')&&!repainting){
+   if(result.mine==null&&result.price==='mine'){result.price='jita';saveResult();render();}
+   else field.value=result.mine==null?'':num(result.mine);
+   field.setCustomValidity('');return;
+  }
   if(field.dataset.material!=='owned')return;
   const id=Number(field.dataset.id);
   const value=inventory&&!inventoryOverrides.has(id)?inventory.stock[id]??0:state.owned[id]??0;
@@ -688,18 +789,50 @@ const ProductionUI=(()=>{
   const field=e.target;
   if(field.hasAttribute('data-isk'))field.setCustomValidity('');
   if(field.dataset.material!=='owned')return;
-  const value=stockNumber(field.value);
+  const value=typeDigits(field);
   field.setCustomValidity(value==null?t('wholeQuantity'):'');
   if(value==null)return;
-  const digitsBefore=field.value.slice(0,field.selectionStart).replace(/\D/g,'').length;
-  field.value=field.value.trim()?num(value):'';
-  let caret=0;
-  for(let digits=0;caret<field.value.length&&digits<digitsBefore;caret++){
-   if(/\d/.test(field.value[caret]))digits++;
-  }
-  field.setSelectionRange(caret,caret);
   setOwned(Number(field.dataset.id),value);
   render();
+ });
+ // Result controls (FB-RESULT-01): every choice is saved at once and keeps the focus on the same control.
+ root.addEventListener('click',e=>{
+  const where=e.target.closest('[data-result-where]'),price=e.target.closest('[data-result-price]'),origin=e.target.closest('[data-paid-origin]');
+  if(!where&&!price&&!origin)return;
+  let selector;
+  if(where){result.where=where.dataset.resultWhere;selector=`[data-result-where="${result.where}"]`;}
+  else if(price){result.price=price.dataset.resultPrice;selector=`[data-result-price="${result.price}"]`;}
+  else{
+   const id=origin.closest('[data-paid-id]').dataset.paidId,value=origin.dataset.paidOrigin;
+   // A unit price and a lot price are not interchangeable: a new source clears what was paid.
+   if(result.materials[id]?.origin!==value)result.materials[id]={origin:value};
+   selector=`[data-paid-id="${id}"] [data-paid-origin="${value}"]`;
+  }
+  saveResult();render();
+  const mine=price&&result.price==='mine'&&result.mine==null&&root.querySelector('[data-result-mine]');
+  (mine||root.querySelector(selector))?.focus({preventScroll:true});
+ });
+ root.addEventListener('input',e=>{
+  const field=e.target;
+  if(!field.matches('[data-result-mine]'))return;
+  const empty=!field.value.trim(),value=typeDigits(field);
+  if(value==null||!empty&&value<1){field.setCustomValidity(t('resultMineInvalid'));return;}
+  field.setCustomValidity('');
+  if(empty)delete result.mine;else result.mine=value;
+  saveResult();render();
+ });
+ root.addEventListener('change',e=>{
+  const field=e.target;
+  if(!field.matches('[data-paid-amount]'))return;
+  // Same rule as the other ISK fields: a change fired by a repaint is confirmed when the field is left.
+  if(repainting){iskDrafts.add(field);return;}
+  iskDrafts.delete(field);
+  const id=field.dataset.paidAmount,raw=field.value.trim(),amount=raw===''?null:parseIskInput(raw);
+  if(raw!==''&&(amount==null||amount>1e15)){field.setCustomValidity(t('iskFormat'));return;}
+  field.setCustomValidity('');
+  const entry=result.materials[id]??(result.materials[id]={origin:'order'});
+  if(amount==null)delete entry.paid;else entry.paid=amount;
+  saveResult();render();
  });
  function setTab(tab,writeRoute=true){
   if(!Object.hasOwn(productionRoutes,tab))return;
@@ -726,10 +859,10 @@ const ProductionUI=(()=>{
    if(installRequest===id){installRequest=null;render();}
   }
  }
- root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
+ root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned],[data-result-mine]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
  root.addEventListener('click',e=>{const complete=e.target.closest('[data-complete]');if(complete){const row=calculateManufacturing().rows.find(r=>r.id===Number(complete.dataset.complete));if(row&&row.owned<row.required){setOwned(row.id,row.required);render();root.querySelector(`[data-complete="${row.id}"]`)?.focus();}return;}const toggle=e.target.closest('[data-material-toggle]');if(toggle){const id=toggle.dataset.materialToggle;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();root.querySelector(`[data-material-toggle="${id}"]`)?.focus({preventScroll:true});return;}const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);root.querySelector(`#fp-tab-${state.tab}`)?.focus();});
  root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=['plan','materials','result'];setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+3)%3]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
- root.addEventListener('change',e=>{if(e.target.matches('[data-split]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;if(key==='chars'){setSplit(Array.from({length:state.chars},(_,i)=>state.split[i]??1));savePlan();}}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
+ root.addEventListener('change',e=>{if(e.target.matches('[data-split],[data-paid-amount],[data-result-mine]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;if(key==='chars'){setSplit(Array.from({length:state.chars},(_,i)=>state.split[i]??1));savePlan();}}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
 
  async function updatePrices(singleId){
   if(loading){if(!singleId)refreshAll=true;return;}

@@ -120,6 +120,7 @@ GEOM_JS='''()=>{
    border:['Top','Right','Bottom','Left'].map(k=>c['border'+k+'Width']).concat(['Top','Right','Bottom','Left'].map(k=>c['border'+k+'Style'])),radius:c.borderRadius,padding:side('padding'),margin:side('margin'),display:c.display,fs:c.fontSize,fw:c.fontWeight,lh:c.lineHeight};
  });
 }'''
+RESULT_KEY='mm.production.result.v1'
 class ProductionTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -203,6 +204,88 @@ class ProductionTests(unittest.TestCase):
   self.p.wait_for_function('()=>ProductionUI.calculate().install===1905500')
   self.assertEqual(self.p.locator('.fp-result-metrics .fp-pending').count(),0)
   self.assertEqual(self.p.locator('.fp-profit-card .fp-pending').count(),0)
+ # FB-RESULT-01: what the user types in Result survives a reload; a corrupt value falls back to the defaults.
+ def result_reload(self):
+  self.p.reload(wait_until='domcontentloaded');self.show();self.fixture()
+  # The outbound shipping is session-only (Plan), so it is set again; Result's own choices come from storage.
+  self.p.evaluate('()=>{ProductionUI.state.outbound=500;ProductionUI.setTab("result")}')
+  self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
+ def test_result_summary_persists(self):
+  console=[]
+  self.p.on('console',lambda m:console.append(m.text) if m.type=='error' and 'Failed to load resource' not in m.text else None)
+  self.show();self.fixture();self.set_pref('HY-RWO')
+  self.p.evaluate('()=>{ProductionUI.state.outbound=500;ProductionUI.setTab("result")}')
+  self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
+  self.p.wait_for_function('()=>document.querySelectorAll("[data-result-where]").length===2')
+  self.assertEqual(self.p.locator('[data-result-where]').all_inner_texts(),['HY-RWO','Jita'])
+  self.assertEqual(self.p.locator('[data-result-price]').all_inner_texts(),['Jita','HY-RWO','Mi precio'])
+  transport='[data-paid-total="transport"] [data-value]';profit='[data-result="profit"] [data-value]'
+  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="0"',arg=transport)
+  before=self.p.locator(profit).get_attribute('data-value')
+  self.p.locator('[data-result-where="jita"]').click()
+  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="500"',arg=transport)
+  self.p.wait_for_function('x=>document.querySelector(x[0])?.dataset.value!==x[1]',arg=[profit,before])
+  self.p.locator('[data-result-price="mine"]').click()
+  self.p.locator('[data-result-mine]').press_sequentially('1234567')
+  self.p.wait_for_function('()=>document.querySelector("[data-result-mine]")?.value==="1,234,567"')
+  card='[data-paid-id="9848"]'
+  self.p.locator(card+' [data-paid-origin="player"]').click()
+  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.origin==="player"',arg=card)
+  self.assertEqual(self.p.locator(card+' .fp-paid-field>span').first.inner_text(),'Precio del lote')
+  self.p.locator(card+' [data-paid-amount]').fill('5,400,000');self.p.locator(card+' [data-paid-amount]').press('Tab')
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===5400000',arg=RESULT_KEY)
+  self.assertEqual(json.loads(self.p.evaluate('k=>localStorage.getItem(k)',RESULT_KEY)),
+   {'v':1,'where':'jita','price':'mine','mine':1234567,'materials':{'9848':{'origin':'player','paid':5400000}}})
+  self.p.wait_for_function('s=>document.querySelector(s+\' [data-paid="total"] [data-value]\')?.dataset.value==="5400000"',arg=card)
+  self.result_reload()
+  self.p.wait_for_function('()=>document.querySelector("[data-result-mine]")?.value==="1,234,567"')
+  self.assertEqual(self.p.locator('[data-result-where="jita"]').get_attribute('aria-pressed'),'true')
+  self.assertEqual(self.p.locator('[data-result-price="mine"]').get_attribute('aria-pressed'),'true')
+  self.assertEqual(self.p.locator(card).get_attribute('data-origin'),'player')
+  self.assertEqual(self.p.locator(card+' [data-paid-amount]').input_value(),'5,400,000')
+  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="500"',arg=transport)
+  self.p.evaluate('x=>localStorage.setItem(x[0],x[1])',[RESULT_KEY,'{"v":1,"where":"x","materials":{"9848":{"origin":"zz"}}}'])
+  self.result_reload()
+  self.p.wait_for_function('()=>document.querySelector(\'[data-result-where="system"]\')?.getAttribute("aria-pressed")==="true"')
+  self.assertEqual(self.p.locator('[data-result-price="jita"]').get_attribute('aria-pressed'),'true')
+  self.assertEqual(self.p.locator('[data-result-mine]').count(),0)
+  self.assertEqual(self.p.locator(card).get_attribute('data-origin'),'order')
+  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="0"',arg=transport)
+  self.assertEqual(console,[])
+ def test_result_verdict_loss_banner(self):
+  self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("result")')
+  self.p.locator('[data-result-price="mine"]').click()
+  self.p.locator('[data-result-mine]').press_sequentially('1')
+  banner=self.p.locator('.fp-verdict-banner[data-tone="loss"]');banner.wait_for(timeout=10000)
+  colour=banner.locator('strong').evaluate('''e=>{const probe=document.createElement('span');probe.style.color='var(--loss)';e.append(probe);
+   const expected=getComputedStyle(probe).color;probe.remove();return [getComputedStyle(e).color,expected];}''')
+  self.assertEqual(colour[0],colour[1])
+  self.assertEqual(self.p.locator('[data-option][data-best]').get_attribute('data-option'),'materials')
+  self.assertIn('★',self.p.locator('[data-option="materials"] .fp-verdict-tag').inner_text())
+  # A winning manufacturing figure is blue, and the banner leaves red.
+  self.p.locator('[data-result-mine]').fill('99999999')
+  self.p.wait_for_function('()=>document.querySelector(".fp-verdict-banner")?.dataset.tone==="win"')
+  self.assertEqual(self.p.locator('[data-option][data-best]').get_attribute('data-option'),'make')
+  self.assertIn('fp-blue',self.p.locator('[data-result="profit"] .fp-fig').get_attribute('class'))
+ # FB-SPLIT-01 P2: an old consent draft never overwrites the saved split; an invalid split leaves nothing copyable.
+ def test_p2_draft_and_invalid_split(self):
+  self.p.evaluate('''()=>{localStorage.setItem('mm.production.plan.v1',JSON.stringify({v:1,split:[12,9,11]}));
+   const state={...ProductionUI.state,split:[10,9,11],jobs:3,chars:3};
+   sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:''}));}''')
+  self.p.reload(wait_until='domcontentloaded')
+  self.p.locator('#fp-materials').wait_for(timeout=10000)
+  self.p.wait_for_function('()=>[...document.querySelectorAll("[data-split]")].map(e=>e.value).join()==="12,9,11"')
+  self.assertEqual(self.p.evaluate('ProductionUI.state.jobs'),32)
+  self.p.locator('#fp-tab-plan').click()
+  self.p.locator('[data-split="0"]').fill('1.5')
+  self.p.wait_for_function('()=>ProductionUI.state.split[0]===1.5')
+  for key in ['jobs','totalRuns']:
+   cell=self.p.locator(f'[data-root="{key}"] .fp-v')
+   self.assertEqual(cell.text_content(),'—',key)
+   self.assertEqual(cell.locator('.fp-copy').count(),0,key)
+  self.assertEqual(self.p.locator('.fp-overview dd').nth(1).text_content(),'—')
+  self.assertEqual(self.p.locator('#fp-result .fp-summary .fp-copy').count(),0)
+  self.assertEqual(self.p.locator('.fp-verdict-banner').get_attribute('data-tone'),'pending')
  def test_composition_and_editing(self):
   self.show();self.fixture()
   for lang in ['es','en']:
@@ -212,7 +295,8 @@ class ProductionTests(unittest.TestCase):
     for tab in ['plan','materials','result']:
      geometry=[]
      for light in [False,True]:
-      self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x.light);ProductionUI.setTab(x.tab)}',{'tab':tab,'light':light})
+      # FB-RESULT-01: Result is now taller than the viewport and an element screenshot scrolls it; both themes are measured from the top.
+      self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x.light);ProductionUI.setTab(x.tab);scrollTo(0,0)}',{'tab':tab,'light':light})
       self.assertTrue(self.p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lang,width,tab,light))
       if tab=='materials':
        info=self.p.evaluate(FIT_JS)
