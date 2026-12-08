@@ -1,8 +1,15 @@
 // Local job timer for Production (FB-JOBS-01). Pure helpers only: the UI owns the browser storage, DOM and clock.
 // The calendar is derived from one fixed snapshot, so it survives reloads and never drifts.
+// v:1 batches (one pool of `slots`) stay readable and keep their calendar; new batches are v:2 with the split per character.
 const PRODUCTION_JOBS_KEY='mm.production.jobs.v1';
+// FB-SPLIT-01: the plan's split per character (P1…P6), kept apart from the timer so closing a batch never erases it.
+const PRODUCTION_PLAN_KEY='mm.production.plan.v1';
+function readProductionPlan(raw){
+ try{const plan=JSON.parse(raw);if(plan&&plan.v===1&&productionSplitValid(plan.split))return [...plan.split];}catch(e){}
+ return [10];
+}
 function jobsBatchFrom(plan,estimate,recipe,now,id){
- return {v:1,id,fuel:recipe.id,bp:recipe.bp,runs:plan.runs,jobs:plan.jobs,slots:plan.slots,perJob:estimate.perJobSeconds,startedAt:now,marks:{}};
+ return {v:2,id,fuel:recipe.id,bp:recipe.bp,runs:plan.runs,jobs:plan.jobs,split:[...plan.split],perJob:estimate.perJobSeconds,startedAt:now,marks:{}};
 }
 // {batch} (null when nothing is stored) or {unreadable:true}: anything this version cannot trust is left untouched.
 function readJobsBatch(raw){
@@ -10,8 +17,9 @@ function readJobsBatch(raw){
  try{
   const b=JSON.parse(raw),whole=(v,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=1&&v<=max;
   const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
-  const valid=object(b)&&b.v===1&&typeof b.id==='string'&&b.id!==''&&FUEL_RECIPES.some(r=>r.id===b.fuel)&&
-   whole(b.jobs,10000)&&whole(b.runs)&&whole(b.slots)&&Number.isFinite(b.perJob)&&b.perJob>0&&Number.isFinite(b.startedAt)&&
+  const pool=b?.v===1?whole(b.slots):b?.v===2&&productionSplitValid(b.split)&&b.split.reduce((a,n)=>a+n,0)===b.jobs;
+  const valid=object(b)&&pool&&typeof b.id==='string'&&b.id!==''&&FUEL_RECIPES.some(r=>r.id===b.fuel)&&
+   whole(b.jobs,10000)&&whole(b.runs)&&Number.isFinite(b.perJob)&&b.perJob>0&&Number.isFinite(b.startedAt)&&
    object(b.marks)&&Object.entries(b.marks).every(([i,mark])=>/^\d+$/.test(i)&&Number(i)<b.jobs&&(mark==='done'||mark==='cancel'));
   return valid?{batch:b}:{unreadable:true};
  }catch(e){return {unreadable:true};}
@@ -43,17 +51,20 @@ function jobsSource(raw,{batch,unsaved,closedId}){
  return unsaved==='new'?JSON.stringify(batch):raw;
 }
 // Job i starts when its wave does; a mark wins over the clock. Finishing early never moves the calendar.
+// v:1: wave = floor(i/slots). v:2: jobs go to P1, P2… in order and the wave is floor(k/11) within the character.
 function jobsView(batch,now){
- const length=batch.perJob*1000;
+ const length=batch.perJob*1000,owners=batch.v===2?batch.split.flatMap((n,c)=>Array.from({length:n},(_,k)=>[c+1,k])):null;
  let hasPending=false;
  const list=Array.from({length:batch.jobs},(_,index)=>{
+  const [char,k]=owners?owners[index]:[],who=owners?{char}:{};
   const mark=batch.marks[index];
-  if(mark)return {index,status:mark==='done'?'done':'cancelled',left:null,progress:0};
-  const start=batch.startedAt+Math.floor(index/batch.slots)*length,end=start+length;
-  if(now>=end)return {index,status:'ready',left:0,progress:1};
+  if(mark)return {index,...who,status:mark==='done'?'done':'cancelled',left:null,progress:0};
+  const wave=owners?Math.floor(k/PRODUCTION_SLOTS_PER_CHARACTER):Math.floor(index/batch.slots);
+  const start=batch.startedAt+wave*length,end=start+length;
+  if(now>=end)return {index,...who,status:'ready',left:0,progress:1};
   hasPending=true;
-  return now<start?{index,status:'queued',left:batch.perJob,progress:0}:
-   {index,status:'active',left:(end-now)/1000,progress:(now-start)/length};
+  return now<start?{index,...who,status:'queued',left:batch.perJob,progress:0}:
+   {index,...who,status:'active',left:(end-now)/1000,progress:(now-start)/length};
  });
  return {list,hasPending};
 }

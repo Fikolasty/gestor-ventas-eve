@@ -3156,8 +3156,8 @@
     "en": "Product volume"
   },
   "production.timeNote": {
-    "es": "La duración cuenta las tandas necesarias según tus trabajos simultáneos.",
-    "en": "Duration includes the waves needed for your concurrent job limit."
+    "es": "Los personajes trabajan en paralelo: el que tiene más tandas marca la duración. Todos los cálculos usan el total de trabajos.",
+    "en": "Characters work in parallel: the one with the most waves sets the duration. All figures use the total job count."
   },
   "production.next": {
     "es": "Revisar materiales",
@@ -5579,6 +5579,38 @@
   "production.jobsEmpty": {
     "es": "Completa el plan para ver los trabajos",
     "en": "Complete the plan to see the jobs"
+  },
+  "production.characters": {
+    "es": "Personajes",
+    "en": "Characters"
+  },
+  "production.charactersHelp": {
+    "es": "Cada personaje corre hasta 11 trabajos a la vez; el resto pasa a otra tanda.",
+    "en": "Each character runs up to 11 jobs at once; the rest go to another wave."
+  },
+  "production.charJobs": {
+    "es": "P{n} · trabajos",
+    "en": "P{n} · jobs"
+  },
+  "production.bpoCard": {
+    "es": "Blueprint del lote",
+    "en": "Batch blueprint"
+  },
+  "production.bpoKind": {
+    "es": "{kind} · ME {me} · TE {te} · {runs} runs por trabajo",
+    "en": "{kind} · ME {me} · TE {te} · {runs} runs per job"
+  },
+  "production.totalJobs": {
+    "es": "Total de trabajos",
+    "en": "Total jobs"
+  },
+  "production.split": {
+    "es": "Reparto",
+    "en": "Split"
+  },
+  "production.jobLabelChar": {
+    "es": "P{c} · {label}",
+    "en": "P{c} · {label}"
   },
   "production.jobLabel": {
     "es": "Trabajo {n}",

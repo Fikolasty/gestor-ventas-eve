@@ -207,3 +207,47 @@ test('A missing security is unknown and never becomes the null-sec multiplier',(
  assert.equal(estimate(p).valid,false);
  p.security='null';assert.equal(estimate(p).valid,true);
 });
+
+// FB-SPLIT-01: jobs split between 1–6 manual characters (P1…P6), 11 slots each.
+const split=vm.runInNewContext(src('production-materials.js')+src('production-data.js')+src('production.js')+
+ fs.readFileSync(path.join(__dirname,'../src/js/ui/format.js'),'utf8')+'\n({productionEstimate,productionWaves,PRODUCTION_SLOTS_PER_CHARACTER,formatDuration})');
+const splitPlan=(parts,extra={})=>{const p={...plan(),...extra,split:parts,jobs:parts.reduce((a,b)=>a+b,0)};delete p.slots;return p;};
+test('the split total drives blocks and every "needed" figure',()=>{
+ const one=estimate(splitPlan([1])),m=estimate(splitPlan([10,9,11])),r=recipes.find(x=>x.id===4247);
+ assert.equal(m.valid,true);
+ assert.equal(m.blocks,30*200*r.quantity);
+ for(const row of m.rows){const per=one.rows.find(x=>x.id===row.id).perJob;assert.equal(row.perJob,per);assert.equal(row.required,per*30);}
+ const more=estimate(splitPlan([10,12,11]));
+ assert.equal(more.blocks,33*200*r.quantity);
+ assert.equal(more.rows[0].required,more.rows[0].perJob*33);
+});
+test('waves are set by the busiest character: max(ceil(j/11))',()=>{
+ assert.equal(split.PRODUCTION_SLOTS_PER_CHARACTER,11);
+ assert.equal(split.productionWaves([10,9,11]),1);
+ assert.equal(split.productionWaves([12,1]),2);
+ assert.equal(split.productionWaves([23]),3);
+ assert.equal(split.productionWaves([11,11,11]),1);
+ assert.equal(estimate(splitPlan([12,1])).waves,2);
+ // The old single-pool formula would say 1 wave here: the split must win.
+ assert.equal(estimate({...splitPlan([12,1]),slots:13}).waves,2);
+});
+test('characters run in parallel: 2744 min per job is also the batch duration',()=>{
+ const r={...recipes.find(x=>x.id===4247),time:171500};
+ const p=extra=>({...splitPlan([10,9,11]),runs:1,te:0,...extra});
+ const m=split.productionEstimate(p(),r,quotes(),adj(),rates);
+ assert.equal(Math.round(m.perJobSeconds),164640);
+ assert.equal(Math.round(m.seconds),164640);
+ assert.equal(split.formatDuration(m.seconds),'1d 21h 44m');
+ const twice=split.productionEstimate({...splitPlan([12]),runs:1,te:0},r,quotes(),adj(),rates);
+ assert.equal(Math.round(twice.seconds),2*164640);
+ assert.equal(split.formatDuration(twice.seconds),'3d 19h 28m');
+});
+test('an invalid split is rejected, never coerced',()=>{
+ for(const parts of [[],[0],[1.5],[1,2,3,4,5,6,7],['3'],[NaN],[-1]]){
+  const p={...plan(),split:parts,jobs:3};delete p.slots;
+  assert.equal(estimate(p).valid,false,JSON.stringify(parts));
+ }
+ assert.equal(estimate({...splitPlan([3,4]),jobs:8}).valid,false,'the split must add up to the total');
+ assert.equal(estimate(splitPlan([5000,5001])).valid,false,'the total keeps its 10000 cap');
+ assert.equal(estimate(splitPlan([1,1,1,1,1,1])).valid,true);
+});

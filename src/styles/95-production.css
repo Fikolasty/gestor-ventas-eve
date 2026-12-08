@@ -210,7 +210,6 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production .fp-import-system-form select::picker(select){overflow:auto}
 #production .fp-source-status{margin:8px 0 0;color:var(--mut);font-size:13px;overflow-wrap:anywhere}
 #production .fp-source-status:empty{display:none}
-#production .fp-source-panel [data-import-structures]{margin-top:8px}
 #production .fp-stock-status-quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #settings .st-production-default{display:grid;gap:6px;max-width:320px;margin-top:16px}
 #settings .st-production-default label{font-size:13px;font-weight:650}
@@ -302,8 +301,7 @@ body[data-mm-view="production"]>.hero,body[data-mm-view="production"]>main{displ
 #production .fp-source-panels{background:transparent}
 /* Two equal selectors, centred at the mockup width so a very wide panel does not stretch them. */
 #production .fp-import-system-form{max-width:1060px;margin-inline:auto}
-#production .fp-source-panel>.fp-source-status,#production .fp-source-panel [data-import-structures]{text-align:center}
-#production .fp-source-panel [data-import-structures]{display:block;margin-inline:auto}
+#production .fp-source-panel>.fp-source-status{text-align:center}
 
 @container fp-root (max-width:359px){#production .fp-root-stats{gap:12px 6px}#production .fp-root-stats .fp-v{font-size:14px}#production .fp-root-stats .fp-k{letter-spacing:0}}
 @container fp-card (max-width:359px){#production .fp-material-detail{grid-template-columns:minmax(0,1fr)}}
@@ -393,3 +391,17 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
  #production .fp-job:not([data-status=planned]) .fp-job-actions{min-height:21px;gap:4px;margin-top:2px}
  #production .fp-jobs .fp-job-actions button.small{height:21px;min-height:21px;padding:0 7px;font-size:11px}
 }
+
+/* FB-SPLIT-01 — jobs split between manual characters P1…P6 and the batch blueprint card in YOUR BATCH. */
+#production .fp-chars-help{margin:6px 0 0;font-size:12px}
+#production .fp-split{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px 16px}
+#production .fp-split input[aria-invalid=true]{border-color:var(--loss)}
+#production .fp-bpo{min-width:0;text-align:center}
+#production .fp-bpo-caption{margin:0;color:var(--mut);font-size:13px}
+#production .fp-bpo .fp-bpo-card{width:100%;margin-top:8px}
+#production .fp-bpo-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;padding-top:12px;border-top:1px solid var(--line2)}
+#production .fp-bpo-stats>div{min-width:0}
+#production .fp-bpo-stats .fp-v{font-size:16px;line-height:1.4}
+#production .fp-bpo-split{margin-top:12px}
+#production .fp-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:6px}
+#production .fp-pill{padding:4px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--prod-blue-bg2);color:var(--prod-blue-text);font-size:12px;font-weight:650;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}

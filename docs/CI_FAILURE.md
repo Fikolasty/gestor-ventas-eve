@@ -1,6 +1,6 @@
 # Market Moves+ — CI publication status
 
-- Current state: no blocked publication pending a fix; the fix for the failure below is in this commit. This source is not published yet: it still needs a successful Rebuild run. The last verified build is recorded in `docs/QA_STATUS.md`.
+- Current state: no blocked publication pending a fix; the fix for the failure below was published in `2430ac6` (Rebuild OK, Pages served). The last verified build is recorded in `docs/QA_STATUS.md`.
 - Source: `58d64c7af556f13a9ab6562fd8421bf74e75f9de`
 - Run: `47993897586`
 - Attempt 1 (2026-12-08): failed gate `browser_checks` (step "Validate Light/Dark and EVE login translations in Chromium"); 251 tests, 1 failure, 4 skipped.

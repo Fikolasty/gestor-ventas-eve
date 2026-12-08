@@ -12,10 +12,12 @@ def _png64():
 PNG64=_png64()
 # Lote grid measured on the base commit (profile closed): [width,[x,width,row] per cell]. Only x/width/row are
 # font independent; heights and y depend on the platform fallback font, so they are not pinned.
-LOTE_BASE={'BPO-1440':[603,[[0,603,0],[0,190,1],[206,190,1],[412,190,1],[0,190,2],[206,190,2],[412,190,2],[0,603,3]]],
- 'BPO-390':[313,[[0,313,0],[0,148,1],[164,148,1],[0,148,2],[164,148,2],[0,148,3],[164,148,3],[0,313,4]]],
- 'BPC-1440':[603,[[0,603,0],[0,190,1],[206,190,1],[412,190,1],[0,190,2],[206,190,2],[412,190,2],[0,603,3],[0,603,4]]],
- 'BPC-390':[313,[[0,313,0],[0,148,1],[164,148,1],[0,148,2],[164,148,2],[0,148,3],[164,148,3],[0,313,4],[0,313,5]]]}
+# FB-SPLIT-01 re-measured it on purpose: characters, the P fields and the batch blueprint card are full-width rows and
+# Jobs/Concurrent jobs are gone; the three-column cells keep their x and width (190 px / 148 px).
+LOTE_BASE={'BPO-1440':[603,[[0,603,0],[0,603,1],[0,603,2],[0,190,3],[206,190,3],[413,190,3],[0,190,4],[0,603,5],[0,603,6]]],
+ 'BPO-390':[313,[[0,313,0],[0,313,1],[0,313,2],[0,148,3],[164,148,3],[0,148,4],[164,148,4],[0,313,5],[0,313,6]]],
+ 'BPC-1440':[603,[[0,603,0],[0,603,1],[0,603,2],[0,190,3],[206,190,3],[413,190,3],[0,190,4],[0,603,5],[0,603,6],[0,603,7]]],
+ 'BPC-390':[313,[[0,313,0],[0,313,1],[0,313,2],[0,148,3],[164,148,3],[0,148,4],[164,148,4],[0,313,5],[0,313,6],[0,313,7]]]}
 def open_production(page):
  # «Producción ⌄» is a disclosure (FB-NAV-MAT-01): open it, then choose Fuel Blocks.
  page.locator('#mmTabProduction').click()
@@ -287,7 +289,7 @@ class ProductionTests(unittest.TestCase):
    const quote=S.api[recipe.name.toLowerCase()];
    Object.assign(quote,{topSell:500,topBuy:200});
    Object.assign(C,{tax:.075,broker:.03,relistOn:false});
-   Object.assign(s,{jobs:1,runs:1,me:0,outbound:50,fuelPrice:1000});
+   Object.assign(s,{split:[1],runs:1,me:0,outbound:50,fuelPrice:1000});
    s.owned=Object.fromEntries(recipe.materials.map(r=>[r.id,r.quantity]));
    s.owned[44]=2;
    ProductionUI.setTab('result');}''')
@@ -309,7 +311,7 @@ class ProductionTests(unittest.TestCase):
  def test_purchase_modes_reconcile_and_missing_buy_stays_independent(self):
   self.show();self.fixture()
   self.p.evaluate('''()=>{const s=ProductionUI.state;
-   Object.assign(s,{jobs:1,runs:1,me:0,shipping:12,outbound:50,included:{44:true},acquire:'discount'});
+   Object.assign(s,{split:[1],runs:1,me:0,shipping:12,outbound:50,included:{44:true},acquire:'discount'});
    C.broker=.03;
    s.owned=Object.fromEntries(FUEL_RECIPES.find(f=>f.id===s.fuel).materials.map(r=>[r.id,r.quantity]));
    s.owned[44]=2;
@@ -1055,7 +1057,7 @@ class ProductionNavMaterialsTests(unittest.TestCase):
    info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['layouts'],info['cut'],info['outside']),('row',['row'],[],[]),width)
   # 999,999,999,999 owned and missing (the requirement is the sum of both).
   self.p.evaluate("""()=>{const s=ProductionUI.state,recipe=FUEL_RECIPES.find(f=>f.id===s.fuel);window.__base=recipe.materials.map(m=>m.quantity);
-   Object.assign(s,{jobs:1,runs:1,me:0});recipe.materials.forEach(m=>{m.quantity=1999999999998;s.owned[m.id]=999999999999;});ProductionUI.render();}""")
+   Object.assign(s,{split:[1],runs:1,me:0});recipe.materials.forEach(m=>{m.quantity=1999999999998;s.owned[m.id]=999999999999;});ProductionUI.render();}""")
   self.assertEqual(self.p.locator('.fp-material[data-id="44"] [data-cell="missing"] .fp-v').inner_text(),'999,999,999,999')
   # A system font that is not installed (Verdana on Linux) falls back to a narrower one where the row can fit: only a
   # font that really renders requires the stacked layout. Nothing cut and one shared layout are required in all cases.
@@ -1072,14 +1074,14 @@ class ProductionNavMaterialsTests(unittest.TestCase):
   self.p.evaluate('()=>document.querySelector("#production").style.removeProperty("--f-ui")')
   check_materials(self,self.p,'long-figures',NAV_OUT)
   self.p.evaluate("""()=>{const s=ProductionUI.state,recipe=FUEL_RECIPES.find(f=>f.id===s.fuel);recipe.materials.forEach((m,i)=>{m.quantity=window.__base[i];delete s.owned[m.id];});
-   Object.assign(s,{jobs:10,runs:200,me:10});ProductionUI.render();}""")
+   Object.assign(s,{split:[10],runs:200,me:10});ProductionUI.render();}""")
   info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['layouts']),('row',['row']))
   # The layout also follows a quantity typed by hand, without losing the caret.
   field=self.p.locator('[data-material="owned"][data-id="44"]');field.fill('999999999999999')
   info=self.p.evaluate(FIT_JS);self.assertEqual((info['stats'],info['layouts']),('stack',['stack']))
   self.assertTrue(field.evaluate('e=>e===document.activeElement&&e.selectionStart===e.value.length'))
   # Batch figures of the root card never get cut either.
-  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{jobs:10000,runs:1000000});ProductionUI.render()}')
+  self.p.evaluate('()=>{Object.assign(ProductionUI.state,{split:[10000],runs:1000000});ProductionUI.render()}')
   for width in [1440,390]:
    self.p.set_viewport_size({'width':width,'height':1100});self.p.evaluate('()=>ProductionUI.render()')
    info=self.p.evaluate(FIT_JS);self.assertEqual((info['cut'],info['outside'],info['page']),([],[],True),width)
@@ -1208,8 +1210,14 @@ class ProductionJobsTests(unittest.TestCase):
  def paused(self,init=None):
   page=self.open(init);self.context.clock.pause_at(EPOCH+60);return page
  def plan(self,page,**values):
+  # FB-SPLIT-01: the total is the split per character; jobs=n puts the whole total on P1.
+  if 'jobs' in values:values['split']=[values.pop('jobs')]
   page.evaluate('v=>{Object.assign(ProductionUI.state,v);ProductionUI.render()}',values)
  def start(self,page):page.locator('[data-jobs-start]').click();self.settle(page)
+ # A v:1 batch (single pool of slots) as stored by the version before the split; it must keep its calendar.
+ def seed_v1(self,page,jobs,slots):
+  page.evaluate('x=>localStorage.setItem(x.key,JSON.stringify({v:1,id:"legacy-v1",fuel:4051,bp:4314,runs:200,jobs:x.jobs,slots:x.slots,perJob:x.per,startedAt:Date.now(),marks:{}}))',
+   {'key':JOBS_KEY,'jobs':jobs,'slots':slots,'per':PER_JOB})
  def close(self,page):page.locator('[data-jobs-close]').click();self.settle(page)
  # A confirmed dialog is applied one task later; this waits behind it (the fake clock does not hold it).
  def settle(self,page):page.evaluate('()=>new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=()=>done();c.port2.postMessage(0);})')
@@ -1228,8 +1236,11 @@ class ProductionJobsTests(unittest.TestCase):
  def test_planned_durations_use_the_game_format(self):
   page=self.paused()
   value=lambda i:page.locator('.fp-overview dd').nth(i).inner_text()
-  self.assertEqual((value(4),value(6)),('1d 14h 24m','16d 0h 0m'))
+  # One character with 10 jobs: one wave, so the batch lasts one job; 12 jobs on P1 need a second wave.
+  self.assertEqual((value(4),value(5),value(6)),('1d 14h 24m','1','1d 14h 24m'))
   self.assertEqual(self.left(page,0),'1d 14h 24m')
+  self.plan(page,split=[12,1])
+  self.assertEqual((value(4),value(5),value(6)),('1d 14h 24m','2','3d 4h 48m'))
   self.plan(page,jobs=0)
   self.assertEqual((value(4),value(6)),('—','—'))
 
@@ -1243,10 +1254,11 @@ class ProductionJobsTests(unittest.TestCase):
   self.plan(page,fuel=4051,jobs=3)
   self.assertEqual(page.locator('.fp-job-name').first.inner_text(),'Nitrogen Fuel Block Blueprint')
   self.start(page)
-  self.assertEqual(self.statuses(page),['active','queued','queued'])
+  self.assertEqual(self.statuses(page),['active']*3)
   batch=self.stored(page)
-  self.assertEqual({k:batch[k] for k in ['v','fuel','bp','runs','jobs','slots','perJob','marks']},
-   {'v':1,'fuel':4051,'bp':4314,'runs':200,'jobs':3,'slots':1,'perJob':PER_JOB,'marks':{}})
+  self.assertEqual({k:batch[k] for k in ['v','fuel','bp','runs','jobs','split','perJob','marks']},
+   {'v':2,'fuel':4051,'bp':4314,'runs':200,'jobs':3,'split':[3],'perJob':PER_JOB,'marks':{}})
+  self.assertNotIn('slots',batch)
   self.assertEqual(batch['startedAt'],(EPOCH+60)*1000)
   self.assertEqual(self.left(page,0),'1d 14h 24m 0s')
   self.context.clock.run_for(1000)
@@ -1261,13 +1273,13 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.statuses(page),['active','queued','queued'])
   self.assertEqual(self.left(page,0),'1d 13h 24m 0s')
   self.act(page,0,'done');self.act(page,1,'cancel')
-  self.assertEqual(self.statuses(page),['done','cancelled','queued'])
+  self.assertEqual(self.statuses(page),['done','cancelled','active'])
   self.assertEqual(self.stored(page)['marks'],{'0':'done','1':'cancel'})
   self.assertEqual(page.locator('.fp-job[data-job="0"] button,.fp-job[data-job="1"] button').count(),0)
-  # With a job still queued, closing asks first.
+  # With a job still running, closing asks first.
   self.answer=False;self.close(page)
   self.assertEqual(self.dialogs,[self.text(page,'jobsCloseConfirm')])
-  self.assertEqual(self.statuses(page),['done','cancelled','queued'])
+  self.assertEqual(self.statuses(page),['done','cancelled','active'])
   self.act(page,2,'cancel');self.close(page)
   self.assertEqual(len(self.dialogs),1,'nothing queued or running: no confirmation')
   self.assertIsNone(self.stored(page))
@@ -1276,7 +1288,8 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(len(self.dialogs),2);self.assertIsNone(self.stored(page))
 
  def test_queued_job_starts_by_itself_and_hidden_views_recalculate(self):
-  page=self.paused();self.plan(page,jobs=2,slots=1);self.start(page);self.act(page,0,'done')
+  # A queue inside the first page only exists in a v:1 batch (one pool of slots); v:2 gives each character 11.
+  page=self.paused();self.seed_v1(page,2,1);page.reload();open_production(page);self.act(page,0,'done')
   self.assertEqual(self.statuses(page),['done','queued'])
   self.context.clock.fast_forward(PER_JOB*1000)
   self.assertEqual(self.statuses(page),['done','active'])
@@ -1301,7 +1314,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual((self.statuses(page),self.left(page,1)),(['done','ready'],'0m'))
 
  def test_two_tabs_keep_both_marks_and_a_stale_tab_never_destroys_a_new_batch(self):
-  a=self.paused();self.plan(a,jobs=4,slots=4)
+  a=self.paused();self.plan(a,jobs=4)
   b=self.open();self.start(a)
   b.wait_for_selector('.fp-job[data-status=active]')   # storage event: B follows without reloading
   deaf=DEAF_JS
@@ -1313,7 +1326,7 @@ class ProductionJobsTests(unittest.TestCase):
   b.wait_for_selector('.fp-job[data-job="1"][data-status=cancelled]')
   # C keeps showing batch X while A replaces it with Y.
   first=self.stored(a)['id']
-  self.close(a);self.plan(a,jobs=2,slots=1);self.start(a)
+  self.close(a);self.plan(a,jobs=2);self.start(a)
   second=self.stored(a)['id'];self.assertNotEqual(first,second)
   self.assertEqual(c.locator('.fp-job').count(),4)
   self.close(c)
@@ -1329,7 +1342,7 @@ class ProductionJobsTests(unittest.TestCase):
   d=self.open(deaf);self.start(a);fourth=self.stored(a)
   self.start(d)
   self.assertEqual(self.stored(d),fourth);self.assertEqual(self.note(d),self.text(d,'jobsChanged'))
-  self.assertEqual(d.locator('.fp-job[data-status=active]').count(),1)
+  self.assertEqual(d.locator('.fp-job[data-status=active]').count(),2)
   self.close(a)
   b.wait_for_selector('.fp-job[data-status=planned]')
 
@@ -1338,7 +1351,7 @@ class ProductionJobsTests(unittest.TestCase):
   page.evaluate('''()=>{localStorage.setItem('gestorVentas.ajustes.v1',JSON.stringify({v:1,f:{},ui:{light:false}}));localStorage.setItem('mm.other.key','keep me');}''')
   others='k=>JSON.stringify(Object.keys(localStorage).filter(x=>x!==k).sort().map(x=>[x,localStorage.getItem(x)]))'
   before=page.evaluate(others,JOBS_KEY);session=page.evaluate('JSON.stringify(sessionStorage)')
-  self.plan(page,jobs=3,slots=3);self.start(page);self.act(page,0,'done');self.act(page,1,'cancel')
+  self.plan(page,jobs=3);self.start(page);self.act(page,0,'done');self.act(page,1,'cancel')
   self.close(page)
   self.assertEqual(page.evaluate(others,JOBS_KEY),before)
   self.assertEqual(page.evaluate('JSON.stringify(sessionStorage)'),session)
@@ -1356,11 +1369,11 @@ class ProductionJobsTests(unittest.TestCase):
    self.assertEqual(self.dialogs[-1],self.text(page,'jobsReplaceConfirm'))
    self.assertEqual((raw_now(),self.statuses(page)[0]),(raw,'planned'))
   self.answer=True;self.start(page)
-  self.assertEqual(self.stored(page)['v'],1);self.assertEqual(self.note(page),'')
+  self.assertEqual(self.stored(page)['v'],2);self.assertEqual(self.note(page),'')
   self.assertEqual(self.statuses(page)[0],'active')
 
  def test_storage_failures_are_explained_and_the_batch_keeps_working(self):
-  page=self.paused(FAIL_JS);self.plan(page,jobs=3,slots=3)
+  page=self.paused(FAIL_JS);self.plan(page,jobs=3)
   failing=lambda *names:page.evaluate('x=>window.__fail=x',list(names))
   def revisit():
    page.locator('#fp-tab-materials').click();page.locator('#fp-tab-plan').click()
@@ -1396,9 +1409,9 @@ class ProductionJobsTests(unittest.TestCase):
  def raw(self,page):return page.evaluate('k=>localStorage.getItem(k)',JOBS_KEY)
 
  def test_a_tab_that_cannot_read_storage_never_writes_or_deletes(self):
-  a=self.paused(DEAF_JS+';'+FAIL_JS);self.plan(a,jobs=3,slots=3);self.start(a)
+  a=self.paused(DEAF_JS+';'+FAIL_JS);self.plan(a,jobs=3);self.start(a)
   b=self.open()
-  self.close(b);self.plan(b,jobs=2,slots=2);self.start(b);other=self.raw(b)
+  self.close(b);self.plan(b,jobs=2);self.start(b);other=self.raw(b)
   a.evaluate('window.__fail=["getItem"]')
   self.act(a,0,'done')
   self.assertEqual(self.raw(b),other)
@@ -1414,7 +1427,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.statuses(a),['active']*2)
 
  def test_a_batch_whose_delete_failed_is_adopted_with_the_marks_of_other_tabs(self):
-  a=self.paused(DEAF_JS+';'+FAIL_JS);self.plan(a,jobs=3,slots=3);self.start(a)
+  a=self.paused(DEAF_JS+';'+FAIL_JS);self.plan(a,jobs=3);self.start(a)
   b=self.open()
   a.evaluate('window.__fail=["removeItem"]');self.close(a)
   self.assertEqual((self.statuses(a),self.note(a)),(['planned']*3,self.text(a,'jobsClearFail')))
@@ -1452,8 +1465,8 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.stored(page)['marks'],{'0':'done'})
 
  def test_closing_never_deletes_a_batch_stored_while_the_dialog_was_open(self):
-  page=self.paused();other=self.open();self.plan(page,jobs=3,slots=3);self.start(page)
-  newer=json.dumps({**self.stored(page),'id':'from-another-tab','jobs':2,'slots':2})
+  page=self.paused();other=self.open();self.plan(page,jobs=3);self.start(page)
+  newer=json.dumps({**self.stored(page),'id':'from-another-tab','jobs':2,'split':[2]})
   def answer(dialog):
    other.evaluate('x=>localStorage.setItem(x[0],x[1])',[JOBS_KEY,newer]);page.mm_answer(dialog)
   page.remove_listener('dialog',page.mm_answer);page.on('dialog',answer)
@@ -1462,7 +1475,7 @@ class ProductionJobsTests(unittest.TestCase):
 
  def test_keyboard_focus_survives_ticks_transitions_actions_and_pages(self):
   page=self.paused()
-  start=page.locator('[data-jobs-head]');self.plan(page,jobs=2,slots=1)
+  start=page.locator('[data-jobs-head]');self.plan(page,jobs=2)
   start.focus();page.keyboard.press('Enter')
   self.assertEqual(self.focused(page),[None,'jobsClose'])
   # A plan field keeps its focus and draft while the countdown ticks.
@@ -1475,7 +1488,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(self.focused(page),['0','jobsCancel'])
   # Cancel disappears when the job becomes ready: focus moves to Finish on the same card.
   self.context.clock.fast_forward(PER_JOB*1000)
-  self.assertEqual(self.statuses(page),['ready','active'])
+  self.assertEqual(self.statuses(page),['ready','ready'])
   self.assertEqual(self.focused(page),['0','jobsDone'])
   page.keyboard.press('Enter')
   self.assertEqual(self.focused(page),['0','job'])
@@ -1500,7 +1513,7 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(page.locator('.fp-job').count(),3);self.assertTrue(page.locator('.fp-pager').is_hidden())
 
  def test_eleven_cards_keep_both_panels_aligned_and_compact(self):
-  page=self.paused();self.plan(page,jobs=13,slots=2);self.start(page)
+  page=self.paused();self.plan(page,jobs=13);self.start(page)
   info=page.evaluate('''()=>{
    const grid=document.querySelector('#fp-plan .fp-grid'),jobs=grid.querySelector('.fp-jobs'),list=jobs.querySelector('.fp-jobs-list');
    const heights=()=>[...grid.children].map(x=>x.getBoundingClientRect().height);
@@ -1518,12 +1531,14 @@ class ProductionJobsTests(unittest.TestCase):
  def jobs_state(self,page,name):
   page.evaluate('k=>localStorage.removeItem(k)',JOBS_KEY)
   if name=='unreadable':page.evaluate('k=>localStorage.setItem(k,\'{"v":2}\')',JOBS_KEY)
+  # Every status at once on one page needs the v:1 pool of 3 slots: a v:2 character runs its first 11 together.
+  if name=='active':self.seed_v1(page,11,3)
   page.reload();open_production(page)
   self.plan(page,fuel=4051)
   if name=='invalid':self.plan(page,jobs=0)
   if name=='pending':self.plan(page,facility='raitaru',rigM=1,security=None)
   if name in ('active','second'):
-   self.plan(page,jobs=11 if name=='active' else 13,slots=3);self.start(page)
+   if name=='second':self.plan(page,jobs=13);self.start(page)
    self.context.clock.fast_forward((PER_JOB+60)*1000)
    if name=='active':
     self.act(page,3,'done');self.act(page,6,'cancel')

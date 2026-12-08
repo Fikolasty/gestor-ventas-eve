@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const jobs=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/ui/production-jobs.js')+
- '\n({jobsBatchFrom,readJobsBatch,mutateJobsBatch,jobsView,jobsPage,jobsSource,PRODUCTION_JOBS_KEY,recipes:FUEL_RECIPES})');
+const jobs=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+read('src/js/ui/production-jobs.js')+
+ '\n({jobsBatchFrom,readJobsBatch,mutateJobsBatch,jobsView,jobsPage,jobsSource,readProductionPlan,PRODUCTION_JOBS_KEY,PRODUCTION_PLAN_KEY,recipes:FUEL_RECIPES})');
 // Values built inside the vm belong to another realm: compare them as plain JSON.
 const plain=value=>JSON.parse(JSON.stringify(value));
 const T0=1_700_000_000_000,PER=3600;
@@ -15,10 +15,14 @@ const batch=(extra={})=>({v:1,id:'lot-x',fuel:4051,bp:4314,runs:200,jobs:13,slot
 const raw=extra=>JSON.stringify(batch(extra));
 const statuses=(b,now)=>plain(jobs.jobsView(b,now).list.map(x=>x.status));
 
-test('the snapshot copies the plan and takes the per-job time from the estimate',()=>{
+test('the snapshot copies the plan and its split, and takes the per-job time from the estimate',()=>{
  assert.equal(jobs.PRODUCTION_JOBS_KEY,'mm.production.jobs.v1');
- const made=jobs.jobsBatchFrom({runs:200,jobs:13,slots:2},{perJobSeconds:PER},nitrogen,T0,'lot-x');
- assert.deepEqual(plain(made),batch());
+ // FB-SPLIT-01: new batches are v:2 with the split per character, never slots.
+ const plan={runs:200,jobs:13,split:[12,1]},made=jobs.jobsBatchFrom(plan,{perJobSeconds:PER},nitrogen,T0,'lot-x');
+ const expected=batch({v:2,split:[12,1]});delete expected.slots;
+ assert.deepEqual(plain(made),expected);
+ plan.split.push(9);
+ assert.deepEqual(plain(made.split),[12,1],'the snapshot never shares the live split');
 });
 
 test('13 jobs on 2 slots follow the fixed calendar derived from the start instant',()=>{
@@ -66,6 +70,52 @@ test('reading is defensive: anything this version cannot trust is unreadable and
   JSON.stringify(noId),raw({marks:null}),raw({marks:[]}),raw({marks:{0:'paused'}}),raw({marks:{13:'done'}}),raw({marks:{x:'done'}})];
  for(const text of bad)assert.deepEqual(plain(jobs.readJobsBatch(text)),{unreadable:true},text);
  assert.equal(jobs.readJobsBatch(raw({jobs:10000})).batch.jobs,10000);
+});
+
+// FB-SPLIT-01: v:1 batches keep their calendar; v:2 batches queue per character (11 slots each).
+const v2=(extra={})=>{const b=batch({v:2,split:[12,1],...extra});delete b.slots;return b;};
+test('a running v:1 batch keeps exactly the same calendar and marks',()=>{
+ const legacy=raw({marks:{0:'done',4:'cancel'}}),read=jobs.readJobsBatch(legacy);
+ assert.deepEqual(plain(read),{batch:batch({marks:{0:'done',4:'cancel'}})});
+ for(const now of [T0,T0+PER*1000+900_000,T0+5*PER*1000]){
+  const view=plain(jobs.jobsView(read.batch,now));
+  // The v:1 rule as it was before the split existed: wave = floor(index/slots).
+  const expected=Array.from({length:13},(_,index)=>{
+   const mark={0:'done',4:'cancel'}[index];
+   if(mark)return {index,status:mark==='done'?'done':'cancelled',left:null,progress:0};
+   const start=T0+Math.floor(index/2)*PER*1000,end=start+PER*1000;
+   if(now>=end)return {index,status:'ready',left:0,progress:1};
+   return now<start?{index,status:'queued',left:PER,progress:0}:{index,status:'active',left:(end-now)/1000,progress:(now-start)/(PER*1000)};
+  });
+  assert.deepEqual(view.list,expected,String(now));
+ }
+ const marked=jobs.mutateJobsBatch(legacy,'lot-x',{mark:1,value:'done'});
+ assert.equal(marked.outcome,'ok');
+ assert.equal(marked.next.v,1);assert.equal(marked.next.slots,2);assert.equal(marked.next.split,undefined);
+});
+test('a v:2 batch queues each character on its own 11 slots',()=>{
+ const read=jobs.readJobsBatch(JSON.stringify(v2()));
+ assert.deepEqual(plain(read),{batch:v2()});
+ const list=plain(jobs.jobsView(read.batch,T0).list);
+ // P1 has jobs 0..11 (#12 waits for a second wave); P2 #1 is job 12 and starts at once.
+ assert.deepEqual(list.map(x=>x.status),[...Array(11).fill('active'),'queued','active']);
+ assert.deepEqual(list.map(x=>x.char),[...Array(12).fill(1),2]);
+ assert.equal(jobs.jobsView(read.batch,T0+PER*1000).list[11].status,'active');
+ const marked=jobs.mutateJobsBatch(JSON.stringify(v2()),'lot-x',{mark:12,value:'done'});
+ assert.equal(marked.next.v,2);assert.deepEqual(plain(marked.next.split),[12,1]);
+ const bad=[v2({split:[12,2]}),v2({split:[1,1,1,1,1,1,7]}),v2({split:[13,0]}),v2({split:[12.5,.5]}),v2({split:'13'}),v2({split:[]}),v2({split:null}),
+  v2({slots:2,split:undefined}),{...v2(),v:3}];
+ for(const value of bad)assert.deepEqual(plain(jobs.readJobsBatch(JSON.stringify(value))),{unreadable:true},JSON.stringify(value));
+ assert.equal(jobs.readJobsBatch(JSON.stringify(v2({jobs:6,split:[1,1,1,1,1,1]}))).batch.split.length,6);
+});
+test('the plan split is read defensively and falls back to [10]',()=>{
+ assert.equal(jobs.PRODUCTION_PLAN_KEY,'mm.production.plan.v1');
+ assert.deepEqual(plain(jobs.readProductionPlan(JSON.stringify({v:1,split:[10,9,11]}))),[10,9,11]);
+ assert.deepEqual(plain(jobs.readProductionPlan(JSON.stringify({v:1,split:[1,1,1,1,1,1]}))),[1,1,1,1,1,1]);
+ for(const text of [null,'','{','null','[]','7',JSON.stringify({v:2,split:[3]}),JSON.stringify({v:1}),JSON.stringify({v:1,split:[]}),
+  JSON.stringify({v:1,split:[0]}),JSON.stringify({v:1,split:[1.5]}),JSON.stringify({v:1,split:['3']}),JSON.stringify({v:1,split:[1,1,1,1,1,1,1]}),
+  JSON.stringify({v:1,split:[5000,5001]}),JSON.stringify({v:1,split:{0:3}})])
+  assert.deepEqual(plain(jobs.readProductionPlan(text)),[10],String(text));
 });
 
 test('marks from two tabs applied in series are both kept',()=>{

@@ -10,6 +10,13 @@ function productionRigBonus(facility,security,rigM,rigT){
  if(!['station','raitaru','azbel','sotiyo'].includes(facility)||mult==null||m==null||t==null)return null;
  return facility==='station'?{material:0,time:0}:{material:m*mult,time:t*mult};
 }
+// FB-SPLIT-01: jobs are split between 1–6 manual characters (P1…P6); each runs up to 11 at once.
+const PRODUCTION_SLOTS_PER_CHARACTER=11;
+// 1–6 whole counts ≥1 whose total stays within the 10000-job cap; anything else is not a split.
+const productionSplitValid=split=>Array.isArray(split)&&split.length>=1&&split.length<=6&&
+ split.every(n=>Number.isSafeInteger(n)&&n>=1)&&split.reduce((a,b)=>a+b,0)<=10000;
+// The busiest character sets the waves: max(ceil(j_i/11)).
+const productionWaves=split=>Math.max(...split.map(n=>Math.ceil(n/PRODUCTION_SLOTS_PER_CHARACTER)));
 function productionEstimate(p,recipe,quotes,adjusted,rates){
  const integer=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
  const percent=v=>Number.isFinite(v)&&v>=0&&v<=100;
@@ -18,7 +25,9 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  const facilities={station:[1,1,1],raitaru:[.99,.85,.97],azbel:[.99,.8,.96],sotiyo:[.99,.7,.95]};
  const facility=facilities[p.facility],mult=productionSecurityMultiplier(p.security);
  const rigM=[0,.02,.024][p.rigM],rigT=[0,.20,.24][p.rigT];
- const valid=!!recipe&&integer(p.jobs,1)&&integer(p.runs,1)&&integer(p.slots,1)&&
+ // With a split, it alone decides the waves (and must add up to the total); without one, the single-pool slots do.
+ const pool=p.split!=null?productionSplitValid(p.split)&&p.split.reduce((a,b)=>a+b,0)===p.jobs:integer(p.slots,1);
+ const valid=!!recipe&&integer(p.jobs,1)&&integer(p.runs,1)&&pool&&
   p.jobs<=10000&&p.runs<=1000000&&percent(p.me)&&p.me<=10&&percent(p.te)&&p.te<=20&&
   integer(p.industry,1)&&p.industry<=5&&integer(p.advanced)&&p.advanced<=5&&
   ['BPO','BPC'].includes(p.kind)&&(p.kind!=='BPC'||integer(p.available,1)&&p.runs<=p.available)&&
@@ -31,7 +40,7 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  const bonus=productionRigBonus(p.facility,p.security,p.rigM,p.rigT);
  const mFactor=facility[0]*(1-bonus.material)*(1-p.me/100);
  const seconds=recipe.time*p.runs*(1-p.te/100)*facility[1]*(1-bonus.time)*(1-.04*p.industry)*(1-.03*p.advanced);
- const waves=Math.ceil(p.jobs/p.slots),blocks=p.jobs*p.runs*recipe.quantity;
+ const waves=p.split!=null?productionWaves(p.split):Math.ceil(p.jobs/p.slots),blocks=p.jobs*p.runs*recipe.quantity;
  let purchases=0,opportunity=0,priceComplete=true,opportunityComplete=true,eiv=0,eivComplete=true;
  const rows=recipe.materials.map(material=>{
   const id=material.id,base=material.quantity;
