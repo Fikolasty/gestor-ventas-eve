@@ -322,3 +322,10 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/script.js:142`: Si ESI falla y el lector clásico devuelve cero filas, la condición `pasteNote.count` impide mostrar el aviso de respaldo. El usuario recibe el error de formato y no sabe que se usó el lector clásico.
 - [P2] ronda 1 `src/styles/40-sales-ui.css:911`: El estado «No reconocí ningún item» conserva el ámbar de `.status.err` en Dark. En Light con Tasación, la regla de tema para `.paste .status` impone `#292723`. El diseño pide rojo para este estado en ambos temas.
 - [P2] ronda 2 `src/script.js:159`: Si un pegado deja líneas sin reconocer y el siguiente espera a ESI, `#pasteMiss` sigue mostrando las líneas del pegado anterior. Si se cambia el idioma durante esa espera, el mensaje «Reconociendo items…» también conserva el idioma anterior hasta que llegue la respuesta.
+
+## Cadena de agentes · produccion-fuel-blocks-trabajos-personaj
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/ui/production.js:275`: Al volver de la autorización de inventario, el borrador puede cambiar el reparto que se acaba de leer de localStorage. Reproduje dos casos con el código de restauración: un borrador anterior al cambio con 3 trabajos pasa a los 10 predeterminados tras el primer render y un borrador con [10,9,11] oculta el reparto [12,9,11] ya guardado desde otra pestaña.
+- [P2] ronda 1 `src/js/ui/production.js:298`: Materiales muestra cifras copiables de un reparto inválido. Con 1,5/9/11 y 200 runs por trabajo, la tarjeta raíz muestra 22 trabajos y 4.300 runs, mientras la tarjeta de Plan oculta el total y el motor rechaza el reparto.
+- [P3] ronda 1 `src/js/domain/production.js:16`: El validador acepta arrays dispersos porque `every` y `reduce` omiten los huecos. Reproduje que una llamada directa con `[12,,1]` y 13 trabajos devuelve `valid: true`, pero las tandas y la duración son `NaN`.
