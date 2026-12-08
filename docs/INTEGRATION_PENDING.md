@@ -331,6 +331,10 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 ## Cadena de agentes · produccion-fuel-blocks-pestana-resultado
 
 - [P3] `src/js/ui/production.js`: Resultado conserva debajo de los bloques nuevos (§5) la comparación anterior por bloque, «Ganancia según cómo vendes» y el análisis de venta. Decidir si se integran o se retiran. — Resuelto en produccion-fuel-blocks-plan-paso (FB-CHECKLIST-01): los dos primeros se retiran y el análisis se conserva en azul.
+
+## Cadena de agentes · produccion-fuel-blocks-plan-paso
+
+- [P3] `tests/browser_global_brand.py`: el subcaso 630 px · EN · oscuro falla de forma intermitente en gates al abrir Ajustes/Ayuda (también en produccion-fuel-blocks-trabajos-personaj); pasa 5/5 en local. Revisar la espera tras la animación del panel.
 - [P2] ronda 1 `src/js/ui/production.js:399`: El redondeo independiente impide comprobar en pantalla que GANASTE es VENDES POR menos GASTASTE. Con un ingreso de 359.60 ISK y un gasto de 1.20 ISK, la cabecera muestra 360, 1 y 358, aunque 360 menos 1 da 359. La copia también toma los valores redondeados.
 - [P2] ronda 1 `src/styles/95-production.css:449`: La cifra copiable de TOTAL hereda white-space: nowrap de la línea 246 y puede rebasar su tarjeta. A 390 px, un importe unitario aceptado de 90,000,000,000,000 ISK produjo un total que sobresalió 35 px de la tarjeta en ambos temas, aunque la comprobación de scroll horizontal de la página pasó.
 - [P2] ronda 1 `src/js/ui/production.js:830`: El lector acepta pagos de hasta 1e15 ISK, pero parseIskInput rechaza cualquier importe superior a Number.MAX_SAFE_INTEGER / 100 antes de que se evalúe el límite de Resultado. Confirmé que 100,000,000,000,000 ISK se restaura desde almacenamiento y se rechaza al introducirlo en el campo.

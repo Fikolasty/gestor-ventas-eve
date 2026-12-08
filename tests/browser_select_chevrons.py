@@ -43,6 +43,9 @@ class SelectChevronTests(unittest.TestCase):
             open_production(page)
             for stage in ("plan", "materials", "result"):
                 page.locator(f"#fp-tab-{stage}").click()
+                # FB-CHECKLIST-01 removed Result's purchase selector; its remaining select lives in «Análisis de venta».
+                if stage == "result":
+                    page.locator("#fp-sale-analysis").evaluate("(el) => { el.open = true; }")
                 check(f"#fp-{stage}")
             page.locator("#mmTabMining").click()
             page.locator('[data-guide-view="scenario"]').click()
