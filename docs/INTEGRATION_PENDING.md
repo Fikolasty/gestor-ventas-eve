@@ -341,3 +341,8 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/js/ui/production.js:549`: Si se produce en Jita y se elige una orden o compra instantánea, el paso 4 indica transportar material «desde Jita a Jita». Reproduje 254.7 m³ de volumen con 0 ISK de courier.
 - [P2] ronda 1 `src/js/ui/production.js:1044`: Dos copias del mismo chip dentro de 1.2 segundos dejan «✔ Copiado» como texto permanente hasta el siguiente repintado. El segundo clic guarda el aviso como si fuera el nombre original del chip.
 - [P2] ronda 1 `src/shell.html:139`: Los dos ajustes nuevos se añaden bajo «Sistema de Producción» en General. Falta el grupo «Producción» aprobado, que da a ambos campos un encabezado y un nombre accesible compartidos.
+
+## Cadena de agentes · produccion-plan-rediseno-personajes-tarj
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/ui/production.js:42`: `savePlan()` guarda planes que el estimador rechaza por superar el límite de 10.000 trabajos. Verifiqué que un plan de 910 personajes con 11 trabajos se serializa y vuelve a cargar con 10.010 trabajos, dejando la estimación inválida tras recargar.
