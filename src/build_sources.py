@@ -44,6 +44,7 @@ JS_PARTS = (
     ("/*__MODULE_PRODUCTION_MATERIALS__*/", ("js", "domain", "production-materials.js")),
     ("/*__MODULE_PRODUCTION_DOMAIN__*/", ("js", "domain", "production.js")),
     ("/*__MODULE_PRODUCTION_RESULT__*/", ("js", "domain", "production-result.js")),
+    ("/*__MODULE_PRODUCTION_CHECKLIST__*/", ("js", "domain", "production-checklist.js")),
     ("/*__MODULE_COURIER__*/", ("js", "domain", "courier.js")),
     ("/*__MODULE_INVENTORY_PARSER__*/", ("js", "inventory", "parser.js")),
     ("/*__MODULE_ESI__*/", ("js", "services", "esi.js")),

@@ -87,6 +87,8 @@ class InventoryTests(base.unittest.TestCase):
   self.p.locator('#fp-materials [data-import-system]').select_option(ids[system])
   self.wait_inventory()
 
+ # Materials purchase total for a buy order and for an immediate purchase (pending = None), as the removed Result table showed.
+ def purchase_modes(self):return self.p.evaluate('()=>["buy","sell"].map(a=>{const m=ProductionUI.calculate({...ProductionUI.state,acquire:a,outbound:0});return m.priceComplete?m.purchases:null})')
  def row(self,id):
   return self.p.evaluate('id=>ProductionUI.calculate().rows.find(row=>row.id===id)',id)
 
@@ -122,7 +124,8 @@ class InventoryTests(base.unittest.TestCase):
   self.assertEqual(self.row(44)['cost'],44000)
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().purchases'),36944000)
   self.assertEqual(self.p.locator('.fp-budget .fp-money').count(),1,'Materials shows the Buy Order total')
-  self.assertEqual(self.p.locator('#fp-cost-breakdown tbody tr:first-child .fp-money').count(),2,'Immediate is compared in Result')
+  # FB-CHECKLIST-01 removed the Result comparison table: the same two purchase estimates (order, immediate) are checked directly.
+  self.assertTrue(all(v is not None for v in self.purchase_modes()),'Immediate is compared with the order')
   self.assertTrue(self.p.locator('.fp-budget-order .fp-copy').evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e.closest(".fp-budget")).color'))
   self.assertTrue(self.p.locator('.fp-section-head [data-production-refresh]').is_visible())
   self.assertEqual(self.p.locator('#fp-materials [data-import-apply]').count(),0)
@@ -267,8 +270,7 @@ class InventoryTests(base.unittest.TestCase):
   self.assertEqual(self.row(44)['owned'],102000)
   self.assertEqual(self.p.locator('[data-material="owned"][data-id="9848"]').input_value(),'')
   self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),1)
-  materials=self.p.locator('#fp-cost-breakdown tbody tr:first-child td')
-  self.assertEqual(materials.all_inner_texts(),['—','—'])
+  self.assertEqual(self.purchase_modes(),[None,None])
   card=self.p.locator('.fp-material[data-id="9848"]')
   self.assertEqual(card.get_attribute('data-status'),'unknown')
   self.assertEqual(card.locator('.fp-mat-status').inner_text(),self.p.evaluate('tx("production.inventoryPartial")'))
@@ -282,7 +284,7 @@ class InventoryTests(base.unittest.TestCase):
   self.p.locator('[data-material="owned"][data-id="9848"]').fill('0')
   self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),0)
   self.assertEqual(self.p.locator('.fp-budget .fp-money').count(),1)
-  self.assertEqual(self.p.locator('#fp-cost-breakdown tbody tr:first-child .fp-money').count(),2)
+  self.assertTrue(all(v is not None for v in self.purchase_modes()))
   self.assertEqual(card.get_attribute('data-status'),'none')
   self.assertEqual(card.locator('[data-cell="missing"] .fp-v').inner_text(),'2,000')
   self.assertEqual(card.locator('[data-cell="cost"] .fp-money').count(),1)

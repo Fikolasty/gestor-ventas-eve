@@ -49,7 +49,8 @@ test('the two reused labels are in normal case',()=>{
 });
 
 const block=(from,to)=>{const a=production.indexOf(from),b=production.indexOf(to,a);assert.ok(a>=0&&b>a,from);return production.slice(a,b);};
-const materials=()=>block('function renderMaterialSources','function renderManufacturing');
+// FB-CHECKLIST-01 removed renderManufacturing: the Materials block now ends where Result's model starts.
+const materials=()=>block('function renderMaterialSources','function resultModel');
 
 test('Materials is a card layout, not a table',()=>{
   assert.ok(!production.includes('fp-material-table'));
@@ -77,7 +78,7 @@ test('authorize/retry sits in the header, left of Update prices, and still submi
   const sources=block('function renderMaterialSources','function inventorySources');
   assert.doesNotMatch(sources,/data-import-fetch/);
   assert.match(sources,/<form class="fp-import-system-form" id="fp-import-form" data-import-form>/);
-  const html=block('function renderMaterials(','function renderManufacturing');
+  const html=block('function renderMaterials(','function resultModel');
   const fetch=html.indexOf('<button type="submit" form="fp-import-form" class="ghost" data-import-fetch');
   assert.ok(fetch>html.indexOf('class="fp-head-buttons"')&&fetch<html.indexOf('data-production-refresh'));
   assert.match(html,/!pilot\?\.assets\|\|importError==='inventoryFailed'\?/);

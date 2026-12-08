@@ -2,6 +2,8 @@
 // Persisted locally: the job timer (PRODUCTION_JOBS_KEY) and the split per character (PRODUCTION_PLAN_KEY).
 const ProductionUI=(()=>{
  const fuels=FUEL_RECIPES;
+ // FB-CHECKLIST-01: «Paso a paso» is the fourth tab.
+ const PRODUCTION_TABS=['plan','materials','result','steps'];
  const state={fuel:4247,jobs:10,split:[10],chars:1,runs:200,me:10,te:20,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
  let lang='es',loading=false,priceNotice='',skillNotice='',systemNotice='',refreshAll=false,industryRequest=0,installRequest=null,active=false;
  // Effective production system: Settings > Production System, or Jita when empty. systemState is ok | resolving | unresolved | error.
@@ -422,6 +424,8 @@ const ProductionUI=(()=>{
   const v=r.verdict,banner=v.tone==='pending'?[t('resultBannerPending'),reason]:v.tone==='loss'?[t('resultBannerLoss'),t('resultBannerLossText',{amount:isk(e.profit)})]:
    v.tone==='win'?[t('resultBannerWin'),t('resultBannerWinText',{amount:isk(v.diff)})]:[t('resultBannerLose'),t('resultBannerLoseText',{amount:isk(v.diff)})];
   const verified=r.cards.filter(c=>c.verified).length;
+  // FB-CHECKLIST-01: the installation retry moved here from the removed «Resultado de producción» block.
+  const retry=r.valid&&r.install==null&&installRequest!==state.systemId?`<button type="button" class="ghost small fp-install-retry" data-install-retry>${t('retryInstall')}</button>`:'';
   return `<div class="fp-summary">
    <section class="panel fp-earn" aria-labelledby="fp-earn-label"><p class="fp-earn-k" id="fp-earn-label">${t('resultEarned')}</p>
     <strong class="fp-earn-v" data-result="profit">${fig(e.profit,{blue:true,unit:true})}</strong>
@@ -435,7 +439,7 @@ const ProductionUI=(()=>{
    <section class="panel fp-paid" aria-labelledby="fp-paid-heading"><h3 class="fp-panel-title" id="fp-paid-heading">${t('resultPaidHeading')}</h3>
     <p class="fp-summary-sub">${t('resultPaidSub',{n:verified,total:m.fuel?.materials.length??9})}</p>
     ${r.cards.length?`<div class="fp-paid-grid">${r.cards.map(card).join('')}</div>`:`<p class="fp-validation">${reason}</p>`}
-    <dl class="fp-paid-totals"><div data-paid-total="materials"><dt>${t('resultMaterialsTotal')}</dt><dd>${fig(r.materials)}</dd></div><div data-paid-total="install"><dt>${t('resultInstallTotal')}</dt><dd>${fig(r.install)}</dd></div><div data-paid-total="transport"><dt>${t('resultTransportTotal')}</dt><dd>${fig(e.shipping)}</dd></div></dl></section>
+    <dl class="fp-paid-totals"><div data-paid-total="materials"><dt>${t('resultMaterialsTotal')}</dt><dd>${fig(r.materials)}</dd></div><div data-paid-total="install"><dt>${t('resultInstallTotal')}</dt><dd>${fig(r.install)}${retry}</dd></div><div data-paid-total="transport"><dt>${t('resultTransportTotal')}</dt><dd>${fig(e.shipping)}</dd></div></dl></section>
    <section class="panel fp-verdict" aria-labelledby="fp-verdict-heading"><h3 class="fp-panel-title" id="fp-verdict-heading">${t('resultWorthHeading')}</h3>
     <p class="fp-summary-sub">${t('resultWorthSub')}</p>
     <div class="fp-verdict-options">${option('make',t('resultMake'),e.profit,t('resultIskProfit'))}${option('materials',t('resultSellMaterials'),r.sell.instant.profit,t('resultIskProfit')+' · '+t('resultInstant'),`<p class="fp-verdict-order">${t('resultWithOrder',{amount:signed(r.sell.order.profit)})}</p>`)}</div>
@@ -443,51 +447,184 @@ const ProductionUI=(()=>{
   </div>`;
  }
 
- function renderManufacturing(modes){
-  const first=modes[0].estimate;
-  const rows=[
-   ['compareMaterials',m=>m.priceComplete?m.purchases:null],
-   ['compareInbound',()=>state.shipping],
-   ['install',m=>m.install],
-   ['compareCashTotal',m=>m.allocation?.complete?m.expenses:null],
-   ['compareStockValue',m=>m.opportunity],
-   ['compareWithStock',m=>m.allocation?.complete?m.economic:null],
-  ];
-  const totals=modes.map(({label,estimate:m})=>{
-   const cost=m.allocation?.complete&&m.expenses!=null?m.expenses/m.blocks:null;
-   const caption=cost!=null?'comparePerBlock':!m.valid?'validation':m.pending?'systemPending':m.stockComplete===false?'inventoryPartial':!m.priceComplete?'quoteMissing':!m.allocation.complete?'none':installRequest===state.systemId?'loading':'compareMissingInstall';
-   return `<div><h4>${label}</h4><strong>${cost==null?pending():debit(cost)}</strong><p>${t(caption,{system:escape(systemName)})}</p></div>`;
-  }).join('');
-  return `<section class="panel fp-result-card">
-   <header class="fp-section-head"><h3 class="fp-panel-title" id="fp-result-heading" tabindex="-1">${t('compareResult')}</h3><button type="button" class="ghost" data-tab="materials" id="fp-back-materials">${t('compareBack')}</button></header>
-   ${first.valid&&first.install==null&&installRequest!==state.systemId?`<div class="fp-install-retry"><button type="button" class="ghost" data-install-retry>${t('retryInstall')}</button></div>`:''}
-   <div class="fp-result-metrics"><div><h4>${t('compareOutput')}</h4><strong>${first.valid?quantity(first.blocks):'—'} <small>${t('compareBlocks')}</small></strong><p>${escape(first.fuel?.name||'')}</p></div>${totals}</div>
-   <details class="fp-disclosure" id="fp-cost-breakdown" ${open('fp-cost-breakdown')}><summary>${t('compareBreakdown')}</summary>
-    <table class="fp-cost-table"><thead><tr><th scope="col">${t('compareConcept')}</th>${modes.map(({label})=>`<th scope="col">${label} · ISK</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(([label,value],i)=>`<tr ${i===3||i===5?'class="fp-cost-total"':''}><th scope="row">${t(label)}</th>${modes.map(({estimate})=>`<td>${debit(value(estimate),false)}</td>`).join('')}</tr>`).join('')}</tbody></table>
-    <details class="fp-disclosure fp-cost-help" id="fp-cost-help" ${open('fp-cost-help')}><summary>${t('compareHelp')}</summary><p>${t('compareHelpText')}</p></details>
-   </details>
-  </section>`;
+ // ---------- Step by step (FB-CHECKLIST-01, brief §6/§13): seven steps, a recommended option per step and your own prices. ----------
+ // Only PRODUCTION_CHECKLIST_KEY is read or written here; confirm, copied, editing and draft stay in memory (checkUi).
+ let check=readProductionChecklist(null),checkSaved=true;
+ try{check=readProductionChecklist(localStorage.getItem(PRODUCTION_CHECKLIST_KEY));}catch(e){}
+ const checkUi={confirm:false,editing:null};
+ function saveCheck(){try{localStorage.setItem(PRODUCTION_CHECKLIST_KEY,serializeChecklist(check));checkSaved=true;}catch(e){checkSaved=false;}}
+ const CHECK_PI=[9848,44,3689,9832,3683],CHECK_HW=16272,CHECK_SR=16275,CHECK_LO=16273,CHECK_HELIUM=16274;
+ const CHECK_OPTION_KEYS={contract:'checkOptContract',order:'checkOptOrder',instant:'checkOptInstant',local:'checkOptLocal'};
+ const CHECK_STEP_KEYS={pi:['stepsPiTitle','stepsPiDesc'],ice:['stepsIceTitle','stepsIceDesc'],ozone:['stepsOzoneTitle','stepsOzoneDesc'],haul:['stepsHaulTitle'],stock:['stepsStockTitle','stepsStockDesc'],jobs:['stepsJobsTitle'],sell:['stepsSellTitle']};
+ // Settings › General › Production: ice reprocessing % and courier per m³. An invalid value uses the default.
+ const settingNumber=(id,fallback,ok)=>{const v=parseFloat(document.getElementById(id)?.value);return Number.isFinite(v)&&ok(v)?v:fallback;};
+ const icePct=()=>settingNumber('prodIcePct',90.6,v=>v>0&&v<=100),courierM3=()=>settingNumber('prodCourierM3',150,v=>v>=0);
+ // «25.69 B»: short amounts on the option cards; the full figure appears with your own price.
+ const shortIsk=n=>{if(!Number.isFinite(n))return '—';const a=Math.abs(Math.round(n));
+  for(const [base,unit] of [[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']])if(a>=base)return (n<0?'−':'')+num(a/base,2)+' '+unit;
+  return (n<0?'−':'')+num(a)+' ISK';};
+ const fullIsk=n=>Number.isFinite(n)?(n<0?'−':'')+num(Math.abs(Math.round(n)))+' ISK':'—';
+ const optionLabel=(step,key)=>key==='make'?t(step==='pi'?'checkOptMakePi':'checkOptMakeIce'):t(CHECK_OPTION_KEYS[key],{system:systemName});
+ const blueprintPrice=fuel=>{const q=S.api[(fuel.name+' Blueprint').toLowerCase()];return check.custom.bp??(q?.topSell>0?Math.round(q.topSell):null);};
+ function checkModel(m){
+  const est=calculateManufacturing(),fuel=fuels.find(f=>f.id===state.fuel),r=resultModel(m);
+  const valid=!!est.valid&&!est.pending&&!!m.valid&&!m.pending&&productionSplitValid(state.split);
+  const unit=id=>fuel.materials.find(x=>x.id===id);
+  const row=id=>{const found=est.rows.find(x=>x.id===id);return {id,name:unit(id).name,qty:valid&&Number.isSafeInteger(found?.missing)?found.missing:0,volume:unit(id).volume};};
+  const quotes=Object.fromEntries(est.rows.map(x=>[x.id,{topBuy:x.buy,topSell:x.sell}]));
+  const isotope=fuel.materials.find(x=>/Isotopes$/.test(x.name)).id,helium=isotope===CHECK_HELIUM,pct=icePct(),rate=resultInJita()?0:courierM3();
+  const options=(id,rows,make)=>CHECKLIST_OPTIONS.map(key=>{
+   const o=checklistOptionCost({option:key,rows,quotes,broker:C.broker,courierM3:rate,custom:check.custom[id]?.[key]});
+   return key==='make'&&!make?{...o,available:false,total:null}:o;
+  });
+  const pi=CHECK_PI.map(row),ice=[isotope,CHECK_HW,CHECK_SR].map(row),ozone=[row(CHECK_LO)];
+  const mine=helium?iceMiningPlan({isotope:ice[0].qty,heavyWater:ice[1].qty,strontium:ice[2].qty},pct):null;
+  const gift=mine?[{...ozone[0],qty:Math.max(0,ozone[0].qty-mine.ozoneGift)}]:null;
+  const steps=[{id:'pi',rows:pi,options:options('pi',pi,true)},{id:'ice',rows:ice,options:options('ice',ice,!!mine)},
+   {id:'ozone',rows:ozone,options:options('ozone',ozone,true),gift:gift?{step:'ice',key:'make',rows:gift,options:options('ozone',gift,true)}:undefined}];
+  // base = revenue − installation − block transport, with Result's own place and price; the checklist pays its own courier.
+  const base=valid?resultEarnings({materials:0,install:r.install,inbound:0,outbound:state.outbound,where:r.where,price:r.blockPrice,blocks:m.blocks,rateJita:rateJita(),seconds:m.seconds}).profit:null;
+  const bpPrice=blueprintPrice(fuel),bp=check.includeBp?bpPrice:0;
+  const rec=checklistRecommend({steps,mode:check.mode,done:check.done,over:check.over,base,bp});
+  const rowsOf=step=>step.gift&&rec.chosen.ice==='make'?step.gift.rows:step.rows;
+  return {valid,fuel,r,steps,rec,base,bpPrice,mine,pct,rate,helium,rowsOf,seconds:m.seconds,optionsOf:step=>checklistStepOptions(step,rec.chosen),
+   verified:r.cards.filter(c=>c.verified).length,checked:r.cards.length};
  }
-
- function renderSaleComparison(fuel){
-  const quote=quoteMap()[fuel?.id];
-  const sales=[
-   {mode:'order',label:t('saleOrder'),price:quote?.topSell},
-   {mode:'instant',label:t('saleInstant'),price:quote?.topBuy},
-  ];
-  return `<section class="panel fp-result-card fp-profit-card" aria-labelledby="fp-profit-heading">
-   <header class="fp-section-head"><h3 class="fp-panel-title" id="fp-profit-heading">${t('compareProfitHeading')}</h3>
-    ${pick('acquire',t('compareSaleMode'),[['sell',t('instant')],['buy',t('order')],['discount',t('discount')]])}</header>
-   <div class="fp-sale-metrics">${sales.map(({mode,label,price})=>{
-    const estimate=calculate({...state,sale:mode,fuelPrice:null});
-    const hasPrice=Number.isFinite(price)&&price>0;
-    return `<div data-sale-mode="${mode}"><h4>${label}</h4>
-     <p class="fp-sale-quote">${t('compareSaleUnit')} <strong>${hasPrice?money(price):t('quoteMissing')}</strong></p>
-     <strong class="fp-profit-value">${Number.isFinite(estimate.profit)?money(estimate.profit):pending()}</strong>
-     <p>${t('compareNetProfit')}</p></div>`;
-   }).join('')}</div>
-  </section>`;
+ const priceKey=(step,key)=>`${step}:${key}`;
+ // The price is a sibling of the pick button, never inside it: an input inside a button does not take clicks.
+ function priceSlot(step,key,text,editable){
+  const id=priceKey(step,key),editing=checkUi.editing&&priceKey(checkUi.editing.step,checkUi.editing.key)===id;
+  if(editing){const value=step==='bp'?check.custom.bp:check.custom[step]?.[key];
+   return `<input class="fp-opt-input" data-check-input="${id}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="${t('checkYourPrice')} · ${escape(step==='bp'?t('stepsBpTitle'):optionLabel(step,key))}" value="${Number.isFinite(value)?num(value):escape(checkUi.editing.start??'')}">`;}
+  return `<span class="fp-opt-price"${editable?` tabindex="0" data-check-price="${id}" title="${t('checkPriceHint')}"`:''}>${text}</span>`;
+ }
+ function optionCard(c,step,o){
+  const {rec}=c,recommended=rec.recommended[step.id]===o.key,chosen=rec.chosen[step.id]===o.key,own=chosen&&!recommended&&Object.hasOwn(check.over,step.id);
+  const editable=o.key!=='make',noIce=o.key==='make'&&step.id==='ice'&&!c.helium;
+  const pickable=o.available,tag=recommended?t('checkRecommended'):own?t('checkChosen'):o.custom?t('checkYourPriceTag'):'';
+  const caption=noIce?t('checkNoIce'):o.key==='make'?t(step.id==='pi'?'checkCapMakePi':'checkCapMakeIce'):
+   o.custom?(o.courier>0?t('checkCapCustomCourier',{amount:shortIsk(o.courier)}):t('checkCapCustom')):
+   o.key==='local'?t('checkCapLocal'):!o.available?t('checkCapNoPrice'):o.key==='contract'?t('checkCapContract'):t('checkCapCourier',{amount:shortIsk(o.courier)});
+  const text=!o.available?'—':o.custom?fullIsk(o.price):shortIsk(o.total);
+  return `<div class="fp-opt" data-opt="${o.key}"${o.available?'':' data-off'}${recommended?' data-recommended':''}${chosen?' data-chosen':''}${o.custom?' data-custom':''}>
+   <p class="fp-opt-tag">${tag}</p>
+   <button type="button" class="fp-opt-pick" data-check-pick="${priceKey(step.id,o.key)}" aria-pressed="${chosen}" ${pickable?'':'disabled'}>${escape(optionLabel(step.id,o.key))}</button>
+   ${priceSlot(step.id,o.key,text,editable)}
+   <p class="fp-opt-cap">${caption}</p>${o.custom&&tag!==t('checkYourPriceTag')?`<p class="fp-opt-tag fp-opt-tag-low">${t('checkYourPriceTag')}</p>`:''}
+  </div>`;
+ }
+ const mineQty=n=>`<button type="button" class="fp-mine-qty" data-copy-digits="${n}">${num(n)}</button>`;
+ function stationLink(){
+  const name=document.getElementById('refName')?.value.trim();
+  return `<a href="#" class="fp-link" data-check-settings="refName">${name?escape(name):t('checkStationEmpty')}</a>`;
+ }
+ // «QUÉ HACER» for the option shown as chosen in the current step: one sentence, no times.
+ function whatToDo(c,step,key){
+  const rows=c.rowsOf(step).filter(x=>x.qty>0),place=escape(systemName),pct=`<b>${cleanDecimal(c.pct,2)}%</b>`;
+  if(!key)return t('checkNoOption');
+  if(key==='contract')return t('checkDoContract',{system:place});
+  if(key==='order')return t('checkDoOrder',{system:place});
+  if(key==='instant')return t('checkDoInstant',{system:place});
+  if(key==='local')return t('checkDoLocal',{system:place});
+  if(step.id==='pi'){
+   const names=rows.map(x=>escape(x.name)),list=names.length>1?names.slice(0,-1).join(', ')+' '+t('checkAnd')+' '+names.at(-1):names[0]??'';
+   return t('checkDoPi',{list,link:`<a class="fp-link fp-soon-link" aria-disabled="true">${t('checkPiLink')}</a>`,soon:`<span class="fp-soon">${t('checkSoon')}</span>`});
+  }
+  if(step.id==='ice'){
+   const p=c.mine,[iso,hw]=step.rows;
+   let text=t('checkDoIce',{n:mineQty(p.icicle),pct,station:stationLink(),he:num(iso.qty),isotope:escape(iso.name),hw:num(p.heavyWater),lo:num(p.ozoneGift)});
+   if(p.krystallos>0)text+=' '+t(p.strontiumShort>0&&p.heavyWaterShort>0?'checkDoKrySrHw':p.strontiumShort>0?'checkDoKrySr':'checkDoKryHw',{sr:num(p.strontiumShort),hw:num(p.heavyWaterShort),m:mineQty(p.krystallos)});
+   return text;
+  }
+  const ozone=c.rowsOf(step)[0].qty;
+  let text=t('checkDoOzone',{k:mineQty(ozoneMiningPlan(ozone,c.pct)??0),pct,station:stationLink()});
+  if(step.gift&&c.rec.chosen.ice==='make'&&c.mine.ozoneGift>0)text+=' '+t('checkDoOzoneGift',{lo:num(c.mine.ozoneGift)});
+  return text;
+ }
+ function haulFigures(c){
+  let volume=0,courier=0;
+  for(const step of c.steps){
+   const key=c.rec.chosen[step.id];if(key!=='order'&&key!=='instant')continue;
+   const o=c.optionsOf(step).find(x=>x.key===key);
+   volume+=c.rowsOf(step).reduce((sum,x)=>sum+x.qty*x.volume,0);courier+=o?.courier??0;
+  }
+  return {volume,courier};
+ }
+ function stepBody(c,id,current){
+  const step=c.steps.find(s=>s.id===id);
+  if(step){
+   const rows=c.rowsOf(step).filter(x=>x.qty>0),key=c.rec.chosen[id];
+   if(!current)return '';
+   if(!rows.length)return `<div class="fp-step-body"><p class="fp-what">${t('checkHaveAll')}</p></div>`;
+   const chips=rows.map(x=>`<button type="button" class="fp-chip" data-chip="${x.id}" data-copy-text="${escape(x.name+' '+x.qty)}">${escape(x.name)} · ${num(x.qty)}</button>`).join('')+
+    `<button type="button" class="fp-chip fp-chip-all" data-chip="all" data-copy-text="${escape(rows.map(x=>x.name+' '+x.qty).join('\n'))}">${t('checkCopyAll')}</button>`;
+   return `<div class="fp-step-body"><div class="fp-chips">${chips}</div>
+    <div class="fp-what"><p class="fp-k">${t('checkWhatToDo')}</p><p>${whatToDo(c,step,key)}</p></div>
+    <div class="fp-opts">${c.optionsOf(step).map(o=>optionCard(c,step,o)).join('')}</div>
+    <p class="fp-note">${t('checkPriceNote')}</p></div>`;
+  }
+  return '';
+ }
+ function stepText(c,id){
+  const place=escape(systemName);
+  if(id==='haul'){const h=haulFigures(c);return h.courier>0||h.volume>0?t('stepsHaulDesc',{m3:num(h.volume,0),system:place,amount:fullIsk(h.courier)}):t('stepsHaulNone',{system:place});}
+  if(id==='stock')return t('stepsStockDesc',{n:c.verified,total:c.checked});
+  if(id==='jobs')return t('stepsJobsDesc',{split:state.split.map((n,i)=>`P${i+1}: ${num(n)}`).join(' · '),runs:num(state.runs)});
+  if(id==='sell'){const where=c.r.where==='jita'?'Jita':place;return t('stepsSellDesc',{duration:c.valid?formatDuration(c.seconds):'—',place:where,price:c.r.price==='mine'?t('resultMyPrice'):c.r.price==='system'?place:'Jita'});}
+  return t(CHECK_STEP_KEYS[id][1]);
+ }
+ function renderStep(c,id,index){
+  const done=Object.hasOwn(check.done,id),next=CHECKLIST_STEPS.find(s=>!Object.hasOwn(check.done,s)),current=next===id;
+  const last=CHECKLIST_STEPS.filter(s=>Object.hasOwn(check.done,s)).at(-1)===id,buy=CHECKLIST_BUY_STEPS.includes(id);
+  const status=done?'done':current?'current':'locked',titleKey=CHECK_STEP_KEYS[id][0];
+  const title=t(titleKey,{system:escape(systemName),n:num(state.jobs)});
+  const step=c.steps.find(s=>s.id===id);
+  const picked=key=>{const o=step&&c.optionsOf(step).find(x=>x.key===key);return key?`${escape(optionLabel(id,key))} · ${o?.available?shortIsk(o.total):'—'}`:'—';};
+  const nothing=step&&!c.rowsOf(step).some(x=>x.qty>0);
+  let line='';
+  if(done&&buy)line=`<p class="fp-step-pick">${t('checkPicked',{choice:nothing?t('checkHaveAll'):picked(check.done[id])})}</p>`;
+  else if(current&&buy&&!nothing)line=`<p class="fp-step-pick">${t('checkNow',{choice:picked(c.rec.chosen[id])})}</p>`;
+  const desc=done?'':`<p class="fp-step-desc">${stepText(c,id)}</p>`;
+  const extra=current&&id==='stock'?`<button type="button" class="ghost small fp-step-esi" data-tab="materials">${t('stepsStockEsi')}</button>`:'';
+  const action=done?(last?`<button type="button" class="ghost" data-check-undo="${id}">${t('checkUndo')}</button>`:''):
+   current?`<button type="button" class="fp-step-done" data-check-done="${id}" ${buy&&!c.rec.chosen[id]&&!nothing?'disabled':''}>${t(buy?'checkGotIt':'checkDone')}</button>`:
+   `<button type="button" class="ghost" disabled>${t('checkLocked')}</button>`;
+  return `<li class="fp-step" data-step="${id}" data-state="${status}">
+   <span class="fp-step-n" aria-hidden="true">${done?'✔':index+1}</span>
+   <div class="fp-step-head"><p class="fp-step-tag">${t(done?'checkTagDone':current?'checkTagCurrent':'checkTagLocked')}</p><h4>${title}</h4>${desc}${line}${extra}</div>
+   <div class="fp-step-action">${action}</div>
+   ${stepBody(c,id,current)}
+  </li>`;
+ }
+ function renderSteps(m){
+  const c=checkModel(m),count=CHECKLIST_STEPS.filter(s=>Object.hasOwn(check.done,s)).length,k=Math.min(count+1,7);
+  const seg=(value,label)=>`<button type="button" data-check-mode="${value}" aria-pressed="${check.mode===value}">${label}</button>`;
+  const reset=checkUi.confirm?`<span class="fp-steps-confirm" role="group" aria-label="${t('checkResetAsk')}">${t('checkResetAsk')} <button type="button" data-check-reset-yes>${t('checkResetYes')}</button> <button type="button" class="ghost" data-check-reset-no>${t('checkResetNo')}</button></span>`:
+   `<button type="button" class="ghost" data-check-reset>${t('checkReset')}</button>`;
+  const bpText=c.bpPrice==null&&!checkUi.editing?'—':shortIsk(c.bpPrice);
+  const rec=c.rec,neg=rec.profit!=null&&rec.profit<0;
+  const banner=rec.loss?['loss',t('checkBannerLoss',{amount:fullIsk(Math.abs(rec.profit))})]:
+   rec.cost==null||rec.profit==null&&check.mode==='fast'?['pending',t(c.base==null?'checkBannerNoBase':'checkBannerPending')]:
+   rec.extra>0?['own',t('checkBannerMore',{amount:fullIsk(rec.extra)})]:rec.extra<0?['own',t('checkBannerLess',{amount:fullIsk(-rec.extra)})]:
+   ['ok',t(check.mode==='fast'?'checkBannerFast':'checkBannerProfit')];
+  const fig=(n,cls='')=>`<strong class="fp-steps-fig${cls}">${Number.isFinite(n)?`${n<0?'−':''}${num(Math.abs(Math.round(n)))}<small>ISK</small>`:'—'}</strong>`;
+  return `<section role="tabpanel" id="fp-steps" aria-labelledby="fp-tab-steps" ${state.tab!=='steps'?'hidden':''}><section class="panel fp-steps">
+   <div class="fp-steps-top"><span class="fp-steps-saved" role="status">${checkSaved?t('checkSaved'):''}</span>${reset}</div>
+   <h3 class="fp-panel-title fp-steps-title">${t('stepsHeading')}</h3><p class="fp-steps-sub">${t('stepsSub')}</p>
+   <div class="fp-steps-progress"><span class="fp-steps-bar" role="progressbar" aria-valuemin="0" aria-valuemax="7" aria-valuenow="${count}" aria-label="${t('stepsProgress',{k,n:7})}"><span style="width:${(count/7*100).toFixed(2)}%"></span></span><span>${t(count===7?'stepsAllDone':'stepsProgress',{k,n:7})}</span></div>
+   <div class="fp-steps-controls">
+    <div class="fp-steps-box"><p class="fp-k" id="fp-steps-mode">${t('stepsModeHeading')}</p><div class="fp-seg" role="group" aria-labelledby="fp-steps-mode">${seg('profit',t('stepsModeProfit'))}${seg('fast',t('stepsModeFast'))}</div><p class="fp-note">${t(check.mode==='fast'?'stepsModeFastHelp':'stepsModeProfitHelp')}</p></div>
+    <div class="fp-steps-box"><p class="fp-k">${t('stepsBpTitle')}</p><label class="fp-steps-bp"><input type="checkbox" data-check-bp ${check.includeBp?'checked':''}>${t('stepsBpInclude')}</label>
+     <p class="fp-note">${t('stepsBpHelp',{price:priceSlot('bp','bp',bpText,true)})}</p></div>
+   </div>
+   ${c.valid?`<ol class="fp-steps-list">${CHECKLIST_STEPS.map((id,i)=>renderStep(c,id,i)).join('')}</ol>`:`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t('validation')}</p>`}
+   <section class="fp-steps-sum" aria-labelledby="fp-steps-sum"><p class="fp-k" id="fp-steps-sum">${t('stepsSumHeading')}</p>
+    <dl class="fp-steps-sum-row"><div data-check-sum="cost"><dt>${t('stepsSumCost')}</dt><dd>${fig(rec.cost)}</dd><dd class="fp-note">${t('stepsSumCostNote')}</dd></div>
+     <div data-check-sum="time"><dt>${t('stepsSumTime')}</dt><dd><strong class="fp-steps-fig fp-blue">${c.valid?formatDuration(m.seconds):'—'}</strong></dd><dd class="fp-note">${t('stepsSumTimeNote')}</dd></div>
+     <div data-check-sum="profit"><dt>${t('stepsSumProfit')}</dt><dd>${fig(rec.profit,neg?' fp-neg':' fp-blue')}</dd><dd class="fp-note">${t('stepsSumProfitNote')}</dd></div></dl>
+    <div class="fp-steps-banner" data-tone="${banner[0]}" role="status">${banner[1]}</div></section>
+   <p class="fp-note fp-steps-foot">${t('stepsFoot',{rate:num(courierM3())})}</p>
+  </section></section>`;
  }
 
  const root=document.getElementById('production');root.setAttribute('aria-label','Fuel Blocks');
@@ -673,14 +810,14 @@ const ProductionUI=(()=>{
   const active=root.contains(document.activeElement)?document.activeElement:null;
   const jobsFocused=jobsFocus();
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
-  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-split],[data-result-mine]')?active:null;
-  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,split:active.dataset.split,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),value:active.value}:null;
+  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-split],[data-result-mine],[data-check-input]')?active:null;
+  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,split:active.dataset.split,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),checkInput:active.dataset.checkInput,value:active.value}:null;
   const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
   const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti';
   const loadedIcons=new Map([...root.querySelectorAll(icons)].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
   const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
-   <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${['plan','materials','result'].map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
+   <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
    <div class="fp-wide">${pick('chars',t('characters'),[1,2,3,4,5,6].map(n=>[n,n]))}<p class="fp-note fp-chars-help">${t('charactersHelp')}</p></div>
@@ -697,17 +834,18 @@ const ProductionUI=(()=>{
    ${input('regionTax',t('regionTax'),'any',cleanDecimal)}${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'))}<p class="fp-note fp-wide fp-system-notice">${t('installHint')} ${t('specialHelp')} ${escape(systemNotice)}</p>${importAuth()?.identity()?.assets?'':`<p class="fp-note fp-wide">${t('siteNoAssets')}</p>`}</div></details></div><p class="fp-note">${t('profileNote')}</p>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-note">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-note">${t('jobLong')}</p>`:''}</section>
    <section class="panel"><h3 class="fp-panel-title">${t('output')}</h3><dl class="fp-overview"><div class="fp-wide"><dt>${t('blocks')}</dt><dd>${m.valid?quantity(m.blocks):'—'}</dd></div><div><dt>${t('totalRuns')}</dt><dd>${m.valid&&productionSplitValid(state.split)?quantity(state.jobs*state.runs):'—'}</dd></div><div><dt>${t('volume')}</dt><dd>${quantity(m.volume,num(m.volume)+' m³')}</dd></div><div><dt>${t('blocksHour')}</dt><dd>${quantity(m.blocksPerHour)}</dd></div><div><dt>${t('perJob')}</dt><dd>${quantity(m.perJobSeconds==null?null:m.perJobSeconds/3600,formatDuration(m.perJobSeconds))}</dd></div><div><dt>${t('waves')}</dt><dd>${m.valid?quantity(m.waves):'—'}</dd></div><div><dt>${t('duration')}</dt><dd>${m.valid&&!m.pending?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div></dl><p class="fp-note fp-rule no-tr">${t('timeNote')}</p><button class="ghost" type="button" data-tab="materials" style="margin-top:18px">${t('next')}</button>${jobsPanel()}</section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
-   <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}${renderManufacturing(modes)}${renderSaleComparison(m.fuel)}
+   <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}
    <details class="fp-disclosure fp-sale-analysis" id="fp-sale-analysis" ${open('fp-sale-analysis')}><summary>${t('compareSaleAnalysis')}</summary>
-   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
-   <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),m.purchases==null?null:-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
-   <section class="panel"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>`;
+   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis fp-real"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
+   <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),m.purchases==null?null:-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines fp-real">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
+   <section class="panel fp-real"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>
+   ${renderSteps(m)}`;
   // Replacing the DOM detaches the focused field and Chrome then fires its change: that is not a confirmation.
   repainting=true;try{root.innerHTML=html;}finally{repainting=false;}
   root.querySelectorAll(icons).forEach(i=>{const old=loadedIcons.get(i.dataset.tid);if(old)i.replaceWith(old);});
   root.querySelectorAll('.fp-money').forEach(span=>{const b=copyBtn(Number(span.dataset.value),span.textContent);b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-value').forEach(span=>{const b=copyBtn(span.dataset.copy,span.textContent);b.classList.remove('cp-n','isk-pos','isk-neg');b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
-  root.querySelectorAll('.fp-budget .fp-copy,.fp-result-metrics .fp-money .fp-copy,.fp-profit-value .fp-copy').forEach(copy=>{
+  root.querySelectorAll('.fp-budget .fp-copy').forEach(copy=>{
    const unit=document.createElement('small');unit.textContent='ISK';
    const amount=copy.textContent.slice(0,-4);
    const displayAmount=copy.closest('.fp-budget')?amount.replace(/\.00$/,''):amount;
@@ -715,7 +853,7 @@ const ProductionUI=(()=>{
   });
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.split!=null?`[data-split="${focus.split}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.split!=null?`[data-split="${focus.split}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
   paintJobs(m,jobsFocused);
   fitMaterialStats();
   // An open profile needs the catalog (systems/stations) once assets are authorized.
@@ -754,7 +892,7 @@ const ProductionUI=(()=>{
   field.setSelectionRange(caret,caret);
   return value;
  }
- const digitField=field=>field.dataset.material==='owned'||field.hasAttribute?.('data-result-mine');
+ const digitField=field=>field.dataset.material==='owned'||field.hasAttribute?.('data-result-mine')||field.hasAttribute?.('data-check-input');
  root.addEventListener('beforeinput',e=>{
   const field=e.target;
   if(!digitField(field)||e.inputType!=='deleteContentBackward')return;
@@ -850,6 +988,123 @@ const ProductionUI=(()=>{
   if(amount==null)delete entry.paid;else entry.paid=amount;
   saveResult();renderAfterFocus();
  });
+ // FB-CHECKLIST-01 controls. Every choice is saved at once; the focus returns to the same control after the repaint.
+ function checkCommit(next,selector){check=next;saveCheck();render();if(selector)root.querySelector(selector)?.focus({preventScroll:true});}
+ // Picking the recommended option is not an own choice: only a different one is kept in over.
+ function checkPick(step,key){
+  const rec=checkModel(calculate()).rec,over={...check.over};
+  if(rec.recommended[step]===key)delete over[step];else over[step]=key;
+  check={...check,over};
+ }
+ function checkEdit(id){
+  const [step,key]=id.split(':'),c=checkModel(calculate());
+  if(step!=='bp'){
+   const o=c.optionsOf(c.steps.find(s=>s.id===step)).find(x=>x.key===key);
+   if(!o||key==='make')return;
+   // Double click also selects the option (an unavailable one is selected once your price makes it available).
+   if(o.available)checkPick(step,key);
+   checkUi.editing={step,key,start:Number.isFinite(o.price)&&o.available?num(Math.round(o.price)):''};
+  }else checkUi.editing={step,key,start:c.bpPrice==null?'':num(c.bpPrice)};
+  saveCheck();render();
+  const field=root.querySelector(`[data-check-input="${id}"]`);
+  if(field){field.focus({preventScroll:true});field.select();}
+ }
+ // Enter or leaving the field saves; empty goes back to the automatic price; Escape cancels.
+ // defer: the field was left by moving the pointer or focus elsewhere; the repaint waits for that interaction to end.
+ function checkSavePrice(field,save,defer=false){
+  const editing=checkUi.editing;if(!editing)return;
+  const id=priceKey(editing.step,editing.key);
+  if(save){
+   const raw=field.value.trim(),value=raw===''?null:stockNumber(raw);
+   if(raw!==''&&(value==null||value>1e15)){field.setCustomValidity(t('checkPriceInvalid'));return;}
+   const custom={...check.custom};
+   if(editing.step==='bp'){if(value==null)delete custom.bp;else custom.bp=value;}
+   else{
+    const entry={...custom[editing.step]};
+    if(value==null)delete entry[editing.key];else entry[editing.key]=value;
+    if(Object.keys(entry).length)custom[editing.step]=entry;else delete custom[editing.step];
+   }
+   check={...check,custom};
+   if(editing.step!=='bp'){
+    const c=checkModel(calculate()),o=c.optionsOf(c.steps.find(s=>s.id===editing.step)).find(x=>x.key===editing.key);
+    if(o?.available&&c.rec.chosen[editing.step]!==editing.key)checkPick(editing.step,editing.key);
+   }
+   saveCheck();
+  }
+  checkUi.editing=null;
+  if(defer){renderAfterFocus();return;}
+  render();
+  root.querySelector(`[data-check-price="${id}"]`)?.focus({preventScroll:true});
+ }
+ function flash(el,cls){el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),1200);}
+ // Copy to the clipboard; the confirmation only appears once the browser accepted the text.
+ function checkCopy(button,text){
+  navigator.clipboard?.writeText(text).then(()=>{
+   if(button.classList.contains('fp-mine-qty')){flash(button,'fp-copied');return;}
+   const label=button.textContent;button.textContent=t('checkCopied');button.dataset.copied='';
+   setTimeout(()=>{if(button.isConnected){button.textContent=label;delete button.dataset.copied;}},1200);
+  },()=>{});
+ }
+ function openSettingsAt(id){
+  togglePanel('settings',true);
+  const field=document.getElementById(id),panel=field?.closest('[id^="mm-settings-panel-"]'),set=field?.closest('fieldset');
+  if(panel)document.getElementById(panel.id.replace('panel','tab'))?.click();
+  if(set?.classList.contains('closed'))set.querySelector('legend')?.click();
+  field?.focus();
+ }
+ root.addEventListener('click',e=>{
+  const at=sel=>e.target.closest(sel);
+  let el;
+  if((el=at('[data-check-mode]'))){checkCommit(checklistSetMode(check,el.dataset.checkMode),`[data-check-mode="${el.dataset.checkMode}"]`);return;}
+  if(at('[data-check-reset]')){checkUi.confirm=true;render();root.querySelector('[data-check-reset-yes]')?.focus({preventScroll:true});return;}
+  if(at('[data-check-reset-no]')){checkUi.confirm=false;render();root.querySelector('[data-check-reset]')?.focus({preventScroll:true});return;}
+  if(at('[data-check-reset-yes]')){
+   // Only the checklist key is removed: the split (plan.v1) and Result (result.v1) stay.
+   try{localStorage.removeItem(PRODUCTION_CHECKLIST_KEY);checkSaved=true;}catch(e){checkSaved=false;}
+   check=checklistDefaults();checkUi.confirm=false;checkUi.editing=null;render();
+   root.querySelector('[data-check-reset]')?.focus({preventScroll:true});return;
+  }
+  if((el=at('[data-check-done]'))){
+   const id=el.dataset.checkDone,c=checkModel(calculate());
+   checkCommit(checklistDone(check,id,c.rec.chosen[id]),'[data-check-undo]');return;
+  }
+  if((el=at('[data-check-undo]'))){
+   const id=el.dataset.checkUndo,c=checkModel(calculate());
+   checkCommit(checklistUndo(check,id,c.rec.recommended[id]),`[data-check-done="${id}"]`);return;
+  }
+  if((el=at('[data-chip]'))){checkCopy(el,el.dataset.copyText);return;}
+  if((el=at('.fp-mine-qty'))){checkCopy(el,el.dataset.copyDigits);return;}
+  if((el=at('[data-check-settings]'))){e.preventDefault();openSettingsAt(el.dataset.checkSettings);return;}
+  if(at('.fp-soon-link')){e.preventDefault();return;}
+  // A click on the card selects it; the price and its editor are left alone (double click edits).
+  if(at('.fp-opt-price,.fp-opt-input'))return;
+  const card=at('.fp-opt');
+  if(card){
+   const button=card.querySelector('[data-check-pick]');
+   if(!button||button.disabled)return;
+   const [step,key]=button.dataset.checkPick.split(':');
+   checkPick(step,key);checkCommit(check,`[data-check-pick="${step}:${key}"]`);
+  }
+ });
+ root.addEventListener('dblclick',e=>{const price=e.target.closest('[data-check-price]');if(price)checkEdit(price.dataset.checkPrice);});
+ root.addEventListener('keydown',e=>{
+  const price=e.target.closest?.('[data-check-price]');
+  if(price&&e.key==='Enter'){e.preventDefault();checkEdit(price.dataset.checkPrice);return;}
+  if(!e.target.matches('[data-check-input]'))return;
+  if(e.key==='Enter'){e.preventDefault();checkSavePrice(e.target,true);}
+  else if(e.key==='Escape'){e.preventDefault();checkSavePrice(e.target,false);}
+ });
+ root.addEventListener('input',e=>{
+  const field=e.target;
+  if(!field.matches('[data-check-input]'))return;
+  const value=typeDigits(field);
+  field.setCustomValidity(value==null||value>1e15?t('checkPriceInvalid'):'');
+ });
+ root.addEventListener('focusout',e=>{if(e.target.matches('[data-check-input]')&&!repainting&&checkUi.editing)checkSavePrice(e.target,true,true);});
+ root.addEventListener('change',e=>{
+  if(!e.target.matches('[data-check-bp]'))return;
+  checkCommit({...check,includeBp:e.target.checked},'[data-check-bp]');
+ });
  function setTab(tab,writeRoute=true){
   if(!Object.hasOwn(productionRoutes,tab))return;
   state.tab=tab;
@@ -877,13 +1132,14 @@ const ProductionUI=(()=>{
  }
  root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned],[data-result-mine]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
  root.addEventListener('click',e=>{const complete=e.target.closest('[data-complete]');if(complete){const row=calculateManufacturing().rows.find(r=>r.id===Number(complete.dataset.complete));if(row&&row.owned<row.required){setOwned(row.id,row.required);render();root.querySelector(`[data-complete="${row.id}"]`)?.focus();}return;}const toggle=e.target.closest('[data-material-toggle]');if(toggle){const id=toggle.dataset.materialToggle;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();root.querySelector(`[data-material-toggle="${id}"]`)?.focus({preventScroll:true});return;}const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);root.querySelector(`#fp-tab-${state.tab}`)?.focus();});
- root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=['plan','materials','result'];setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+3)%3]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
- root.addEventListener('change',e=>{if(e.target.matches('[data-split],[data-paid-amount],[data-result-mine]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;if(key==='chars'){setSplit(Array.from({length:state.chars},(_,i)=>state.split[i]??1));savePlan();}}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
+ root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=PRODUCTION_TABS;setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
+ root.addEventListener('change',e=>{if(e.target.matches('[data-split],[data-paid-amount],[data-result-mine],[data-check-bp],[data-check-input]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility'){state.facilityTax=state.facility==='station'?.25:1;if(state.facility==='station')state.rigM=state.rigT=0;if(['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;if(key==='chars'){setSplit(Array.from({length:state.chars},(_,i)=>state.split[i]??1));savePlan();}}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
 
  async function updatePrices(singleId){
   if(loading){if(!singleId)refreshAll=true;return;}
   loading=true;priceNotice='';render();
-  const recipe=fuels.find(f=>f.id===state.fuel),all=[recipe,...recipe.materials],items=singleId?all.filter(x=>x.id===singleId):all;
+  // FB-CHECKLIST-01: the Fuel Block blueprint (Jita Sell) prices the optional PLANOS (BP) cost, same market endpoint.
+  const recipe=fuels.find(f=>f.id===state.fuel),all=[recipe,...recipe.materials,{id:recipe.bp,name:recipe.name+' Blueprint',volume:.01}],items=singleId?all.filter(x=>x.id===singleId):all;
   let failed=0;
   await Promise.all([loadCcp(true),pool(items,ESI_POOL,async type=>{try{await productionQuote(type,true);}catch(e){failed++;}})]);
   loading=false;priceNotice=failed?t('partialData'):'';render();
@@ -947,7 +1203,7 @@ const ProductionUI=(()=>{
  });
  let pilotSkills=null;
  window.mmProductionSkills=skills=>{pilotSkills=skills?new Map(skills.map(x=>[x.skill_id,x.active_skill_level])):null;};
- const cacheNames=()=>active?fuels.flatMap(f=>[f.name,...f.materials.map(m=>m.name)]):[];
+ const cacheNames=()=>active?fuels.flatMap(f=>[f.name,f.name+' Blueprint',...f.materials.map(m=>m.name)]):[];
  window.mmProductionCacheNames=cacheNames;
  window.mmProductionRender=()=>{if(document.body.dataset.mmView==='production')render();};
 root.addEventListener('toggle',e=>{if(e.target.id==='fp-industry-profile'&&e.target.open)ensureCatalog();},true);

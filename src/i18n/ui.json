@@ -5911,5 +5911,413 @@
   "production.resultDeclared": {
     "es": "Declarado por ti",
     "en": "Declared by you"
+  },
+  "production.steps": {
+    "es": "Paso a paso",
+    "en": "Step by step"
+  },
+  "production.stepsHeading": {
+    "es": "Tu plan paso a paso",
+    "en": "Your step-by-step plan"
+  },
+  "production.stepsSub": {
+    "es": "Marca cada paso cuando lo termines. El siguiente se desbloquea solo.",
+    "en": "Mark each step when you finish it. The next one unlocks by itself."
+  },
+  "production.stepsProgress": {
+    "es": "Paso {k} de {n}",
+    "en": "Step {k} of {n}"
+  },
+  "production.stepsAllDone": {
+    "es": "Plan completado: {n} de {n}",
+    "en": "Plan complete: {n} of {n}"
+  },
+  "production.stepsModeHeading": {
+    "es": "¿Qué priorizas?",
+    "en": "What do you prioritize?"
+  },
+  "production.stepsModeProfit": {
+    "es": "Máxima ganancia",
+    "en": "Maximum profit"
+  },
+  "production.stepsModeFast": {
+    "es": "Más rápido de conseguir",
+    "en": "Fastest to get"
+  },
+  "production.stepsModeProfitHelp": {
+    "es": "Cada paso te recomienda lo más barato.",
+    "en": "Each step recommends the cheapest option."
+  },
+  "production.stepsModeFastHelp": {
+    "es": "Cada paso te recomienda lo más cómodo de conseguir sin perder dinero.",
+    "en": "Each step recommends the easiest option to get without losing money."
+  },
+  "production.stepsBpTitle": {
+    "es": "Planos (BP)",
+    "en": "Blueprints (BP)"
+  },
+  "production.stepsBpInclude": {
+    "es": "Incluir el costo de los planos en el gasto",
+    "en": "Include the blueprint cost in the spending"
+  },
+  "production.stepsBpHelp": {
+    "es": "Suma el BPO/BPC del Fuel Block ({price}) al gasto del proyecto.",
+    "en": "Adds the Fuel Block BPO/BPC ({price}) to the project spending."
+  },
+  "production.stepsPiTitle": {
+    "es": "Consigue lo de Planetary Industry",
+    "en": "Get the Planetary Industry materials"
+  },
+  "production.stepsPiDesc": {
+    "es": "Salen de la Industria Planetaria, o los compras en Jita.",
+    "en": "They come from Planetary Industry, or you buy them in Jita."
+  },
+  "production.stepsIceTitle": {
+    "es": "Consigue los productos del hielo",
+    "en": "Get the ice products"
+  },
+  "production.stepsIceDesc": {
+    "es": "Salen de reprocesar el hielo de Catch, o los compras en Jita.",
+    "en": "They come from reprocessing ice from Catch, or you buy them in Jita."
+  },
+  "production.stepsOzoneTitle": {
+    "es": "Consigue el Liquid Ozone",
+    "en": "Get the Liquid Ozone"
+  },
+  "production.stepsOzoneDesc": {
+    "es": "Ocupa mucho espacio: traerlo de Jita sale caro. Compara.",
+    "en": "It takes a lot of space: bringing it from Jita is expensive. Compare."
+  },
+  "production.stepsHaulTitle": {
+    "es": "Lleva todo a {system}",
+    "en": "Take everything to {system}"
+  },
+  "production.stepsHaulDesc": {
+    "es": "Lleva {m3} m³ desde Jita a {system}. Courier ya sumado: {amount}.",
+    "en": "Haul {m3} m³ from Jita to {system}. Courier already added: {amount}."
+  },
+  "production.stepsHaulNone": {
+    "es": "No necesitas courier: ya todo llega a {system}.",
+    "en": "You need no courier: everything already arrives in {system}."
+  },
+  "production.stepsStockTitle": {
+    "es": "Revisa tu inventario",
+    "en": "Check your inventory"
+  },
+  "production.stepsStockDesc": {
+    "es": "Comparamos tus materiales con lo que pide el plan. Verificados: {n} de {total}.",
+    "en": "We compare your materials with what the plan needs. Verified: {n} of {total}."
+  },
+  "production.stepsStockEsi": {
+    "es": "Revisar con ESI",
+    "en": "Check with ESI"
+  },
+  "production.stepsJobsTitle": {
+    "es": "Instala los {n} trabajos",
+    "en": "Install the {n} jobs"
+  },
+  "production.stepsJobsDesc": {
+    "es": "{split} · cada trabajo con {runs} runs",
+    "en": "{split} · each job with {runs} runs"
+  },
+  "production.stepsSellTitle": {
+    "es": "Espera y vende",
+    "en": "Wait and sell"
+  },
+  "production.stepsSellDesc": {
+    "es": "Terminan en {duration}. Vende en {place} al precio de {price}.",
+    "en": "They finish in {duration}. Sell in {place} at the {price} price."
+  },
+  "production.stepsSumHeading": {
+    "es": "Con tu plan",
+    "en": "With your plan"
+  },
+  "production.stepsSumCost": {
+    "es": "Gasto",
+    "en": "Spending"
+  },
+  "production.stepsSumCostNote": {
+    "es": "materiales + courier + plano",
+    "en": "materials + courier + blueprint"
+  },
+  "production.stepsSumTime": {
+    "es": "Producción del lote",
+    "en": "Batch production"
+  },
+  "production.stepsSumTimeNote": {
+    "es": "desde que instalas los trabajos",
+    "en": "from when you install the jobs"
+  },
+  "production.stepsSumProfit": {
+    "es": "Ganancia del proyecto",
+    "en": "Project profit"
+  },
+  "production.stepsSumProfitNote": {
+    "es": "ya restado el costo de instalar",
+    "en": "installation cost already deducted"
+  },
+  "production.stepsFoot": {
+    "es": "Courier: {rate} ISK por m³ (Ajustes › General). El envío manual de Materiales no se suma aquí.",
+    "en": "Courier: {rate} ISK per m³ (Settings › General). The manual shipping from Materials is not added here."
+  },
+  "production.checkSaved": {
+    "es": "✔ Plan guardado en este navegador",
+    "en": "✔ Plan saved in this browser"
+  },
+  "production.checkReset": {
+    "es": "↺ Reiniciar plan",
+    "en": "↺ Reset plan"
+  },
+  "production.checkResetAsk": {
+    "es": "¿Borrar tu progreso?",
+    "en": "Clear your progress?"
+  },
+  "production.checkResetYes": {
+    "es": "Sí, reiniciar",
+    "en": "Yes, reset"
+  },
+  "production.checkResetNo": {
+    "es": "Cancelar",
+    "en": "Cancel"
+  },
+  "production.checkTagDone": {
+    "es": "Hecho",
+    "en": "Done"
+  },
+  "production.checkTagCurrent": {
+    "es": "Paso actual",
+    "en": "Current step"
+  },
+  "production.checkTagLocked": {
+    "es": "Bloqueado",
+    "en": "Locked"
+  },
+  "production.checkLocked": {
+    "es": "Bloqueado",
+    "en": "Locked"
+  },
+  "production.checkGotIt": {
+    "es": "Ya lo conseguí",
+    "en": "I got it"
+  },
+  "production.checkDone": {
+    "es": "Hecho",
+    "en": "Done"
+  },
+  "production.checkUndo": {
+    "es": "Deshacer",
+    "en": "Undo"
+  },
+  "production.checkPicked": {
+    "es": "Elegiste: {choice}",
+    "en": "You chose: {choice}"
+  },
+  "production.checkNow": {
+    "es": "Ahora: {choice}",
+    "en": "Now: {choice}"
+  },
+  "production.checkHaveAll": {
+    "es": "Ya tienes todo",
+    "en": "You already have everything"
+  },
+  "production.checkWhatToDo": {
+    "es": "Qué hacer",
+    "en": "What to do"
+  },
+  "production.checkCopyAll": {
+    "es": "Copiar toda la lista",
+    "en": "Copy the whole list"
+  },
+  "production.checkCopied": {
+    "es": "✔ Copiado",
+    "en": "✔ Copied"
+  },
+  "production.checkRecommended": {
+    "es": "★ Recomendado",
+    "en": "★ Recommended"
+  },
+  "production.checkChosen": {
+    "es": "Elegido por ti",
+    "en": "Chosen by you"
+  },
+  "production.checkYourPriceTag": {
+    "es": "Tu precio",
+    "en": "Your price"
+  },
+  "production.checkYourPrice": {
+    "es": "Tu precio",
+    "en": "Your price"
+  },
+  "production.checkPriceHint": {
+    "es": "Doble clic o Enter para poner tu precio",
+    "en": "Double click or Enter to set your price"
+  },
+  "production.checkPriceInvalid": {
+    "es": "Escribe un importe entero en ISK.",
+    "en": "Type a whole ISK amount."
+  },
+  "production.checkPriceNote": {
+    "es": "Haz doble clic en un precio para poner el tuyo. Se usa el tuyo y se le suma el envío donde aplique.",
+    "en": "Double click a price to set your own. Yours is used, plus shipping where it applies."
+  },
+  "production.checkOptMakePi": {
+    "es": "Hazlo con PI",
+    "en": "Make it with PI"
+  },
+  "production.checkOptMakeIce": {
+    "es": "Minarlo tú",
+    "en": "Mine it yourself"
+  },
+  "production.checkOptContract": {
+    "es": "Contrato con un jugador",
+    "en": "Contract with a player"
+  },
+  "production.checkOptOrder": {
+    "es": "Orden de compra en Jita",
+    "en": "Buy order in Jita"
+  },
+  "production.checkOptInstant": {
+    "es": "Comprar al instante en Jita",
+    "en": "Buy instantly in Jita"
+  },
+  "production.checkOptLocal": {
+    "es": "Comprar en {system}",
+    "en": "Buy in {system}"
+  },
+  "production.checkCapMakePi": {
+    "es": "Compras 0 · lo haces con PI",
+    "en": "You buy 0 · you make it with PI"
+  },
+  "production.checkCapMakeIce": {
+    "es": "Compras 0 · minas y reprocesas",
+    "en": "You buy 0 · you mine and reprocess"
+  },
+  "production.checkCapContract": {
+    "es": "Precio Jita Buy · 0 impuesto",
+    "en": "Jita Buy price · 0 tax"
+  },
+  "production.checkCapCourier": {
+    "es": "incl. courier {amount}",
+    "en": "incl. courier {amount}"
+  },
+  "production.checkCapLocal": {
+    "es": "Sin stock conocido",
+    "en": "No known stock"
+  },
+  "production.checkCapNoPrice": {
+    "es": "Sin precio de Jita",
+    "en": "No Jita price"
+  },
+  "production.checkCapCustom": {
+    "es": "tu precio",
+    "en": "your price"
+  },
+  "production.checkCapCustomCourier": {
+    "es": "tu precio + courier {amount}",
+    "en": "your price + courier {amount}"
+  },
+  "production.checkNoIce": {
+    "es": "No hay ese hielo en Catch",
+    "en": "That ice is not in Catch"
+  },
+  "production.checkNoOption": {
+    "es": "Carga los precios en Materiales para comparar las opciones.",
+    "en": "Load the prices in Materials to compare the options."
+  },
+  "production.checkDoContract": {
+    "es": "Publica un contrato de compra al precio de Jita Buy; te lo entregan en {system}, sin impuesto ni courier.",
+    "en": "Post a buy contract at the Jita Buy price; it is delivered to {system}, with no tax or courier."
+  },
+  "production.checkDoOrder": {
+    "es": "Pon órdenes de compra en Jita y espera a que se llenen. Luego lo llevas a {system} con courier.",
+    "en": "Place buy orders in Jita and wait for them to fill. Then take it to {system} by courier."
+  },
+  "production.checkDoInstant": {
+    "es": "Compra ahora en Jita y llévalo a {system} con courier.",
+    "en": "Buy now in Jita and take it to {system} by courier."
+  },
+  "production.checkDoLocal": {
+    "es": "Cómpralo en el mercado de {system}.",
+    "en": "Buy it on the {system} market."
+  },
+  "production.checkDoPi": {
+    "es": "Para {list} usa el plan detallado en la sección {link} {soon}.",
+    "en": "For {list} use the detailed plan in the {link} section {soon}."
+  },
+  "production.checkAnd": {
+    "es": "y",
+    "en": "and"
+  },
+  "production.checkPiLink": {
+    "es": "Industria Planetaria",
+    "en": "Planetary Industry"
+  },
+  "production.checkSoon": {
+    "es": "(Próximamente)",
+    "en": "(Coming soon)"
+  },
+  "production.checkDoIce": {
+    "es": "Podrías minar ≈{n} unidades de Clear Icicle IV-Grade y reprocesarlo al {pct} en {station}. Te deja {he} {isotope}, {hw} Heavy Water y ≈{lo} Liquid Ozone de regalo.",
+    "en": "You could mine ≈{n} units of Clear Icicle IV-Grade and reprocess it at {pct} in {station}. It leaves you {he} {isotope}, {hw} Heavy Water and ≈{lo} Liquid Ozone as a bonus."
+  },
+  "production.checkDoKrySr": {
+    "es": "Para los {sr} Strontium Clathrates mina además ≈{m} de Krystallos, así pagas 0 de precio de compra.",
+    "en": "For the {sr} Strontium Clathrates also mine ≈{m} Krystallos, so you pay 0 in purchase price."
+  },
+  "production.checkDoKrySrHw": {
+    "es": "Para los {sr} Strontium Clathrates y los {hw} Heavy Water que faltan mina además ≈{m} de Krystallos, así pagas 0 de precio de compra.",
+    "en": "For the {sr} Strontium Clathrates and the {hw} Heavy Water still missing also mine ≈{m} Krystallos, so you pay 0 in purchase price."
+  },
+  "production.checkDoKryHw": {
+    "es": "Para los {hw} Heavy Water que faltan mina además ≈{m} de Krystallos, así pagas 0 de precio de compra.",
+    "en": "For the {hw} Heavy Water still missing also mine ≈{m} Krystallos, so you pay 0 in purchase price."
+  },
+  "production.checkDoOzone": {
+    "es": "Podrías minar ≈{k} unidades de Dark Glitter y reprocesarlo al {pct} en {station}.",
+    "en": "You could mine ≈{k} units of Dark Glitter and reprocess it at {pct} in {station}."
+  },
+  "production.checkDoOzoneGift": {
+    "es": "El hielo del paso anterior ya te deja ≈{lo} de regalo.",
+    "en": "The ice from the previous step already leaves you ≈{lo} as a bonus."
+  },
+  "production.checkStationEmpty": {
+    "es": "tu estación de reproceso (la eliges en Ajustes)",
+    "en": "your reprocessing station (choose it in Settings)"
+  },
+  "production.checkBannerProfit": {
+    "es": "Es la mezcla más barata. Si prefieres lo más rápido de conseguir, prueba «Más rápido de conseguir».",
+    "en": "This is the cheapest mix. If you prefer what is fastest to get, try «Fastest to get»."
+  },
+  "production.checkBannerFast": {
+    "es": "Es lo más rápido de conseguir sin perder dinero.",
+    "en": "This is the fastest to get without losing money."
+  },
+  "production.checkBannerMore": {
+    "es": "Tu mezcla gasta {amount} más que la recomendada.",
+    "en": "Your mix spends {amount} more than the recommended one."
+  },
+  "production.checkBannerLess": {
+    "es": "Tu mezcla gasta {amount} menos que la recomendada.",
+    "en": "Your mix spends {amount} less than the recommended one."
+  },
+  "production.checkBannerLoss": {
+    "es": "Con esta mezcla pierdes {amount}.",
+    "en": "With this mix you lose {amount}."
+  },
+  "production.checkBannerNoBase": {
+    "es": "Sin precio de venta no podemos comprobar la ganancia; te recomendamos lo más barato.",
+    "en": "Without a sale price we cannot check the profit; we recommend the cheapest option."
+  },
+  "production.checkBannerPending": {
+    "es": "Falta un precio (material o plano): el gasto y la ganancia quedan pendientes.",
+    "en": "A price is missing (material or blueprint): spending and profit stay pending."
+  },
+  "settings.productionIcePct": {
+    "es": "Reproceso de hielo %",
+    "en": "Ice reprocessing %"
+  },
+  "settings.productionCourierM3": {
+    "es": "Courier por m³ (ISK)",
+    "en": "Courier per m³ (ISK)"
   }
 }

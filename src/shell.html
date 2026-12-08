@@ -139,6 +139,11 @@
       <div class="st-production-default">
         <label for="cProductionSystem" data-i18n="production.defaultSystem">Sistema de Producción</label>
         <input id="cProductionSystem" type="text" maxlength="80" placeholder="HY-RWO" autocomplete="off">
+        <!-- FB-CHECKLIST-01: the step-by-step plan reads these two; an invalid value uses the default. -->
+        <label for="prodIcePct" data-i18n="settings.productionIcePct">Reproceso de hielo %</label>
+        <input id="prodIcePct" type="number" min="0" max="100" step="0.1" value="90.6" autocomplete="off">
+        <label for="prodCourierM3" data-i18n="settings.productionCourierM3">Courier por m³ (ISK)</label>
+        <input id="prodCourierM3" type="number" min="0" step="1" value="150" autocomplete="off">
       </div>
       <!-- Language is a compact setting, not a nested dropdown. Keep #langSel as
            the sole persisted value for backward compatibility with existing Settings. -->

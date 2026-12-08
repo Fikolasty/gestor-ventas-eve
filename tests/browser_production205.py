@@ -161,8 +161,11 @@ class ProductionTests(unittest.TestCase):
   self.p.evaluate('''()=>{const s=ProductionUI.state;s.install=100;s.industry=1;
    FUEL_RECIPES.flatMap(f=>[f,...f.materials]).forEach(t=>{S.api[t.name.toLowerCase()]={id:t.id,topBuy:10,topSell:20,queriedAt:1700000000000};});ProductionUI.render();}''')
  def test_native_market_system_and_navigation(self):
-  self.show();self.p.locator('#fp-tab-plan').press('End');self.assertTrue(self.p.locator('#fp-result').is_visible())
+  # FB-CHECKLIST-01: «Paso a paso» is the fourth and last tab.
+  self.show();self.p.locator('#fp-tab-plan').press('End');self.assertTrue(self.p.locator('#fp-steps').is_visible())
+  self.p.locator('#fp-tab-steps').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-result').is_visible())
   self.p.locator('#fp-tab-result').press('Home');self.assertTrue(self.p.locator('#fp-plan').is_visible())
+  self.p.locator('#fp-tab-plan').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-steps').is_visible())
   self.p.locator('#fp-tab-materials').click();self.p.locator('[data-production-refresh]').click();self.p.wait_for_function('()=>!document.querySelector("[data-production-refresh]").disabled')
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().purchases>0'),True)
   self.p.locator('#fp-tab-plan').click()
@@ -202,8 +205,9 @@ class ProductionTests(unittest.TestCase):
   self.p.evaluate('()=>{ProductionUI.state.install=null;ProductionUI.state.index=null;ProductionUI.render()}')
   self.p.locator('#fp-tab-result').click()
   self.p.wait_for_function('()=>ProductionUI.calculate().install===1905500')
-  self.assertEqual(self.p.locator('.fp-result-metrics .fp-pending').count(),0)
-  self.assertEqual(self.p.locator('.fp-profit-card .fp-pending').count(),0)
+  # FB-CHECKLIST-01 removed «Resultado de producción»/«Rentabilidad en Jita»: Result's installation total shows it instead.
+  self.p.wait_for_function('()=>document.querySelector("[data-paid-total=install] .fp-fig")?.textContent.trim()!=="—"')
+  self.assertEqual(self.p.locator('[data-install-retry]').count(),0)
  # FB-RESULT-01: what the user types in Result survives a reload; a corrupt value falls back to the defaults.
  def result_reload(self):
   self.p.reload(wait_until='domcontentloaded');self.show();self.fixture()
@@ -316,7 +320,7 @@ class ProductionTests(unittest.TestCase):
    self.p.evaluate('setLang',lang)
    for width in [1440,980,630,390]:
     self.p.set_viewport_size({'width':width,'height':1100})
-    for tab in ['plan','materials','result']:
+    for tab in ['plan','materials','result','steps']:
      geometry=[]
      for light in [False,True]:
       # FB-RESULT-01: Result is now taller than the viewport and an element screenshot scrolls it; both themes are measured from the top.
@@ -336,15 +340,12 @@ class ProductionTests(unittest.TestCase):
       geometry.append(self.p.locator('#production').evaluate('e=>[...e.querySelectorAll("input,select,button,.panel")].filter(x=>x.getBoundingClientRect().width).map(x=>{const r=x.getBoundingClientRect();return[r.x,r.y,r.width,r.height]})'))
       if width==1440 and lang=='es':self.p.screenshot(path=str(OUT/f'{tab}-es-1440-{"light" if light else "dark"}.png'),full_page=True)
       if tab=='result':
-       breakdown=self.p.locator('#fp-cost-breakdown')
-       help_panel=self.p.locator('#fp-cost-help')
        sale=self.p.locator('#fp-sale-analysis')
-       breakdown.evaluate('e=>e.open=true')
+       sale.evaluate('e=>e.open=true')
        if width==1440 and lang=='es':
-        self.p.locator('#fp-result').screenshot(path=str(OUT/f'breakdown-es-1440-{"light" if light else "dark"}.png'))
-       help_panel.evaluate('e=>e.open=true');sale.evaluate('e=>e.open=true')
+        self.p.locator('#fp-result').screenshot(path=str(OUT/f'sale-analysis-es-1440-{"light" if light else "dark"}.png'))
        self.assertTrue(self.p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lang,width,light))
-       for panel in [breakdown,help_panel,sale]:panel.evaluate('e=>e.open=false')
+       sale.evaluate('e=>e.open=false')
      self.assertEqual(geometry[0],geometry[1],(lang,width,tab,'theme geometry'))
     for ids in [[44],[44,3689,9848,9832,16275,3683,16272,16273,16274]]:
      for light in [False,True]:
@@ -370,11 +371,11 @@ class ProductionTests(unittest.TestCase):
   field.fill('7000')
   self.assertEqual(field.input_value(),'7,000')
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().rows.find(x=>x.id===44).missing'),200)
+  # FB-CHECKLIST-01: the purchase mode selector and «Volver a Materiales» left Result; the way to buy is chosen per step now.
   self.p.locator('#fp-tab-result').click()
-  self.p.locator('[data-state="acquire"]').click();option=self.p.locator('[data-state="acquire"] option').nth(1)
-  self.assertTrue(option.evaluate('(e)=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e}'))
-  option.click();self.assertEqual(self.p.evaluate('ProductionUI.state.acquire'),'buy')
-  self.p.locator('#fp-back-materials').click()
+  self.assertEqual(self.p.locator('#fp-result [data-state="acquire"],#fp-back-materials').count(),0)
+  self.assertEqual(self.p.evaluate('ProductionUI.state.acquire'),'sell')
+  self.p.locator('#fp-tab-materials').click()
   self.p.evaluate('()=>{window.__copied="";Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>{window.__copied=v}}});}')
   self.p.locator('[data-id="44"].fp-material [data-cell="missing"] button.copy').click()
   self.assertEqual(self.p.evaluate('window.__copied'),'200')
@@ -401,20 +402,22 @@ class ProductionTests(unittest.TestCase):
    s.owned=Object.fromEntries(recipe.materials.map(r=>[r.id,r.quantity]));
    s.owned[44]=2;
    ProductionUI.setTab('result');}''')
-  order=self.p.locator('[data-sale-mode="order"]')
-  instant=self.p.locator('[data-sale-mode="instant"]')
-  self.assertEqual(order.locator('.fp-sale-quote [data-value]').get_attribute('data-value'),'500')
-  self.assertEqual(instant.locator('.fp-sale-quote [data-value]').get_attribute('data-value'),'200')
-  self.assertAlmostEqual(float(order.locator('.fp-profit-value .pos').get_attribute('data-value')),8201)
-  self.assertAlmostEqual(float(instant.locator('.fp-profit-value .neg').get_attribute('data-value')),-2299)
+  # FB-CHECKLIST-01 removed «Rentabilidad en Jita» (its figures are Result's verdict now). The same estimate per sale mode
+  # stays checked here, and the kept «Análisis de venta» shows it through its own sale selector.
+  profit=lambda sale,acquire='sell':self.p.evaluate('x=>ProductionUI.calculate({...ProductionUI.state,sale:x.sale,acquire:x.acquire,fuelPrice:null}).profit',{'sale':sale,'acquire':acquire})
+  self.assertAlmostEqual(profit('order'),8201)
+  self.assertAlmostEqual(profit('instant'),-2299)
+  self.p.evaluate('()=>{ProductionUI.state.fuelPrice=null;ProductionUI.render();document.querySelector("#fp-sale-analysis").open=true}')
+  economic=lambda:float(self.p.locator('#fp-sale-analysis .fp-kpis dd').first.locator('[data-v]').get_attribute('data-v'))
+  self.p.locator('#fp-sale-analysis [data-state="sale"]').select_option('order');self.assertAlmostEqual(economic(),8201)
+  self.p.locator('#fp-sale-analysis [data-state="sale"]').select_option('instant');self.assertAlmostEqual(economic(),-2299)
   for light in [False,True]:
    self.p.evaluate('(light)=>document.documentElement.classList.toggle("light",light)',light)
    self.p.locator('#fp-result').screenshot(path=str(OUT/f'profit-es-1440-{"light" if light else "dark"}.png'))
-  self.p.locator('[data-state="acquire"]').select_option('buy')
-  self.assertAlmostEqual(float(order.locator('.fp-profit-value .pos').get_attribute('data-value')),8220.4)
+  self.assertAlmostEqual(profit('order','buy'),8220.4)
   self.p.evaluate('()=>{S.api["helium fuel block"].topBuy=null;ProductionUI.render()}')
-  self.assertEqual(instant.locator('.fp-profit-value .fp-pending').count(),1)
-  self.assertAlmostEqual(float(order.locator('.fp-profit-value .pos').get_attribute('data-value')),8220.4)
+  self.assertIsNone(profit('instant','buy'))
+  self.assertAlmostEqual(profit('order','buy'),8220.4)
 
  def test_purchase_modes_reconcile_and_missing_buy_stays_independent(self):
   self.show();self.fixture()
@@ -426,38 +429,31 @@ class ProductionTests(unittest.TestCase):
    ProductionUI.setTab('materials');}''')
   amounts=lambda locator: [float(v) for v in self.p.locator(locator).evaluate_all('items=>items.map(x=>x.dataset.value)')]
   self.assertEqual(amounts('.fp-budget .fp-money'),[20.6])
-  materials_row='#fp-cost-breakdown tbody tr:first-child'
-  self.assertEqual(amounts(materials_row+' .fp-money'),[-20.6,-40])
+  # FB-CHECKLIST-01 removed the Result comparison table («Resultado de producción»). The same two estimates it showed
+  # (buy order, immediate purchase: materials, cash total and cost per block) are checked directly from calculate().
+  modes=lambda:self.p.evaluate('''()=>["buy","sell"].map(a=>{const m=ProductionUI.calculate({...ProductionUI.state,acquire:a,outbound:0});
+   const cash=m.allocation?.complete?m.expenses:null;return {materials:m.priceComplete?m.purchases:null,cash,block:cash==null?null:cash/m.blocks};})''')
+  self.assertEqual([x['materials'] for x in modes()],[20.6,40])
   card=self.p.locator('.fp-material[data-id="44"]')
   self.assertEqual(amounts('.fp-material[data-id="44"] [data-cell="cost"] .fp-money'),[20.6])
   self.assertEqual(amounts('.fp-material[data-id="44"] .fp-unit .fp-money'),[10])
   self.assertEqual(self.p.locator('.fp-material').count(),9)
   self.p.locator('#fp-tab-result').click()
   self.assertTrue(self.p.locator('#fp-tab-result').evaluate('e=>e===document.activeElement'))
-  self.assertEqual(amounts('.fp-result-metrics .fp-money'),[-132.6/40,-152/40])
-  self.assertFalse(self.p.locator('#fp-cost-breakdown').evaluate('e=>e.open'))
-  self.p.locator('#fp-cost-breakdown>summary').press('Enter')
-  self.assertEqual(amounts('.fp-cost-total .fp-money')[:2],[-132.6,-152])
-  help_text=self.p.locator('#fp-cost-help p')
-  self.assertFalse(help_text.is_visible())
-  self.p.locator('#fp-cost-help>summary').press('Space')
-  self.assertTrue(help_text.is_visible())
+  self.assertEqual([x['cash'] for x in modes()],[132.6,152])
+  self.assertEqual([x['block'] for x in modes()],[132.6/40,152/40])
   self.p.evaluate('()=>{S.api["enriched uranium"].topBuy=null;ProductionUI.render()}')
-  self.assertTrue(help_text.is_visible())
-  self.assertEqual(self.p.locator('.fp-result-metrics .fp-pending').count(),1)
-  self.assertEqual(amounts('.fp-result-metrics .fp-money'),[-152/40])
-  self.assertEqual(self.p.locator('.fp-cost-total').last.locator('td').all_inner_texts(),['—','—'])
-  self.p.locator('#fp-back-materials').click()
+  self.assertEqual([x['cash'] for x in modes()],[None,152],'Immediate stays complete')
+  self.p.locator('#fp-tab-materials').click()
   self.assertTrue(self.p.locator('#fp-tab-materials').evaluate('e=>e===document.activeElement'))
   self.assertEqual(self.p.locator('.fp-budget .fp-pending').count(),1)
   self.assertEqual(amounts('.fp-budget .fp-money'),[],'an unquoted material never leaves a subtotal in the header')
-  self.assertEqual(amounts(materials_row+' .fp-money'),[-40],'Immediate stays complete')
-  self.assertEqual(self.p.locator(materials_row+' td').first.inner_text(),'—')
+  self.assertEqual([x['materials'] for x in modes()],[None,40],'Immediate stays complete')
   self.assertEqual(card.locator('[data-cell="cost"]').inner_text(),self.p.evaluate('tx("production.lackIsk",{amount:"—"})'))
   self.assertEqual(card.locator('.fp-unit').inner_text(),self.p.evaluate('tx("production.quoteMissing")'))
   self.p.evaluate('()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>{window.__copied=v}}});}')
   self.p.evaluate('()=>{ProductionUI.state.manual[44]=15;ProductionUI.render()}')
-  order,=amounts('.fp-budget .fp-money');instant=-amounts(materials_row+' .fp-money')[1]
+  order,=amounts('.fp-budget .fp-money');instant=modes()[1]['materials']
   self.assertAlmostEqual(order,30.9);self.assertEqual(instant,30)
   self.p.locator('.fp-budget .fp-money button').click()
   self.assertEqual(self.p.evaluate('window.__copied'),'30.9')
@@ -465,7 +461,7 @@ class ProductionTests(unittest.TestCase):
   self.assertEqual(self.p.locator('.fp-material').count(),9)
   self.assertFalse(self.p.evaluate('ProductionUI.calculate().valid'))
   self.p.evaluate('()=>{ProductionUI.state.included={};ProductionUI.setTab("result")}')
-  self.assertEqual(self.p.locator('.fp-result-metrics .fp-pending').count(),2)
+  self.assertEqual([x['cash'] for x in modes()],[None,None])
 
  def test_missing_long_and_industry_profile_composition(self):
   self.show();self.fixture()
@@ -811,8 +807,9 @@ class ProductionTests(unittest.TestCase):
   self.assertEqual(self.p.locator('#fp-plan .fp-validation').inner_text(),expected)
   self.p.evaluate('()=>{ProductionUI.setTab("result");document.querySelector("#fp-sale-analysis").open=true}')
   self.assertEqual(self.p.locator('#fp-sale-analysis .fp-validation').inner_text(),expected)
-  captions=self.p.locator('#fp-result .fp-result-metrics p').all_inner_texts()
-  self.assertEqual(captions.count(expected),2,captions)
+  # FB-CHECKLIST-01: the removed «Resultado de producción» repeated it twice; Result's own summary and «Paso a paso» say it now.
+  self.assertEqual(self.p.locator('#fp-result .fp-paid .fp-validation').inner_text(),expected)
+  self.assertEqual(self.p.locator('#fp-steps .fp-validation').inner_text(),expected)
   self.assertEqual(self.p.locator('#production i').count(),0,'no element created from the system name')
  def test_security_independent_of_index(self):
   self.industry_fail=True
@@ -826,7 +823,8 @@ class ProductionTests(unittest.TestCase):
   self.assertIn('×2.1',self.output_text())
   self.p.evaluate('()=>{ProductionUI.state.install=null;ProductionUI.setTab("result")}')
   self.assertIsNone(self.p.evaluate('ProductionUI.calculate().install'),'no index and no manual amount: installation stays missing')
-  self.assertEqual(self.p.locator('#fp-result .fp-result-metrics .fp-pending').count(),2)
+  # FB-CHECKLIST-01: Result's installation total stays a dash (the removed block showed two pending per-block costs).
+  self.assertEqual(self.p.locator('#fp-result [data-paid-total="install"] .fp-fig').inner_text(),'—')
  def test_out_of_order_system_responses(self):
   self.show();self.fixture();self.wait_system(30000142,'high')
   self.p.evaluate('()=>{Object.assign(ProductionUI.state,{facility:"raitaru",rigM:2,rigT:0});ProductionUI.render()}')

@@ -1,0 +1,223 @@
+// FB-CHECKLIST-01: Fuel Blocks step-by-step plan. Pure option costs, recommendation, mining text figures
+// and the defensive reader/writer of mm.production.checklist.v1.
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+const r=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+
+ read('src/js/domain/production-result.js')+read('src/js/domain/production-checklist.js')+
+ '\n({PRODUCTION_CHECKLIST_KEY,CHECKLIST_STEPS,CHECKLIST_ICE,checklistOptionCost,iceMiningPlan,ozoneMiningPlan,checklistRecommend,checklistStepOptions,checklistSetMode,checklistDone,checklistUndo,readProductionChecklist,serializeChecklist,checklistDefaults})');
+const plain=value=>JSON.parse(JSON.stringify(value));
+const rows=[{id:1,qty:100,volume:2},{id:2,qty:10,volume:.5}];
+const quotes={1:{topBuy:10,topSell:12},2:{topBuy:100,topSell:120}};
+const cost=(option,extra={})=>r.checklistOptionCost({option,rows,quotes,broker:.03,courierM3:150,...extra});
+
+test('option costs: contract without courier, order and instant with courier, local only with your price',()=>{
+ const courier=(100*2+10*.5)*150;
+ assert.deepEqual(plain(cost('make')),{key:'make',price:0,courier:0,total:0,available:true,custom:false});
+ assert.deepEqual(plain(cost('contract')),{key:'contract',price:2000,courier:0,total:2000,available:true,custom:false});
+ const order=cost('order');
+ assert.equal(order.price,(100*10+10*100)*1.03);assert.equal(order.courier,courier);assert.equal(order.total,Math.round(2060+courier));
+ const instant=cost('instant');
+ assert.equal(instant.price,100*12+10*120);assert.equal(instant.courier,courier);assert.equal(instant.total,2400+courier);
+ assert.equal(cost('local').available,false);
+ // A missing quote makes the option unavailable, unless your price replaces the sum.
+ const partial={1:{topBuy:10,topSell:12},2:{topBuy:null,topSell:0}};
+ assert.equal(cost('contract',{quotes:partial}).available,false);
+ assert.equal(cost('instant',{quotes:partial}).available,false);
+ // Your price replaces the price; courier is only added where the goods travel (order/instant).
+ assert.deepEqual(plain(cost('order',{custom:5000})),{key:'order',price:5000,courier,total:5000+courier,available:true,custom:true});
+ assert.equal(cost('instant',{custom:5000,quotes:partial}).total,5000+courier);
+ assert.equal(cost('contract',{custom:5000}).total,5000);
+ assert.deepEqual(plain(cost('local',{custom:7000})),{key:'local',price:7000,courier:0,total:7000,available:true,custom:true});
+ // Nothing to get: every buying option costs zero.
+ assert.equal(r.checklistOptionCost({option:'instant',rows:[{id:1,qty:0,volume:2}],quotes:{},broker:.03,courierM3:150}).total,0);
+});
+
+const opt=(key,total,available=true)=>({key,total,available});
+const steps=()=>[
+ {id:'pi',options:[opt('make',0),opt('contract',100),opt('order',120),opt('instant',150),opt('local',null,false)]},
+ {id:'ice',options:[opt('make',0),opt('contract',200),opt('order',210),opt('instant',260),opt('local',null,false)]},
+ {id:'ozone',options:[opt('make',0),opt('contract',50),opt('order',60),opt('instant',80),opt('local',null,false)]},
+];
+
+test('maximum profit: cheapest available option, ties go to the list order (make first)',()=>{
+ const out=r.checklistRecommend({steps:steps(),mode:'profit',done:{},over:{},base:1000,bp:0});
+ assert.deepEqual(plain(out.recommended),{pi:'make',ice:'make',ozone:'make'});
+ assert.deepEqual(plain(out.chosen),{pi:'make',ice:'make',ozone:'make'});
+ assert.equal(out.cost,0);assert.equal(out.profit,1000);assert.equal(out.extra,0);assert.equal(out.loss,false);
+ const tie=[{id:'pi',options:[opt('make',5),opt('contract',5)]}];
+ assert.equal(r.checklistRecommend({steps:tie,mode:'profit',done:{},over:{},base:10,bp:0}).recommended.pi,'make');
+ // Make not available (no such ice in Catch): the next cheapest one.
+ const noIce=steps();noIce[1].options[0].available=false;
+ assert.equal(r.checklistRecommend({steps:noIce,mode:'profit',done:{},over:{},base:1000,bp:0}).recommended.ice,'contract');
+ // The blueprint raises the cost and lowers the profit, never the recommendation.
+ const bp=r.checklistRecommend({steps:steps(),mode:'profit',done:{},over:{},base:1000,bp:300});
+ assert.deepEqual(plain(bp.recommended),{pi:'make',ice:'make',ozone:'make'});
+ assert.equal(bp.cost,300);assert.equal(bp.profit,700);assert.equal(bp.extra,0);
+ // Blueprint counted but without a price: the profit stays pending.
+ const pending=r.checklistRecommend({steps:steps(),mode:'profit',done:{},over:{},base:1000,bp:null});
+ assert.equal(pending.profit,null);assert.equal(pending.cost,null);assert.equal(pending.loss,false);
+});
+
+test('fastest to get: the most convenient option while the project still makes money',()=>{
+ // Plenty of margin: buy everything instantly.
+ const rich=r.checklistRecommend({steps:steps(),mode:'fast',done:{},over:{},base:1000,bp:0});
+ assert.deepEqual(plain(rich.recommended),{pi:'instant',ice:'instant',ozone:'instant'});
+ assert.equal(rich.profit,1000-490);assert.equal(rich.loss,false);
+ // 450: instant everywhere (490) would lose; step 3 goes down by convenience until the project stays above zero.
+ const tight=r.checklistRecommend({steps:steps(),mode:'fast',done:{},over:{},base:450,bp:0});
+ assert.deepEqual(plain(tight.recommended),{pi:'instant',ice:'instant',ozone:'make'});
+ assert.equal(tight.profit,40);
+ // 400: instant in step 2 would lose; the next by convenience (contract) still makes money.
+ const lower=r.checklistRecommend({steps:steps(),mode:'fast',done:{},over:{},base:400,bp:0});
+ assert.deepEqual(plain(lower.recommended),{pi:'instant',ice:'contract',ozone:'make'});
+ assert.equal(lower.profit,50);
+ // 250: step 2 has to be mined; step 3 can still be bought instantly.
+ const mined=r.checklistRecommend({steps:steps(),mode:'fast',done:{},over:{},base:250,bp:0});
+ assert.deepEqual(plain(mined.recommended),{pi:'instant',ice:'make',ozone:'instant'});
+ assert.equal(mined.profit,20);
+ // Exactly zero is not a profit.
+ const zero=r.checklistRecommend({steps:[{id:'pi',options:[opt('make',0),opt('instant',100)]}],mode:'fast',done:{},over:{},base:100,bp:0});
+ assert.equal(zero.recommended.pi,'make');
+ // No mix makes money: the cheapest one, flagged as a loss.
+ const poor=r.checklistRecommend({steps:steps().map(s=>({...s,options:s.options.filter(o=>o.key!=='make')})),mode:'fast',done:{},over:{},base:100,bp:0});
+ assert.deepEqual(plain(poor.recommended),{pi:'contract',ice:'contract',ozone:'contract'});
+ assert.equal(poor.profit,-250);assert.equal(poor.loss,true);
+ // Without a sale price the profit cannot be checked: same as maximum profit.
+ const blind=r.checklistRecommend({steps:steps(),mode:'fast',done:{},over:{},base:null,bp:0});
+ assert.deepEqual(plain(blind.recommended),{pi:'make',ice:'make',ozone:'make'});
+ assert.equal(blind.profit,null);
+ // The blueprint counts in the check; without its price the check is not possible either.
+ assert.deepEqual(plain(r.checklistRecommend({steps:steps(),mode:'fast',done:{},over:{},base:1000,bp:null}).recommended),{pi:'make',ice:'make',ozone:'make'});
+ assert.deepEqual(plain(r.checklistRecommend({steps:steps(),mode:'fast',done:{},over:{},base:600,bp:200}).recommended),{pi:'instant',ice:'contract',ozone:'make'});
+});
+
+test('own choices: extra over the recommended mix and the loss flag',()=>{
+ const mine=r.checklistRecommend({steps:steps(),mode:'profit',done:{},over:{ice:'instant'},base:1000,bp:0});
+ assert.equal(mine.chosen.ice,'instant');assert.equal(mine.recommended.ice,'make');
+ assert.equal(mine.extra,260);assert.equal(mine.profit,740);assert.equal(mine.loss,false);
+ const losing=r.checklistRecommend({steps:steps(),mode:'profit',done:{},over:{pi:'instant',ice:'instant'},base:300,bp:0});
+ assert.equal(losing.profit,-110);assert.equal(losing.loss,true);
+ // A choice that is no longer available falls back to the recommendation.
+ assert.equal(r.checklistRecommend({steps:steps(),mode:'profit',done:{},over:{ice:'local'},base:1000,bp:0}).chosen.ice,'make');
+ // Done steps keep their frozen choice whatever is recommended now.
+ const done=r.checklistRecommend({steps:steps(),mode:'fast',done:{pi:'contract'},over:{},base:1000,bp:0});
+ assert.equal(done.chosen.pi,'contract');assert.equal(done.chosen.ice,'instant');
+ // A done step is not «your mix against the recommended one»: only open own choices count as extra.
+ assert.equal(done.recommended.pi,'instant');assert.equal(done.extra,0);
+ assert.equal(r.checklistRecommend({steps:steps(),mode:'profit',done:{pi:'order'},over:{ice:'contract'},base:1000,bp:0}).extra,200);
+});
+
+test('the ozone step uses the gift options only when the ice step is mined',()=>{
+ const list=steps();list[2].gift={step:'ice',key:'make',options:[opt('make',0),opt('contract',10),opt('order',12),opt('instant',15),opt('local',null,false)]};
+ assert.equal(r.checklistStepOptions(list[2],{ice:'make'})[1].total,10);
+ assert.equal(r.checklistStepOptions(list[2],{ice:'order'})[1].total,50);
+ const mined=r.checklistRecommend({steps:list,mode:'profit',done:{},over:{ozone:'instant'},base:1000,bp:0});
+ assert.equal(mined.cost,15);
+ const bought=r.checklistRecommend({steps:list,mode:'profit',done:{},over:{ice:'contract',ozone:'instant'},base:1000,bp:0});
+ assert.equal(bought.cost,200+80);
+});
+
+test('mode change clears unfinished own choices, keeps done steps and your prices; undo',()=>{
+ const state={v:1,mode:'profit',includeBp:true,done:{pi:'contract'},over:{pi:'order',ice:'instant'},custom:{ice:{order:5}}};
+ const next=r.checklistSetMode(state,'fast');
+ assert.equal(next.mode,'fast');assert.deepEqual(plain(next.over),{});
+ assert.deepEqual(plain(next.done),{pi:'contract'});assert.deepEqual(plain(next.custom),{ice:{order:5}});assert.equal(next.includeBp,true);
+ assert.deepEqual(plain(r.checklistSetMode(state,'nope')),plain(state));
+ // Marking done freezes the effective choice; steps 4–7 store true.
+ let s=r.checklistDone({...r.checklistDefaults(),over:{pi:'instant'}},'pi','instant');
+ assert.deepEqual(plain(s.done),{pi:'instant'});assert.deepEqual(plain(s.over),{});
+ s=r.checklistDone(s,'ice','make');s=r.checklistDone(s,'ozone','make');s=r.checklistDone(s,'haul');
+ assert.equal(s.done.haul,true);
+ // Only the next step can be marked.
+ assert.deepEqual(plain(r.checklistDone(s,'sell')),plain(s));
+ // Undo only the last done step; a choice other than the current recommendation becomes an own choice again.
+ assert.deepEqual(plain(r.checklistUndo(s,'pi')),plain(s));
+ s=r.checklistUndo(s,'haul');assert.equal(s.done.haul,undefined);
+ s=r.checklistUndo(s,'ozone','make');assert.deepEqual(plain(s.over),{});
+ s=r.checklistUndo(s,'ice','make');s=r.checklistUndo(s,'pi','make');
+ assert.deepEqual(plain(s.done),{});assert.deepEqual(plain(s.over),{pi:'instant'});
+});
+
+test('mining: Clear Icicle IV-Grade for the isotopes, Krystallos for what is still short, Dark Glitter for ozone',()=>{
+ // Image 05: 28,092,482 Helium Isotopes at 90.6%. 28,092,482 / (483 × 0.906) = 64,197.007: covering the need takes
+ // 64,198 units (64,197 leave 28,092,479). DISENO's «64,197» was the rounded mock-up figure.
+ const base=r.iceMiningPlan({isotope:28092482,heavyWater:0,strontium:0},90.6);
+ assert.equal(base.icicle,64198);
+ assert.ok(Math.floor(64197*483*.906)<28092482&&Math.floor(64198*483*.906)>=28092482);
+ assert.equal(base.heavyWater,Math.floor(64198*104*.906));
+ assert.equal(base.krystallos,0);assert.equal(base.strontiumShort,0);assert.equal(base.heavyWaterShort,0);
+ assert.equal(base.ozoneGift,Math.floor(64198*55*.906));
+ // Strontium decides Krystallos.
+ const sr=r.iceMiningPlan({isotope:28092482,heavyWater:0,strontium:1276838},90.6);
+ const srShort=1276838-Math.floor(64198*.906);
+ assert.equal(sr.strontiumShort,srShort);
+ assert.equal(sr.krystallos,Math.ceil(srShort/(173*.906)));
+ assert.equal(sr.ozoneGift,Math.floor(64198*55*.906)+Math.floor(sr.krystallos*691*.906));
+ // Heavy Water as the bottleneck.
+ const hw=r.iceMiningPlan({isotope:28092482,heavyWater:20000000,strontium:1000},90.6);
+ const hwShort=20000000-Math.floor(64198*104*.906);
+ assert.equal(hw.heavyWaterShort,hwShort);assert.equal(hw.krystallos,Math.ceil(hwShort/(173*.906)));
+ // Krystallos covers both shortages with one count.
+ const both=r.iceMiningPlan({isotope:100,heavyWater:50000,strontium:20000},100);
+ assert.equal(both.krystallos,Math.ceil(Math.max(20000-1,50000-104)/173));
+ assert.equal(r.iceMiningPlan({isotope:0,heavyWater:0,strontium:0},90.6).icicle,0);
+ assert.equal(r.iceMiningPlan({isotope:10,heavyWater:0,strontium:0},0),null);
+ assert.equal(r.ozoneMiningPlan(5014000,90.6),Math.ceil(5014000/(1381*.906)));
+ assert.equal(r.ozoneMiningPlan(0,90.6),0);
+ assert.equal(r.ozoneMiningPlan(10,-1),null);
+});
+
+test('ice yields are the reprocessing dataset values (verify against the SDE)',()=>{
+ const REFINE=vm.runInNewContext(read('src/refine.js')+'\nREFINE');
+ const ice=r.CHECKLIST_ICE,icicle=REFINE['Enriched Clear Icicle'].out,kry=REFINE.Krystallos.out,dark=REFINE['Dark Glitter'].out;
+ assert.equal(ice.icicle.name,'Clear Icicle IV-Grade');
+ assert.deepEqual(plain(ice.icicle.out),{He:icicle['Helium Isotopes'],HW:icicle['Heavy Water'],LO:icicle['Liquid Ozone'],Sr:icicle['Strontium Clathrates']});
+ assert.deepEqual(plain(ice.krystallos),{HW:kry['Heavy Water'],LO:kry['Liquid Ozone'],Sr:kry['Strontium Clathrates']});
+ assert.deepEqual(plain(ice.darkGlitter),{HW:dark['Heavy Water'],LO:dark['Liquid Ozone'],Sr:dark['Strontium Clathrates']});
+});
+
+test('persistence: defensive reader, field by field, and a whitelist writer',()=>{
+ const defaults={v:1,done:{},mode:'profit',includeBp:false,over:{},custom:{}};
+ assert.equal(r.PRODUCTION_CHECKLIST_KEY,'mm.production.checklist.v1');
+ assert.deepEqual([...r.CHECKLIST_STEPS],['pi','ice','ozone','haul','stock','jobs','sell']);
+ for(const raw of [null,'','{','[]','"x"','42',JSON.stringify({v:2,mode:'fast'}),JSON.stringify({mode:'fast'})])
+  assert.deepEqual(plain(r.readProductionChecklist(raw)),defaults,String(raw));
+ const good={v:1,mode:'fast',includeBp:true,done:{pi:'instant',ice:'make',ozone:'local',haul:true},over:{stock:'make',ice:'order',sell:'x'},
+  custom:{ice:{order:24918691125,make:5,local:-1},ozone:{local:3.5,contract:1e16},bp:150000000,pi:'x',haul:{order:1}}};
+ assert.deepEqual(plain(r.readProductionChecklist(JSON.stringify(good))),{v:1,mode:'fast',includeBp:true,
+  done:{pi:'instant',ice:'make',ozone:'local',haul:true},over:{},custom:{ice:{order:24918691125},bp:150000000}});
+ // Each invalid field falls back on its own.
+ assert.deepEqual(plain(r.readProductionChecklist({v:1,mode:'slow',includeBp:'yes',done:[],over:{pi:'nope',ice:'contract'},custom:null})),
+  {...defaults,over:{ice:'contract'}});
+ // done is a contiguous prefix: the first gap cuts it; step values must match the step kind.
+ assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:'make',ozone:'make',haul:true}}).done),{pi:'make'});
+ assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:true}}).done),{});
+ assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:'make',ice:'make',ozone:'make',haul:'make'}}).done),{pi:'make',ice:'make',ozone:'make'});
+ assert.deepEqual(plain(r.readProductionChecklist({v:1,done:{pi:'make'},over:{pi:'order',ice:'order'}}).over),{ice:'order'});
+ // The writer emits only the six persisted keys: transient UI state never reaches storage.
+ const live={...good,confirm:true,copied:'16274',editing:{step:'ice',key:'order'},draft:'123'};
+ const saved=JSON.parse(r.serializeChecklist(live));
+ assert.deepEqual(Object.keys(saved).sort(),['custom','done','includeBp','mode','over','v']);
+ for(const key of ['confirm','copied','editing','draft'])assert.ok(!r.serializeChecklist(live).includes('"'+key+'"'),key);
+ // Round trip; a reset is the defaults.
+ const once=r.readProductionChecklist(r.serializeChecklist(r.readProductionChecklist(good)));
+ assert.deepEqual(plain(r.readProductionChecklist(r.serializeChecklist(once))),plain(once));
+ assert.deepEqual(plain(r.checklistDefaults()),defaults);
+});
+
+test('every new checklist and settings string has Spanish and English',()=>{
+ const ui=JSON.parse(read('src/i18n/ui.json'));
+ const keys=Object.keys(ui).filter(k=>/^production\.(steps|check)/.test(k)||/^settings\.production/.test(k));
+ assert.ok(keys.length>=40,String(keys.length));
+ for(const key of keys)assert.ok(ui[key].es?.trim()&&ui[key].en?.trim(),key);
+ // Owner decisions: names of the two priorities.
+ assert.equal(ui['production.stepsModeFast'].es,'Más rápido de conseguir');
+ assert.equal(ui['production.stepsModeFast'].en,'Fastest to get');
+ const ids=[...read('src/js/ui/production.js').matchAll(/t\('((?:steps|check)\w+)'/g)].map(m=>'production.'+m[1]);
+ for(const key of ids)assert.ok(Object.hasOwn(ui,key),'Missing '+key);
+});

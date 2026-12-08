@@ -6,7 +6,7 @@
 #production .fp-heading{margin-bottom:18px;text-align:center}
 #production .fp-heading h2{margin:0;font-size:clamp(26px,4vw,42px);line-height:1.1;letter-spacing:-.02em;text-transform:uppercase}
 #production .fp-example{font-size:12px;color:var(--mut);border:1px solid var(--line2);border-radius:6px;padding:6px 10px;white-space:nowrap}
-#production .fp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
+#production .fp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 16px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
 #production .fp-tabs button{min-width:0;min-height:48px;margin:0;padding:10px 9px;font:650 .8rem/1.4 var(--f-ui);text-align:center;color:var(--mut);background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent}
 #production .fp-tabs button:hover{color:var(--prod-blue-text)}
 #production .fp-tabs button[aria-selected=true]{color:var(--txt);border-bottom-color:var(--prod-blue);background:color-mix(in srgb,var(--prod-blue) 9%,var(--surface-card))}
@@ -466,3 +466,100 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
  #production .fp-earn-row{grid-template-columns:repeat(2,minmax(0,1fr))}
  #production .fp-paid-grid,#production .fp-verdict-options,#production .fp-paid-totals{grid-template-columns:minmax(0,1fr)}
 }
+
+/* FB-RESULT-01 retry moved from the removed «Resultado de producción» block. */
+#production .fp-install-retry{display:block;margin:6px auto 0;padding:4px 12px;font-size:12px}
+/* «Análisis de venta» kept in the section blue: positives blue, costs neutral, red only for a real negative profit. */
+#production #fp-sale-analysis .fp-copy.isk-pos{color:var(--prod-blue-text)!important}
+#production #fp-sale-analysis .fp-copy.isk-neg{color:var(--txt)!important}
+#production #fp-sale-analysis .fp-real .fp-copy.isk-neg{color:var(--loss)!important}
+
+/* FB-CHECKLIST-01 — Step by step (brief §6, image 05/06). Section blue; red only for a real loss; green only while a figure is being copied. */
+#production .fp-steps{text-align:center}
+#production .fp-steps-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;min-height:34px;font-size:12px;color:var(--mut)}
+#production .fp-steps-top .ghost{margin-inline-start:auto;padding:6px 12px;font-size:12px}
+#production .fp-steps-confirm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-inline-start:auto;color:var(--txt);font-weight:650}
+#production .fp-steps-confirm button{padding:6px 12px;border-radius:999px;font-size:12px}
+#production .fp-steps-confirm [data-check-reset-yes]{border:1px solid var(--prod-blue);background:var(--prod-blue-bg);color:var(--txt)}
+#production .fp-steps-title{margin:6px 0 4px;text-transform:uppercase;letter-spacing:.08em}
+#production .fp-steps-sub{margin:0;color:var(--mut);font-size:13px}
+#production .fp-steps-progress{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px;margin:12px 0 18px;color:var(--prod-blue-text);font-weight:650;font-size:13px}
+#production .fp-steps-bar{display:block;width:min(420px,60%);height:8px;border-radius:9px;background:var(--line2);overflow:hidden}
+#production .fp-steps-bar>span{display:block;height:100%;background:var(--prod-blue)}
+#production .fp-steps-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+#production .fp-steps-box{min-width:0;padding:14px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
+#production .fp-steps .fp-k{display:block;margin:0 0 8px;color:var(--mut);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#production .fp-steps-box .fp-note{margin-top:8px;font-size:12px}
+#production .fp-steps-bp{display:inline-flex;align-items:center;gap:8px;color:var(--txt);font-weight:650}
+#production .fp-steps-bp input{margin:0;width:18px;height:18px;accent-color:var(--prod-blue)}
+#production .fp-steps-list{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+#production .fp-step{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px 16px;padding:14px 18px;border:1px solid var(--line2);border-radius:12px;background:var(--surface-card);text-align:left}
+#production .fp-step[data-state=current]{border-color:var(--prod-blue)}
+#production .fp-step[data-state=locked]{opacity:.5}
+#production .fp-step-n{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line2);border-radius:50%;font-weight:700}
+#production .fp-step:not([data-state=locked]) .fp-step-n{border-color:var(--prod-blue);color:var(--prod-blue-text)}
+#production .fp-step-head{min-width:0}
+#production .fp-step-tag{margin:0;color:var(--prod-blue-text);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#production .fp-step[data-state=locked] .fp-step-tag{color:var(--mut)}
+#production .fp-step-head h4{margin:2px 0;font-size:16px;overflow-wrap:anywhere}
+#production .fp-step-desc{margin:0;color:var(--mut);font-size:13px;line-height:1.45}
+#production .fp-step-pick{margin:4px 0 0;color:var(--prod-blue-text);font-size:13px;font-weight:650;overflow-wrap:anywhere}
+#production .fp-step-esi{margin-top:8px;padding:4px 12px;font-size:12px}
+#production .fp-step-action button{min-width:150px;padding:10px 14px;border-radius:8px;font-weight:650}
+#production .fp-step-done{border:1px solid var(--prod-blue);background:var(--prod-blue-bg);color:var(--txt)}
+#production .fp-step-done:disabled{opacity:.5;cursor:default}
+#production .fp-step-body{grid-column:1/-1;min-width:0;padding-top:12px;border-top:1px solid var(--line2)}
+#production .fp-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:12px}
+#production .fp-chip{padding:4px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--surface-panel,var(--surface-card));color:var(--txt);font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#production .fp-chip:hover{border-color:var(--prod-blue)}
+#production .fp-chip-all{border-color:var(--prod-blue);font-weight:650}
+#production .fp-chip[data-copied]{color:var(--prod-blue-text)}
+#production .fp-what{margin:0 0 12px;padding:12px 16px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-panel,var(--surface-card));text-align:left;font-size:13px;line-height:1.55}
+#production .fp-what p{margin:0}
+#production .fp-what .fp-k{text-align:left}
+#production .fp-link{color:var(--prod-blue-text);text-decoration:underline;cursor:pointer}
+#production .fp-soon-link{cursor:default}
+#production .fp-soon{color:var(--mut);font-size:12px}
+#production .fp-mine-qty{padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;cursor:copy}
+#production .fp-mine-qty.fp-copied{color:var(--gain)}
+#production .fp-opts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#production .fp-opt{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1 1 150px;max-width:220px;min-width:0;padding:10px 6px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-panel,var(--surface-card));text-align:center;cursor:pointer}
+#production .fp-opt[data-recommended]{border-color:var(--prod-blue);background:var(--prod-blue-bg2)}
+#production .fp-opt[data-chosen]{border-color:var(--prod-blue);background:var(--prod-blue-bg)}
+#production .fp-opt[data-off]{opacity:.5;cursor:default}
+#production .fp-opt-tag{min-height:15px;margin:0;color:var(--prod-blue-text);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#production .fp-opt-pick{padding:0;border:0;background:none;color:var(--txt);font:650 13px/1.3 var(--f-ui);overflow-wrap:anywhere}
+#production .fp-opt-pick:disabled{cursor:default}
+#production .fp-opt-price{margin:2px 0;font:800 18px/1.2 var(--f-num);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#production .fp-opt-price[tabindex]{cursor:text}
+#production .fp-opt-price:focus-visible{outline:2px solid var(--prod-blue);outline-offset:2px}
+#production .fp-opt-input{box-sizing:border-box;width:100%;min-height:32px;margin:2px 0;padding:4px;border:1px solid var(--prod-blue);border-radius:6px;background:var(--surface-card);color:var(--txt);font:700 15px/1.2 var(--f-num);text-align:center}
+#production .fp-opt-input:invalid{border-color:var(--loss)}
+#production .fp-opt-cap{margin:0;color:var(--mut);font-size:11px;overflow-wrap:anywhere}
+#production .fp-steps-box .fp-opt-price{font-size:inherit;font-weight:700;color:var(--txt)}
+#production .fp-steps-box .fp-opt-input{display:inline-block;width:170px;font-size:13px}
+#production .fp-steps-sum{margin-top:16px;padding:14px;border:1px solid var(--prod-blue);border-radius:12px;background:var(--surface-card)}
+#production .fp-steps-sum>.fp-k{color:var(--prod-blue-text)}
+#production .fp-steps-sum-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+#production .fp-steps-sum-row>div{min-width:0;padding:12px;border:1px solid var(--line2);border-radius:10px}
+#production .fp-steps-sum-row dt{color:var(--mut);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#production .fp-steps-sum-row dd{margin:4px 0 0}
+#production .fp-steps-sum-row dd.fp-note{margin-top:4px;font-size:12px}
+#production .fp-steps-fig{display:block;font:800 22px/1.2 var(--f-num);overflow-wrap:anywhere}
+#production .fp-steps-fig small{margin-inline-start:6px;color:var(--mut);font:600 12px/1.2 var(--f-ui)}
+#production .fp-steps-fig.fp-blue{color:var(--prod-blue-text)}
+#production .fp-steps-fig.fp-neg{color:var(--loss)}
+#production .fp-steps-banner{padding:10px;border:1px solid var(--prod-blue);border-radius:8px;background:var(--prod-blue-bg);font-weight:650}
+#production .fp-steps-banner[data-tone=loss]{border-color:var(--loss);background:transparent;color:var(--loss)}
+#production .fp-steps-foot{margin-top:10px;font-size:12px}
+html.light #production .fp-step-done,html.light #production .fp-steps-banner,html.light #production .fp-opt[data-chosen],html.light #production .fp-steps-confirm [data-check-reset-yes]{background:color-mix(in srgb,var(--prod-blue) 14%,var(--surface-card))}
+html.light #production .fp-opt[data-recommended]:not([data-chosen]){background:color-mix(in srgb,var(--prod-blue) 7%,var(--surface-card))}
+html.light #production .fp-steps-banner[data-tone=loss]{background:transparent}
+@media(max-width:760px){
+ #production .fp-steps-controls,#production .fp-steps-sum-row{grid-template-columns:minmax(0,1fr)}
+ #production .fp-step{grid-template-columns:44px minmax(0,1fr)}
+ #production .fp-step-action{grid-column:1/-1}
+ #production .fp-step-action button{width:100%}
+ #production .fp-opt{flex-basis:130px}
+}
+@media(max-width:420px){#production .fp-tabs button{padding-inline:4px;font-size:.72rem}}

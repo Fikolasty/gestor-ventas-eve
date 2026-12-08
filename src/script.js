@@ -129,7 +129,7 @@ function status(id,msg,cls){const s=$(id);s.textContent=msg;s.className='status'
 // v1.0.51: el resumen de Listado de Items Registrados funciona como botón: Ver los N items ▾ / Ocultar los items ▴
 function ledgerCta(){status('esiStatus','','');}
 
-/*__MODULE_MARKET_PRICING__*//*__MODULE_PRODUCTION_DATA__*//*__MODULE_PRODUCTION_MATERIALS__*//*__MODULE_PRODUCTION_DOMAIN__*//*__MODULE_PRODUCTION_RESULT__*//*__MODULE_COURIER__*//*__MODULE_INVENTORY_PARSER__*/// Precedencia: a mano > API > pegado
+/*__MODULE_MARKET_PRICING__*//*__MODULE_PRODUCTION_DATA__*//*__MODULE_PRODUCTION_MATERIALS__*//*__MODULE_PRODUCTION_DOMAIN__*//*__MODULE_PRODUCTION_RESULT__*//*__MODULE_PRODUCTION_CHECKLIST__*//*__MODULE_COURIER__*//*__MODULE_INVENTORY_PARSER__*/// Precedencia: a mano > API > pegado
 function derive(o){
   const j=o.jita||{};
   o.ref=o.refMan!=null?o.refMan:(j.sell!=null?j.sell:o.pasteRef);

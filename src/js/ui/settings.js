@@ -1,7 +1,7 @@
 // ================= Ajustes y Guía de Uso =================
 // Pestañas persistentes, conservando la comparativa minera existente.
 const appRoutes={ventas:'ventas',jita:'jita',mining:'mineria',skills:'habilidades',production:'produccion'};
-const productionRoutes={plan:'plan',materials:'materiales',result:'resultado'};
+const productionRoutes={plan:'plan',materials:'materiales',result:'resultado',steps:'pasos'};
 function syncAppRoute(replace=false){
   const view=document.body.dataset.mmView;
   if(!Object.hasOwn(appRoutes,view))return;
