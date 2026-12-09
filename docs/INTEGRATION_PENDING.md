@@ -352,3 +352,9 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/js/ui/production.js:653`: Con PI cubierto, hielo marcado como hecho con «Orden» y Liquid Ozone como única cantidad desconocida, el transporte queda correctamente como paso actual. Sin embargo, haulFigures convierte la falta desconocida en 0 m³ y 0 ISK, y la descripción afirma «No necesitas courier».
 - [P2] ronda 1 `src/js/ui/production.js:1175`: Si el usuario marca PI como hecho, después cubre sus faltantes en Materiales y activa «Deshacer» con el teclado, PI pasa a «Ya lo tienes». El repintado elimina el botón enfocado y el selector de retorno busca «Ya lo conseguí», que ya no existe en ese estado.
+
+## Cadena de agentes · fuel-blocks-implante-repetir-lote
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/ui/production.js:679`: Con ×3, Pasos calcula materiales y tiempo para tres lotes, pero «Instala los trabajos» sigue mostrando únicamente los trabajos y runs de un lote. Quien siga esa instrucción solo fabricará un tercio de los bloques previstos.
+- [P2] ronda 1 `src/js/ui/production-jobs.js:70`: `readJobsBatch` valida `repeat` solo en v:2. Un registro v:1 con `repeat:0` se acepta y uno con `repeat:3` puede mostrar «Lote 1 de 3» mientras su calendario conserva la duración de un solo lote.
