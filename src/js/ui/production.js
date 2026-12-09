@@ -961,6 +961,15 @@ const ProductionUI=(()=>{
   return value;
  }
  const digitField=field=>field.dataset.material==='owned'||field.hasAttribute?.('data-result-mine')||field.hasAttribute?.('data-check-input')||field.hasAttribute?.('data-paid-amount');
+ // REVISION-1-1: a paid amount is regrouped live only when its commas are ours: the text before held well-placed
+ // thousands (or none) and the inserted text brings no comma (a paste we cannot read must leave valid text or no comma).
+ const paidBefore=new WeakMap(),paidGrouped=/^(\d{1,3}(,\d{3})*|\d*)(\.\d{0,2})?$/;
+ function paidRegroup(field,e){
+  const before=paidBefore.get(field)??'',value=field.value.trim();paidBefore.delete(field);
+  const inserted=e.data??(e.inputType?.startsWith('insertFrom')?null:'');
+  return paidGrouped.test(before)&&(inserted==null?!value.includes(',')||paidGrouped.test(value):!inserted.includes(','));
+ }
+ root.addEventListener('beforeinput',e=>{if(e.target.matches?.('[data-paid-amount]'))paidBefore.set(e.target,e.target.value.trim());});
  root.addEventListener('beforeinput',e=>{
   const field=e.target;
   if(!digitField(field)||e.inputType!=='deleteContentBackward')return;
@@ -1089,7 +1098,8 @@ const ProductionUI=(()=>{
   const field=e.target;
   if(field.hasAttribute('data-isk'))field.setCustomValidity('');
   // FB-UI-09: «Pagaste por unidad» / «Precio del lote» show thousands while typing; the number is saved on change.
-  if(field.matches('[data-paid-amount]'))typeDigits(field,{decimals:true});
+  // REVISION-1-1: only when the commas are ours (see paidRegroup); an ambiguous 70,50 stays as typed and change refuses it.
+  if(field.matches('[data-paid-amount]')&&paidRegroup(field,e))typeDigits(field,{decimals:true});
   if(field.dataset.material!=='owned')return;
   const value=typeDigits(field);
   field.setCustomValidity(value==null?t('wholeQuantity'):'');

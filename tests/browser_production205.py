@@ -332,6 +332,24 @@ class ProductionTests(unittest.TestCase):
   self.p.locator(amount).press('Tab')
   self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===12',arg=RESULT_KEY,timeout=5000)
   self.p.wait_for_function('()=>document.activeElement!==document.body&&document.querySelector("#fp-result").contains(document.activeElement)',timeout=5000)
+  # REVISION-1-1 P1: thousands regroup live only from digits; an ambiguous 70,50 (pasted or typed) is refused, never 7,050.
+  self.p.evaluate('k=>localStorage.removeItem(k)',RESULT_KEY)
+  for how in ('paste','type'):
+   self.p.locator(amount).fill('');self.p.locator(amount).press('Tab')
+   if how=='paste':self.p.locator(amount).focus();self.p.keyboard.insert_text('70,50')
+   else:self.p.locator(amount).press_sequentially('70,50')
+   self.assertEqual(self.p.locator(amount).input_value(),'70,50',how)
+   self.p.locator(amount).press('Tab')
+   self.assertFalse(self.p.locator(amount).evaluate('e=>e.checkValidity()'),how)
+   self.assertNotIn('paid',json.loads(self.p.evaluate('k=>localStorage.getItem(k)||"{}"',RESULT_KEY)).get('materials',{}).get('9848',{}),how)
+  for how in ('paste','type'):
+   self.p.locator(amount).fill('');self.p.locator(amount).press('Tab')
+   if how=='paste':self.p.locator(amount).focus();self.p.keyboard.insert_text('1234567.5')
+   else:self.p.locator(amount).press_sequentially('1234567.5')
+   self.assertEqual(self.p.locator(amount).input_value(),'1,234,567.5',how)
+   self.p.locator(amount).press('Tab')
+   self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===1234567.5',arg=RESULT_KEY,timeout=5000)
+   self.p.evaluate('k=>localStorage.removeItem(k)',RESULT_KEY)
  # FB-SPLIT-01 P2 / FB-PLAN-03: an old consent draft never overwrites the saved plan; a v:1 split migrates (jobs cut to 11)
  # with the draft's global runs/ME/TE, and a character field never holds anything but digits within its limits.
  def test_p2_draft_and_saved_plan(self):

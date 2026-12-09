@@ -3461,3 +3461,30 @@ Solo presentación (`production.js`, `95-production.css`, `ui.json`, pruebas); f
 | Prueba | `tests/production-checklist.test.cjs`, `tests/browser_production_checklist.py` |
 
 **Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE.
+
+## Producción: implante, repetir lote, inversión/ROI y temporizador en Resultado — FB-IMPL-01 / FB-REP-01 / FB-INV-01 / FB-JOBS-02 / FB-UI-09 (2026-12-09, candidata local)
+
+Tamaño C (economía y persistencia local). Pedido explícito del propietario; reutiliza la estimación por grupos, la tarifa de courier de Pasos, el formateador de dígitos y la franja del lote.
+
+- **Implante (FB-IMPL-01):** cada personaje tiene «Implante −4%» (Zainou 'Beancounter' Industry BX-804, factor ×0,96 solo en su propio tiempo de trabajo); «Igual» nunca lo copia. Se guarda como `implante:true` en el personaje de `mm.production.plan.v1` (v:2); ausente = sin implante.
+- **Repetir lote ×N (FB-REP-01):** campo «Repetir lote ×» (1–99) bajo la cifra de Fuel Blocks. Multiplica por N materiales, bloques, runs, volumen, EIV, instalación (calculada o manual: el importe manual es el de un lote), impuesto de estación y tiempo; los trabajos, la duración de cada trabajo y las tandas son los de un lote, y el stock del hangar se usa una sola vez. Se guarda como `repeat` en el nivel superior del plan solo si es mayor que 1.
+- **Inversión y ROI (FB-INV-01):** en Resultado, GANASTE = VENDES POR − INVERSIÓN (materiales + instalación con sus impuestos + transporte m³ × tarifa de Ajustes); lo que había en el hangar vale Jita menos el courier que no se pagó. Barras Inversión / Precio de venta y ROI = ganancia ÷ inversión.
+- **Temporizador (FB-JOBS-02):** la franja del lote pasa de Planeación a Resultado, bajo las cifras; con ×N dice «Lote k de N». `mm.production.jobs.v1` añade `repeat` opcional; los lotes iniciados sin él no cambian.
+- **UI (FB-UI-09):** «Igual» se pliega y se abre con el hueco (teclado y `aria-expanded`); la × sin caja; «Pagaste por unidad» / «Precio del lote» agrupan miles mientras se escribe (con dos decimales) solo cuando las comas las puso el propio campo: un `70,50` pegado o tecleado se conserva tal cual y se rechaza por ambiguo al confirmar. «Mi precio» sigue entero. En Pasos la opción recomendada pierde el relleno si se elige otra.
+
+| Ficha OQS | Valor |
+|---|---|
+| ID | FB-IMPL-01 · FB-REP-01 · FB-INV-01 · FB-JOBS-02 · FB-UI-09 |
+| Requisito | Implante por personaje, repetición del lote ×N con todo escalado salvo trabajos y hangar, ganancia sobre la inversión con ROI, franja del lote en Resultado y miles automáticos en los importes pagados |
+| Riesgo | Alto (economía y persistencia): cambia la ganancia de planes ya guardados (el envío manual de Materiales deja de contar en Resultado); campos nuevos opcionales y compatibles hacia atrás |
+| Aceptación observable | Implante ×0,96 en su personaje; ×3 triplica bloques, materiales, instalación (también la manual) y duración; 150 queda en 99; recargar conserva implante y ×N; «Lote 1 de 3»; `70,50` no se guarda como 7.050 y `1234567.5` se muestra `1,234,567.5` y se guarda; sin texto cortado a 630/1024/1440, ES/EN, Light/Dark |
+| Prueba | `tests/production-groups.test.cjs`, `tests/production-result.test.cjs`, `tests/production-jobs.test.cjs`, `test_implant_repeat_and_fold` y `test_result_first_click_after_commit` de `tests/browser_production205.py` |
+| Revisor | Codex, una ronda (REVISION-1-1 de la cadena de agentes) |
+
+**Evidencia de gates del commit revisado `bbb3fb7`** (copia LF, script de la cadena): T-build OK (validación del sitio generado), T-syntax OK, T-node 474/474, T-py 33 OK (1 omitida), T-mining PASS, Chromium 263 OK (4 omitidas). Sin capturas adjuntas en esta entrega.
+
+**Revisión independiente:** Codex encontró 3 P1 y 2 P2. El arreglo final corrige los 3 P1 con su prueba previa: la instalación manual también se multiplica por ×N, el agrupado de miles ya no convierte un `70,50` ambiguo en 7.050, y este registro. Los P2 («Instala los trabajos» no dice cuántas veces repetir el reparto; `repeat` sin validar en lotes v:1) constan en [INTEGRATION_PENDING.md](INTEGRATION_PENDING.md). Por orden de la cadena no hay segunda revisión; los gates del arreglo los ejecuta la cadena al registrarlo.
+
+**Limitaciones:** ESI/SSO real no probado extremo a extremo; sin cambios de scopes ni llamadas ESI.
+
+**Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE (sin Fiko, Actions ni HTTPS).

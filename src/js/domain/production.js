@@ -121,7 +121,9 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  rows.forEach(r=>{r.shipping=allocation.rows.find(x=>x.typeId===r.id).shippingCents/100;
   r.landed=r.cost==null?null:r.cost+r.shipping;r.shippingUnit=r.units>0?r.shipping/r.units:null;});
  // EIV uses the BASE recipe; the fee is rounded up per job and summed over each group's jobs.
- const install=p.install??(eivComplete&&p.index!=null?per.reduce((a,g)=>a+Math.ceil(g.eiv*(p.index/100*facility[2]+(p.facilityTax+p.sccTax+p.alphaTax+p.regionTax)/100))*g.jobs,0)*repeat:null);
+ // REVISION-1-1: the manual or calculated fee is one batch's; ×N pays it N times.
+ const batchInstall=p.install??(eivComplete&&p.index!=null?per.reduce((a,g)=>a+Math.ceil(g.eiv*(p.index/100*facility[2]+(p.facilityTax+p.sccTax+p.alphaTax+p.regionTax)/100))*g.jobs,0):null);
+ const install=batchInstall==null?null:batchInstall*repeat;
  // The facility (station) tax alone: per batch and the average per job.
  const stationTax=eivComplete?per.reduce((a,g)=>a+g.eiv*p.facilityTax/100*g.jobs,0)*repeat:null;
  const expenses=priceComplete&&install!=null?purchases+p.shipping+p.outbound+install:null;

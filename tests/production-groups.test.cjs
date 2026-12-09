@@ -246,3 +246,11 @@ test('the plan stores the implant and the repeat only when they are set; reading
   assert.equal(d.readProductionRepeat(raw),1,String(raw));
  assert.equal(d.readProductionRepeat(JSON.stringify({v:2,chars:[{jobs:1,runs:1,me:0,te:0}],repeat:99})),99);
 });
+// REVISION-1-1 P1: a manual installation is the fee of one batch; ×N pays it N times like the calculated one.
+test('repeat ×3 also multiplies a manual installation, and the cash cost and profit follow it',()=>{
+ const p={...base(),install:100},gs=[{jobs:10,runs:200,me:10,te:20}];
+ const one=run({...p,groups:gs}),three=run({...p,groups:gs,repeat:3});
+ assert.equal(one.install,100);assert.equal(three.install,300);
+ assert.equal(three.expenses,three.purchases+p.shipping+p.outbound+300);
+ assert.equal(run({...p,install:0,groups:gs,repeat:3}).install,0);
+});
