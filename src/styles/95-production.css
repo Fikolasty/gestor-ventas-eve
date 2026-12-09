@@ -531,6 +531,14 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-step-done{border:1px solid var(--prod-blue);background:var(--prod-blue-bg);color:var(--txt)}
 #production .fp-step-done:disabled{opacity:.5;cursor:default}
 #production .fp-step-body{grid-column:1/-1;min-width:0;padding-top:12px;border-top:1px solid var(--line2)}
+/* Done steps open for consulting (read only): the title is a disclosure button with the section's thin chevron. */
+#production .fp-step[data-state=done]{cursor:pointer}
+#production .fp-step-toggle{display:inline-flex;align-items:center;gap:8px;max-width:100%;margin:0;padding:0;border:0;background:none;color:var(--txt);font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+#production .fp-step-toggle:hover{color:var(--prod-blue-text)}
+#production .fp-step-chevron{flex:none;width:9px;height:9px;margin:-3px 3px 0 0;border-right:2px solid var(--prod-blue-text);border-bottom:2px solid var(--prod-blue-text);transform:rotate(45deg);transition:transform .15s}
+#production .fp-step-toggle[aria-expanded=true] .fp-step-chevron{margin-top:3px;transform:rotate(225deg)}
+#production .fp-step-body[data-readonly] .fp-opt{cursor:default}
+#production .fp-step-body[data-readonly] .fp-opt-pick:disabled{opacity:1}
 #production .fp-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:12px}
 #production .fp-chip{padding:4px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--surface-panel,var(--surface-card));color:var(--txt);font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #production .fp-chip:hover{border-color:var(--prod-blue)}
@@ -560,7 +568,7 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-opt-cap{margin:0;color:var(--mut);font-size:11px;overflow-wrap:anywhere}
 #production .fp-steps-box .fp-opt-price{font-size:inherit;font-weight:700;color:var(--txt)}
 #production .fp-steps-box .fp-opt-input{display:inline-block;width:170px;font-size:13px}
-#production .fp-steps-sum{margin-top:16px;padding:14px;border:1px solid var(--prod-blue);border-radius:12px;background:var(--surface-card)}
+#production .fp-steps-sum{margin:0 0 16px;padding:14px;border:1px solid var(--prod-blue);border-radius:12px;background:var(--surface-card)}
 #production .fp-steps-sum>.fp-k{color:var(--prod-blue-text)}
 #production .fp-steps-sum-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
 #production .fp-steps-sum-row>div{min-width:0;padding:12px;border:1px solid var(--line2);border-radius:10px}
@@ -573,7 +581,7 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-steps-fig.fp-neg{color:var(--loss)}
 #production .fp-steps-banner{padding:10px;border:1px solid var(--prod-blue);border-radius:8px;background:var(--prod-blue-bg);font-weight:650}
 #production .fp-steps-banner[data-tone=loss]{border-color:var(--loss);background:transparent;color:var(--loss)}
-#production .fp-steps-foot{margin-top:10px;font-size:12px}
+#production .fp-steps-foot{margin:10px 0 16px;font-size:12px}
 html.light #production .fp-step-done,html.light #production .fp-steps-banner,html.light #production .fp-opt[data-chosen],html.light #production .fp-steps-confirm [data-check-reset-yes]{background:color-mix(in srgb,var(--prod-blue) 14%,var(--surface-card))}
 html.light #production .fp-opt[data-recommended]:not([data-chosen]){background:color-mix(in srgb,var(--prod-blue) 7%,var(--surface-card))}
 html.light #production .fp-steps-banner[data-tone=loss]{background:transparent}

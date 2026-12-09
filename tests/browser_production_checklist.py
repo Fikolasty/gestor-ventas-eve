@@ -134,4 +134,82 @@ class ProductionChecklistTests(unittest.TestCase):
   b.wait_for_function('()=>document.querySelector("[data-check-mode=profit]")?.getAttribute("aria-pressed")==="true"',timeout=WAIT)
   self.assertEqual(self.stored(b,4247)['done'],{})
   self.assertEqual(b.locator('[data-step="pi"]').get_attribute('data-state'),'current')
+ def done(self,step):
+  self.p.locator(f'[data-check-done="{step}"]').click()
+  self.p.wait_for_function('s=>!!document.querySelector(`[data-step=${s}][data-state=done]`)',arg=step,timeout=WAIT)
+ def test_with_your_plan_card_comes_before_the_controls(self):
+  info=self.p.evaluate(ORDER_JS)
+  self.assertEqual(info,{'sums':1,'foot':1,'sumFirst':True,'footAfterSum':True,'footFirst':True,'progressFirst':True})
+ def test_done_steps_open_read_only_and_not_saved(self):
+  self.done('pi')
+  toggle=self.p.locator('[data-check-open="pi"]')
+  self.assertEqual(toggle.get_attribute('aria-expanded'),'false')
+  self.assertEqual(self.p.locator('#fp-step-body-pi').count(),0)
+  stored=self.p.evaluate('k=>localStorage.getItem(k)',KEY);keys=self.p.evaluate('()=>Object.keys(localStorage).sort()')
+  # A click on the row opens the body, read only: the chosen option, no editable price, nothing that changes the plan.
+  self.p.locator('[data-step="pi"] .fp-step-n').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-check-open=pi]")?.getAttribute("aria-expanded")==="true"',timeout=WAIT)
+  body=self.p.locator('#fp-step-body-pi');self.assertTrue(body.is_visible())
+  self.assertGreaterEqual(body.locator('.fp-what').count(),1);self.assertGreaterEqual(body.locator('.fp-chip').count(),1)
+  chosen=body.locator('.fp-opt[data-chosen]');self.assertEqual(chosen.count(),1)
+  self.assertEqual(chosen.get_attribute('data-opt'),self.stored(self.p,4247)['done']['pi'])
+  self.assertEqual((body.locator('[data-check-price]').count(),body.locator('[data-check-done]').count()),(0,0))
+  self.assertTrue(body.locator('[data-check-pick]').evaluate_all('l=>l.length>0&&l.every(e=>e.disabled)'))
+  body.locator('.fp-opt-price').first.dblclick()
+  self.assertEqual(body.locator('input.fp-opt-input').count(),0)
+  # Keyboard: Enter closes, Space opens; the focus stays on the toggle.
+  toggle.focus();self.p.keyboard.press('Enter')
+  self.p.wait_for_function('()=>document.querySelector("[data-check-open=pi]")?.getAttribute("aria-expanded")==="false"',timeout=WAIT)
+  self.assertTrue(self.p.evaluate('()=>document.activeElement?.matches("[data-check-open=pi]")'))
+  self.p.keyboard.press('Space')
+  self.p.wait_for_function('()=>document.querySelector("[data-check-open=pi]")?.getAttribute("aria-expanded")==="true"',timeout=WAIT)
+  # Several at once; «Deshacer» only on the last done step.
+  self.done('ice')
+  self.p.locator('[data-check-open="ice"]').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-check-open=ice]")?.getAttribute("aria-expanded")==="true"',timeout=WAIT)
+  self.assertEqual(self.p.locator('[data-check-open][aria-expanded=true]').count(),2)
+  self.assertEqual(self.p.locator('[data-check-undo]').evaluate_all('l=>l.map(e=>e.dataset.checkUndo)'),['ice'])
+  # Never saved: the stored plan only changed by the ice step; opening and closing adds nothing, and a reload closes all.
+  after_done=self.p.evaluate('k=>localStorage.getItem(k)',KEY)
+  self.p.locator('[data-check-open="ice"]').click();self.p.locator('[data-check-open="ice"]').click()
+  self.assertEqual(self.p.evaluate('k=>localStorage.getItem(k)',KEY),after_done)
+  self.assertEqual(self.p.evaluate('()=>Object.keys(localStorage).sort()'),keys)
+  self.assertNotEqual(stored,after_done)
+  self.p.reload(wait_until='domcontentloaded');self.prepare(self.p)
+  self.p.wait_for_function('()=>!!document.querySelector("[data-step=pi][data-state=done]")',timeout=WAIT)
+  self.assertEqual(self.p.locator('[data-check-open][aria-expanded=true]').count(),0)
+  self.assertEqual(self.p.locator('#fp-steps [id^=fp-step-body-]').count(),0)
+ def test_done_steps_without_options_and_undo_or_reset_close_them(self):
+  for step in ['pi','ice','ozone','haul']:self.done(step)
+  self.p.locator('[data-check-open="haul"]').click()
+  self.p.wait_for_function('()=>!!document.querySelector("#fp-step-body-haul")',timeout=WAIT)
+  self.assertEqual(self.p.locator('#fp-step-body-haul .fp-step-desc').count(),1)
+  self.assertIn(self.p.evaluate('tx("production.checkReadOnly")'),self.p.locator('#fp-step-body-haul').inner_text())
+  self.p.locator('[data-check-undo="haul"]').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=haul]")?.dataset.state==="current"',timeout=WAIT)
+  self.done('haul')
+  self.assertEqual(self.p.locator('[data-check-open="haul"]').get_attribute('aria-expanded'),'false')
+  self.p.locator('[data-check-open="pi"]').click()
+  self.p.locator('[data-check-reset]').click();self.p.locator('[data-check-reset-yes]').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=pi]")?.dataset.state==="current"',timeout=WAIT)
+  self.done('pi')
+  self.assertEqual(self.p.locator('[data-check-open="pi"]').get_attribute('aria-expanded'),'false')
+ def test_done_steps_and_with_your_plan_fit_every_width_language_and_theme(self):
+  self.done('pi');self.p.locator('[data-check-open="pi"]').click()
+  self.p.wait_for_function('()=>!!document.querySelector("#fp-step-body-pi")',timeout=WAIT)
+  for lang in ['es','en']:
+   self.p.evaluate('x=>setLang(x)',lang)
+   for width in [1440,630]:
+    self.p.set_viewport_size({'width':width,'height':1100})
+    for light in [False,True]:
+     self.p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+     info=self.p.evaluate(CUT_JS)
+     self.assertEqual(info,{'cut':[],'page':True},(lang,width,light))
+ORDER_JS="""()=>{const l=document.querySelector('#fp-steps .fp-steps'),q=s=>l.querySelectorAll(s);
+ const before=(a,b)=>!!(l.querySelector(a).compareDocumentPosition(l.querySelector(b))&Node.DOCUMENT_POSITION_FOLLOWING);
+ return {sums:q('.fp-steps-sum').length,foot:q('.fp-steps-foot').length,sumFirst:before('.fp-steps-sum','.fp-steps-controls'),footAfterSum:before('.fp-steps-sum','.fp-steps-foot'),footFirst:before('.fp-steps-foot','.fp-steps-controls'),
+  progressFirst:before('.fp-steps-progress','.fp-steps-sum')};}"""
+# Done steps stay inside the card at the narrowest widths and in both languages and themes (criterion of FIT_JS: nothing cut).
+CUT_JS="""()=>{const cut=[...document.querySelectorAll('#fp-steps .fp-steps-sum *,#fp-steps .fp-step-toggle,#fp-steps .fp-step-toggle *')].filter(e=>e.getClientRects().length&&e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>e.tagName+'.'+e.className);
+ return {cut,page:document.documentElement.scrollWidth<=innerWidth+1};}"""
 if __name__=='__main__':unittest.main()

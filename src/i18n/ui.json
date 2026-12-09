@@ -6084,6 +6084,14 @@
     "es": "Deshacer",
     "en": "Undo"
   },
+  "production.checkDoneChoice": {
+    "es": "Elegida",
+    "en": "Chosen"
+  },
+  "production.checkReadOnly": {
+    "es": "Paso hecho: solo consulta.",
+    "en": "Done step: view only."
+  },
   "production.checkPicked": {
     "es": "Elegiste: {choice}",
     "en": "You chose: {choice}"

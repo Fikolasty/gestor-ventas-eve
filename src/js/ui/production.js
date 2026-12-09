@@ -441,8 +441,10 @@ const ProductionUI=(()=>{
   const blockPrice=price==='jita'?(quote?.topSell>0?quote.topSell:null):price==='mine'?result.mine??null:null;
   const cards=valid?m.rows.filter(row=>row.required>0).map(row=>{
    const saved=result.materials[row.id]??{},origin=saved.origin??'order',auto=resultAutoPrice(origin,row,C.broker);
+   // «Otro jugador» with everything already in stock: the typed lot is what you had (otherwise it was ignored).
+   const lot=origin==='player'&&row.missing===0&&Number.isFinite(saved.paid);
    const cost=stockUncertain(row.id)&&row.missing>0?{total:null,unit:null,paid:null}:
-    resultMaterialCost({needed:row.required,had:row.used,bought:row.missing,instant:row.sell,origin,paid:saved.paid,auto});
+    resultMaterialCost({needed:row.required,had:lot?0:row.used,bought:lot?row.required:row.missing,instant:row.sell,origin,paid:saved.paid,auto});
    // Verified only when the authorized ESI inventory supplied the quantity and the purchase was not declared.
    return {row,origin,paid:saved.paid,auto,cost,verified:!!inventory&&!inventoryOverrides.has(row.id)&&!stockUncertain(row.id)&&origin!=='player'};
   }):[];
@@ -470,7 +472,7 @@ const ProductionUI=(()=>{
     <span class="fp-paid-label">${typeIconHtml(row.id)}<span class="fp-paid-name">${escape(row.name)}<span class="fp-check" role="img" data-verified="${c.verified}" title="${mark}" aria-label="${mark}">${c.verified?'✔':''}</span></span></span>
     <p class="fp-paid-uses">${t('resultUses',{n:num(row.required)})}</p><p class="fp-paid-had">${t('resultHadBought',{had:num(row.used),bought:num(row.missing)})}</p>
     <div class="fp-seg fp-seg-small" role="group" aria-label="${t('resultOrigin')} · ${escape(row.name)}">${[['order','resultOriginOrder'],['direct','resultOriginDirect'],['player','resultOriginPlayer']].map(([v,k])=>seg('data-paid-origin',v,t(k),origin===v)).join('')}</div>
-    <label class="fp-paid-field"><span>${label}</span><span class="fp-isk-input"><input data-paid-amount="${row.id}" data-isk type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${formatIskInput(c.paid)}" placeholder="${c.auto==null?'—':formatIskInput(c.auto)}" aria-label="${label} · ${escape(row.name)}" ${row.missing>0?'':'disabled'}><span aria-hidden="true">ISK</span></span></label>
+    <label class="fp-paid-field"><span>${label}</span><span class="fp-isk-input"><input data-paid-amount="${row.id}" data-isk type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${formatIskInput(c.paid)}" placeholder="${c.auto==null?'—':formatIskInput(c.auto)}" aria-label="${label} · ${escape(row.name)}" ${row.missing>0||lot?'':'disabled'}><span aria-hidden="true">ISK</span></span></label>
     <div class="fp-paid-figs"><div data-paid="unit"><span class="fp-k">${t('resultRealUnit')}</span><span class="fp-v">${fig(cost.unit,{blue:true,cents:true})}</span></div><div data-paid="total"><span class="fp-k">${t('resultTotal')}</span><span class="fp-v">${fig(cost.total)}</span></div></div>
    </article>`;
   };
@@ -489,6 +491,10 @@ const ProductionUI=(()=>{
     <strong class="fp-earn-v" data-result="profit">${fig(e.profit,{blue:true,unit:true})}</strong>
     <dl class="fp-earn-row"><div data-result="spent"><dt>${t('resultSpent')}</dt><dd>${fig(e.spent)}</dd></div><div data-result="revenue"><dt>${t('resultSellFor')}</dt><dd>${fig(e.revenue)}</dd></div>
      <div data-result="time"><dt>${t('resultTotalTime')}</dt><dd>${r.valid?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div><div data-result="perHour"><dt>${t('resultPerHour')}</dt><dd>${fig(e.perHour,{blue:true})}</dd></div></dl></section>
+   <section class="panel fp-verdict" aria-labelledby="fp-verdict-heading"><h3 class="fp-panel-title" id="fp-verdict-heading">${t('resultWorthHeading')}</h3>
+    <p class="fp-summary-sub">${t('resultWorthSub')}</p>
+    <div class="fp-verdict-options">${option('make',t('resultMake'),e.profit,t('resultIskProfit'))}${option('materials',t('resultSellMaterials'),r.sell.instant.profit,t('resultIskProfit')+' · '+t('resultInstant'),`<p class="fp-verdict-order">${t('resultWithOrder',{amount:signed(r.sell.order.profit)})}</p>`)}</div>
+    <div class="fp-verdict-banner" data-tone="${v.tone}" role="status"><strong>${banner[0]}</strong><p>${banner[1]}</p></div></section>
    <section class="panel fp-sell" aria-labelledby="fp-sell-heading"><h3 class="fp-panel-title" id="fp-sell-heading">${t('resultWhereHeading')}</h3>
     <div class="fp-sell-groups"><div class="fp-sell-group"><span class="fp-k" id="fp-where-label">${t('resultWhere')}</span><div class="fp-seg" role="group" aria-labelledby="fp-where-label">${(jitaOnly?[]:[['system',place]]).concat([['jita','Jita']]).map(([value,label])=>seg('data-result-where',value,label,r.where===value)).join('')}</div></div>
      <div class="fp-sell-group"><span class="fp-k" id="fp-price-label">${t('resultAtPrice')}</span><div class="fp-seg" role="group" aria-labelledby="fp-price-label">${[['jita','Jita'],...(jitaOnly?[]:[['system',place]]),['mine',t('resultMyPrice')]].map(([value,label])=>seg('data-result-price',value,label,r.price===value)).join('')}</div></div>
@@ -498,10 +504,6 @@ const ProductionUI=(()=>{
     <p class="fp-summary-sub">${t('resultPaidSub',{n:verified,total:m.fuel?.materials.length??9})}</p>
     ${r.cards.length?`<div class="fp-paid-grid">${r.cards.map(card).join('')}</div>`:`<p class="fp-validation">${reason}</p>`}
     <dl class="fp-paid-totals"><div data-paid-total="materials"><dt>${t('resultMaterialsTotal')}</dt><dd>${fig(r.materials)}</dd></div><div data-paid-total="install"><dt>${t('resultInstallTotal')}</dt><dd>${fig(r.install)}${retry}</dd></div><div data-paid-total="transport"><dt>${t('resultTransportTotal')}</dt><dd>${fig(e.shipping)}</dd></div></dl></section>
-   <section class="panel fp-verdict" aria-labelledby="fp-verdict-heading"><h3 class="fp-panel-title" id="fp-verdict-heading">${t('resultWorthHeading')}</h3>
-    <p class="fp-summary-sub">${t('resultWorthSub')}</p>
-    <div class="fp-verdict-options">${option('make',t('resultMake'),e.profit,t('resultIskProfit'))}${option('materials',t('resultSellMaterials'),r.sell.instant.profit,t('resultIskProfit')+' · '+t('resultInstant'),`<p class="fp-verdict-order">${t('resultWithOrder',{amount:signed(r.sell.order.profit)})}</p>`)}</div>
-    <div class="fp-verdict-banner" data-tone="${v.tone}" role="status"><strong>${banner[0]}</strong><p>${banner[1]}</p></div></section>
   </div>`;
  }
 
@@ -510,12 +512,12 @@ const ProductionUI=(()=>{
  // The key holds one plan per Fuel Block: check is always the plan of state.fuel, read from storage.
  // checkRaw is the last stored text this tab knows; after a refused write it is the copy kept in memory.
  let check=checklistDefaults(),checkRaw=null,checkFuel=null,checkSaved=true;
- const checkUi={confirm:false,editing:null};
+ const checkUi={confirm:false,editing:null,open:new Set()};
  const checkStored=()=>{try{return localStorage.getItem(PRODUCTION_CHECKLIST_KEY);}catch(e){}};
  function syncCheck(){
   const stored=checkSaved?checkStored():undefined;if(stored!==undefined)checkRaw=stored;
   // Another recipe: its own plan, with nothing half-edited carried over.
-  if(checkFuel!==state.fuel){checkUi.confirm=false;checkUi.editing=null;}
+  if(checkFuel!==state.fuel){checkUi.confirm=false;checkUi.editing=null;checkUi.open.clear();}
   check=readProductionChecklist(checkRaw,state.fuel);checkFuel=state.fuel;
  }
  // Every change is applied to the plan as stored now (another tab may have changed it), never to the copy on screen.
@@ -574,10 +576,10 @@ const ProductionUI=(()=>{
    return `<input class="fp-opt-input" data-check-input="${id}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="${t('checkYourPrice')} · ${escape(step==='bp'?t('stepsBpTitle'):optionLabel(step,key))}" value="${Number.isFinite(value)?num(value):escape(checkUi.editing.start??'')}">`;}
   return `<span class="fp-opt-price"${editable?` tabindex="0" data-check-price="${id}" title="${t('checkPriceHint')}"`:''}>${text}</span>`;
  }
- function optionCard(c,step,o){
-  const {rec}=c,recommended=rec.recommended[step.id]===o.key,chosen=rec.chosen[step.id]===o.key,own=chosen&&!recommended&&Object.hasOwn(check.over,step.id);
-  const editable=o.key!=='make',noIce=o.key==='make'&&step.id==='ice'&&!c.helium;
-  const pickable=o.available,tag=recommended?t('checkRecommended'):own?t('checkChosen'):o.custom?t('checkYourPriceTag'):'';
+ function optionCard(c,step,o,readonly=false){
+  const {rec}=c,recommended=!readonly&&rec.recommended[step.id]===o.key,chosen=(readonly?check.done[step.id]:rec.chosen[step.id])===o.key,own=chosen&&!recommended&&Object.hasOwn(check.over,step.id);
+  const editable=o.key!=='make'&&!readonly,noIce=o.key==='make'&&step.id==='ice'&&!c.helium;
+  const pickable=o.available&&!readonly,tag=readonly?chosen?t('checkDoneChoice'):'':recommended?t('checkRecommended'):own?t('checkChosen'):o.custom?t('checkYourPriceTag'):'';
   const caption=noIce?t('checkNoIce'):o.key==='make'?t(step.id==='pi'?'checkCapMakePi':'checkCapMakeIce'):
    o.custom?(o.courier>0?t('checkCapCustomCourier',{amount:shortIsk(o.courier)}):t('checkCapCustom')):
    o.key==='local'?t('checkCapLocal'):!o.available?t('checkCapNoPrice'):o.key==='contract'?t('checkCapContract'):t('checkCapCourier',{amount:shortIsk(o.courier)});
@@ -586,7 +588,7 @@ const ProductionUI=(()=>{
    <p class="fp-opt-tag">${tag}</p>
    <button type="button" class="fp-opt-pick" data-check-pick="${priceKey(step.id,o.key)}" aria-pressed="${chosen}" ${pickable?'':'disabled'}>${escape(optionLabel(step.id,o.key))}</button>
    ${priceSlot(step.id,o.key,text,editable)}
-   <p class="fp-opt-cap">${caption}</p>${o.custom&&tag!==t('checkYourPriceTag')?`<p class="fp-opt-tag fp-opt-tag-low">${t('checkYourPriceTag')}</p>`:''}
+   <p class="fp-opt-cap">${caption}</p>${!readonly&&o.custom&&tag!==t('checkYourPriceTag')?`<p class="fp-opt-tag fp-opt-tag-low">${t('checkYourPriceTag')}</p>`:''}
   </div>`;
  }
  const mineQty=n=>`<button type="button" class="fp-mine-qty" data-copy-digits="${n}">${num(n)}</button>`;
@@ -597,7 +599,7 @@ const ProductionUI=(()=>{
  // «QUÉ HACER» for the option shown as chosen in the current step: one sentence, no times.
  function whatToDo(c,step,key){
   const rows=c.rowsOf(step).filter(x=>x.qty>0),place=escape(systemName),pct=`<b>${cleanDecimal(c.pct,2)}%</b>`;
-  if(!key)return t('checkNoOption');
+  if(!key||(step.id==='ice'&&key==='make'&&!c.mine))return t('checkNoOption');
   if(key==='contract')return t('checkDoContract',{system:place});
   if(key==='order')return t('checkDoOrder',{system:place});
   if(key==='instant')return t('checkDoInstant',{system:place});
@@ -626,22 +628,23 @@ const ProductionUI=(()=>{
   }
   return {volume,courier};
  }
- function stepBody(c,id,current){
-  const step=c.steps.find(s=>s.id===id);
+ // readonly: a done step opened for consulting. It shows the saved choice (check.done) and the current plan data, nothing editable.
+ function stepBody(c,id,current,readonly=false){
+  const step=c.steps.find(s=>s.id===id),attrs=readonly?` id="fp-step-body-${id}" data-readonly`:'',note=readonly?`<p class="fp-note">${t('checkReadOnly')}</p>`:'';
   if(step){
-   const rows=c.rowsOf(step).filter(x=>x.qty>0),key=c.rec.chosen[id];
-   if(!current)return '';
-   if(c.rowsOf(step).some(x=>x.qty==null))return `<div class="fp-step-body"><p class="fp-what" data-check-pending>${t('checkStockPending')}</p>
-    <button type="button" class="ghost small fp-step-esi" data-tab="materials">${t('stepsStockEsi')}</button></div>`;
-   if(!rows.length)return `<div class="fp-step-body"><p class="fp-what">${t('checkHaveAll')}</p></div>`;
+   const rows=c.rowsOf(step).filter(x=>x.qty>0),key=readonly?check.done[id]:c.rec.chosen[id];
+   if(!current&&!readonly)return '';
+   if(c.rowsOf(step).some(x=>x.qty==null))return `<div class="fp-step-body"${attrs}><p class="fp-what" data-check-pending>${t('checkStockPending')}</p>
+    ${readonly?'':`<button type="button" class="ghost small fp-step-esi" data-tab="materials">${t('stepsStockEsi')}</button>`}${note}</div>`;
+   if(!rows.length)return `<div class="fp-step-body"${attrs}><p class="fp-what">${t('checkHaveAll')}</p>${note}</div>`;
    const chips=rows.map(x=>`<button type="button" class="fp-chip" data-chip="${x.id}" data-copy-text="${escape(x.name+' '+x.qty)}">${escape(x.name)} · ${num(x.qty)}</button>`).join('')+
     `<button type="button" class="fp-chip fp-chip-all" data-chip="all" data-copy-text="${escape(rows.map(x=>x.name+' '+x.qty).join('\n'))}">${t('checkCopyAll')}</button>`;
-   return `<div class="fp-step-body"><div class="fp-chips">${chips}</div>
+   return `<div class="fp-step-body"${attrs}><div class="fp-chips">${chips}</div>
     <div class="fp-what"><p class="fp-k">${t('checkWhatToDo')}</p><p>${whatToDo(c,step,key)}</p></div>
-    <div class="fp-opts">${c.optionsOf(step).map(o=>optionCard(c,step,o)).join('')}</div>
-    <p class="fp-note">${t('checkPriceNote')}</p></div>`;
+    <div class="fp-opts">${c.optionsOf(step).map(o=>optionCard(c,step,o,readonly)).join('')}</div>
+    ${readonly?note:`<p class="fp-note">${t('checkPriceNote')}</p>`}</div>`;
   }
-  return '';
+  return readonly?`<div class="fp-step-body"${attrs}><p class="fp-step-desc">${stepText(c,id)}</p>${note}</div>`:'';
  }
  function stepText(c,id){
   const place=escape(systemName);
@@ -656,7 +659,7 @@ const ProductionUI=(()=>{
   const last=CHECKLIST_STEPS.filter(s=>Object.hasOwn(check.done,s)).at(-1)===id,buy=CHECKLIST_BUY_STEPS.includes(id);
   const status=done?'done':current?'current':'locked',titleKey=CHECK_STEP_KEYS[id][0];
   const title=t(titleKey,{system:escape(systemName),n:num(state.jobs)});
-  const step=c.steps.find(s=>s.id===id);
+  const step=c.steps.find(s=>s.id===id),open=done&&checkUi.open.has(id);
   const picked=key=>{const o=step&&c.optionsOf(step).find(x=>x.key===key);return key?`${escape(optionLabel(id,key))} · ${o?.available?shortIsk(o.total):'—'}`:'—';};
   const nothing=step&&!c.rowsOf(step).some(x=>x.qty==null||x.qty>0);
   let line='';
@@ -669,9 +672,9 @@ const ProductionUI=(()=>{
    `<button type="button" class="ghost" disabled>${t('checkLocked')}</button>`;
   return `<li class="fp-step" data-step="${id}" data-state="${status}">
    <span class="fp-step-n" aria-hidden="true">${done?'✔':index+1}</span>
-   <div class="fp-step-head"><p class="fp-step-tag">${t(done?'checkTagDone':current?'checkTagCurrent':'checkTagLocked')}</p><h4>${title}</h4>${desc}${line}${extra}</div>
+   <div class="fp-step-head"><p class="fp-step-tag">${t(done?'checkTagDone':current?'checkTagCurrent':'checkTagLocked')}</p><h4>${done?`<button type="button" class="fp-step-toggle" data-check-open="${id}" aria-expanded="${open}" aria-controls="fp-step-body-${id}">${title}<span class="fp-step-chevron" aria-hidden="true"></span></button>`:title}</h4>${desc}${line}${extra}</div>
    <div class="fp-step-action">${action}</div>
-   ${stepBody(c,id,current)}
+   ${done?open?stepBody(c,id,false,true):'':stepBody(c,id,current)}
   </li>`;
  }
  function renderSteps(m){
@@ -690,18 +693,18 @@ const ProductionUI=(()=>{
    <div class="fp-steps-top"><span class="fp-steps-saved" role="status">${checkSaved?t('checkSaved'):''}</span>${reset}</div>
    <h3 class="fp-panel-title fp-steps-title">${t('stepsHeading')}</h3><p class="fp-steps-sub">${t('stepsSub')}</p>
    <div class="fp-steps-progress"><span class="fp-steps-bar" role="progressbar" aria-valuemin="0" aria-valuemax="7" aria-valuenow="${count}" aria-label="${t('stepsProgress',{k,n:7})}"><span style="width:${(count/7*100).toFixed(2)}%"></span></span><span>${t(count===7?'stepsAllDone':'stepsProgress',{k,n:7})}</span></div>
-   <div class="fp-steps-controls">
-    <div class="fp-steps-box"><p class="fp-k" id="fp-steps-mode">${t('stepsModeHeading')}</p><div class="fp-seg" role="group" aria-labelledby="fp-steps-mode">${seg('profit',t('stepsModeProfit'))}${seg('fast',t('stepsModeFast'))}</div><p class="fp-note">${t(check.mode==='fast'?'stepsModeFastHelp':'stepsModeProfitHelp')}</p></div>
-    <div class="fp-steps-box"><p class="fp-k">${t('stepsBpTitle')}</p><label class="fp-steps-bp"><input type="checkbox" data-check-bp ${check.includeBp?'checked':''}>${t('stepsBpInclude')}</label>
-     <p class="fp-note">${t('stepsBpHelp',{price:priceSlot('bp','bp',bpText,true)})}</p></div>
-   </div>
-   ${c.valid?`<ol class="fp-steps-list">${CHECKLIST_STEPS.map((id,i)=>renderStep(c,id,i)).join('')}</ol>`:`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t('validation')}</p>`}
    <section class="fp-steps-sum" aria-labelledby="fp-steps-sum"><p class="fp-k" id="fp-steps-sum">${t('stepsSumHeading')}</p>
     <dl class="fp-steps-sum-row"><div data-check-sum="cost"><dt>${t('stepsSumCost')}</dt><dd>${fig(rec.cost)}</dd><dd class="fp-note">${t('stepsSumCostNote')}</dd></div>
      <div data-check-sum="time"><dt>${t('stepsSumTime')}</dt><dd><strong class="fp-steps-fig fp-blue">${c.valid?formatDuration(m.seconds):'—'}</strong></dd><dd class="fp-note">${t('stepsSumTimeNote')}</dd></div>
      <div data-check-sum="profit"><dt>${t('stepsSumProfit')}</dt><dd>${fig(rec.profit,neg?' fp-neg':' fp-blue')}</dd><dd class="fp-note">${t('stepsSumProfitNote')}</dd></div></dl>
     <div class="fp-steps-banner" data-tone="${banner[0]}" role="status">${banner[1]}</div></section>
    <p class="fp-note fp-steps-foot">${t('stepsFoot',{rate:num(courierM3())})}</p>
+   <div class="fp-steps-controls">
+    <div class="fp-steps-box"><p class="fp-k" id="fp-steps-mode">${t('stepsModeHeading')}</p><div class="fp-seg" role="group" aria-labelledby="fp-steps-mode">${seg('profit',t('stepsModeProfit'))}${seg('fast',t('stepsModeFast'))}</div><p class="fp-note">${t(check.mode==='fast'?'stepsModeFastHelp':'stepsModeProfitHelp')}</p></div>
+    <div class="fp-steps-box"><p class="fp-k">${t('stepsBpTitle')}</p><label class="fp-steps-bp"><input type="checkbox" data-check-bp ${check.includeBp?'checked':''}>${t('stepsBpInclude')}</label>
+     <p class="fp-note">${t('stepsBpHelp',{price:priceSlot('bp','bp',bpText,true)})}</p></div>
+   </div>
+   ${c.valid?`<ol class="fp-steps-list">${CHECKLIST_STEPS.map((id,i)=>renderStep(c,id,i)).join('')}</ol>`:`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t('validation')}</p>`}
   </section></section>`;
  }
 
@@ -1076,6 +1079,11 @@ const ProductionUI=(()=>{
   saveResult();renderAfterFocus();
  });
  // FB-CHECKLIST-01 controls. Every choice is saved at once; the focus returns to the same control after the repaint.
+ // A done step opens and closes for consulting: a Set in memory, never stored. The focus returns to its toggle after the repaint.
+ function checkToggleOpen(id){
+  if(checkUi.open.has(id))checkUi.open.delete(id);else checkUi.open.add(id);
+  render();root.querySelector(`[data-check-open="${id}"]`)?.focus({preventScroll:true});
+ }
  function checkCommit(op,selector){checkApply(op);render();if(selector)root.querySelector(selector)?.focus({preventScroll:true});}
  // Picking the recommended option is not an own choice: only a different one is kept in over. Runs inside checkApply.
  function checkPick(plan,step,key){
@@ -1146,15 +1154,18 @@ const ProductionUI=(()=>{
   if(at('[data-check-reset-no]')){checkUi.confirm=false;render();root.querySelector('[data-check-reset]')?.focus({preventScroll:true});return;}
   if(at('[data-check-reset-yes]')){
    // Only this recipe's plan is removed (the key goes once no plan is left): plan.v1 and result.v1 stay.
-   checkApply(()=>null);checkUi.confirm=false;checkUi.editing=null;render();
+   checkApply(()=>null);checkUi.confirm=false;checkUi.editing=null;checkUi.open.clear();render();
    root.querySelector('[data-check-reset]')?.focus({preventScroll:true});return;
   }
+  if((el=at('[data-check-open]'))){checkToggleOpen(el.dataset.checkOpen);return;}
+  // The whole row of a done step toggles it, except its body, «Deshacer» and any other link or button.
+  if((el=at('.fp-step[data-state=done]'))&&!at('.fp-step-body,a,button')){checkToggleOpen(el.dataset.step);return;}
   if((el=at('[data-check-done]'))){
-   const id=el.dataset.checkDone;
+   const id=el.dataset.checkDone;checkUi.open.delete(id);
    checkCommit(plan=>checklistDone(plan,id,checkModel(calculate()).rec.chosen[id]),'[data-check-undo]');return;
   }
   if((el=at('[data-check-undo]'))){
-   const id=el.dataset.checkUndo;
+   const id=el.dataset.checkUndo;checkUi.open.delete(id);
    checkCommit(plan=>checklistUndo(plan,id,checkModel(calculate()).rec.recommended[id]),`[data-check-done="${id}"]`);return;
   }
   if((el=at('[data-chip]'))){checkCopy(el,el.dataset.copyText);return;}

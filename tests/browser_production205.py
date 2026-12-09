@@ -265,6 +265,42 @@ class ProductionTests(unittest.TestCase):
   self.p.wait_for_function('()=>document.querySelector(".fp-verdict-banner")?.dataset.tone==="win"')
   self.assertEqual(self.p.locator('[data-option][data-best]').get_attribute('data-option'),'make')
   self.assertIn('fp-blue',self.p.locator('[data-result="profit"] .fp-fig').get_attribute('class'))
+ # «Otro jugador» with the whole stock already in the hangar (Compraste 0): the lot price must still be writable,
+ # saved and used; Jita order/direct keep their disabled field with the automatic price. «¿Valió la pena?» sits second.
+ def test_result_player_lot_with_full_stock(self):
+  self.show();self.fixture()
+  self.p.evaluate('()=>{const s=ProductionUI.state;s.owned[9848]=99999999;s.owned[9832]=1;ProductionUI.setTab("result")}')
+  self.p.wait_for_function('()=>!!document.querySelector("[data-paid-id=\'9848\']")',timeout=15000)
+  full,part='[data-paid-id="9848"]','[data-paid-id="9832"]'
+  unit=lambda card:self.p.locator(card+' [data-paid="unit"] [data-value]').get_attribute('data-value')
+  paid=lambda card:self.p.locator(card+' [data-paid-amount]')
+  # Regression: Jita order and direct stay disabled and show the automatic price as placeholder.
+  before={}
+  for origin in ['order','direct']:
+   self.p.locator(full+f' [data-paid-origin="{origin}"]').click()
+   self.p.wait_for_function('x=>document.querySelector(x[0])?.dataset.origin===x[1]',arg=[full,origin],timeout=15000)
+   self.assertFalse(paid(full).is_enabled(),origin)
+   before[origin]=(paid(full).get_attribute('placeholder'),unit(full))
+   self.assertNotEqual(before[origin][0],'—',origin)
+  self.assertEqual([before['order'][0],before['direct'][0]],['10.3','20'])
+  # The bug: with «Otro jugador» the field is enabled, the lot is saved and Costo real c/u follows it.
+  self.p.locator(full+' [data-paid-origin="player"]').click()
+  self.p.wait_for_function('x=>document.querySelector(x)?.dataset.origin==="player"',arg=full,timeout=15000)
+  self.assertTrue(paid(full).is_enabled())
+  paid(full).press_sequentially('5400000');paid(full).press('Tab')
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===5400000',arg=RESULT_KEY,timeout=15000)
+  self.assertEqual(json.loads(self.p.evaluate('k=>localStorage.getItem(k)',RESULT_KEY))['materials']['9848'],{'origin':'player','paid':5400000})
+  self.p.wait_for_function('x=>document.querySelector(x+\' [data-paid="unit"] [data-value]\')?.dataset.value==="2700"',arg=full,timeout=15000)
+  self.assertEqual(self.p.locator(full+' [data-paid="total"] [data-value]').get_attribute('data-value'),'5400000')
+  # Partial stock with Jita order: unchanged behaviour (price per unit, saved as order).
+  unit_before=unit(part)
+  paid(part).press_sequentially('12');paid(part).press('Tab')
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9832"]?.paid===12',arg=RESULT_KEY,timeout=15000)
+  self.assertEqual(json.loads(self.p.evaluate('k=>localStorage.getItem(k)',RESULT_KEY))['materials']['9832'],{'origin':'order','paid':12})
+  self.p.wait_for_function('x=>document.querySelector(x[0]+\' [data-paid="unit"] [data-value]\')?.dataset.value!==x[1]',arg=[part,unit_before],timeout=15000)
+  # Order of Result: GANASTE · ¿Valió la pena? · ¿Dónde y a qué precio vendes? · Lo que pagaste; a single verdict.
+  self.assertEqual(self.p.evaluate('()=>[...document.querySelectorAll(".fp-summary>section")].map(s=>s.classList[1])'),['fp-earn','fp-verdict','fp-sell','fp-paid'])
+  self.assertEqual(self.p.locator('#fp-result .fp-verdict').count(),1)
  # FB-RESULT-01 P1: confirming an amount or emptying «Mi precio» never swallows the first click nor drops the focus.
  def test_result_first_click_after_commit(self):
   self.show();self.fixture();self.set_pref('HY-RWO')
