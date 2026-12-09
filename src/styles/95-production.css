@@ -406,6 +406,8 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production .fp-char-fields .fp-implant{align-self:center;margin-top:18px}
 #production .fp-char-end{display:flex;align-items:center;gap:8px;justify-self:end;min-width:0}
 #production .fp-char-x{flex:none;width:var(--fp-char-x)}
+/* Alt: Trabajos + × are one indivisible group at the right edge of whichever line it lands on (same 8 px gap as Main's). */
+#production .fp-char-head .fp-char-end{flex:none;margin-left:auto}
 /* Not enough room beside the implant: Main's Trabajos takes its own line, still on the right. */
 @container fp-chars (max-width:579px){
  #production .fp-char-fields .fp-char-end{grid-column:1/-1}

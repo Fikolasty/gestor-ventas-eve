@@ -1572,7 +1572,7 @@ class ProductionJobsTests(unittest.TestCase):
        zone:!!document.querySelector('[data-char-row="0"] .fp-char-fields [data-char-field="jobs"]'),
        right:[0,1].map(i=>document.querySelector(`[data-char-field="jobs"][data-char="${i}"]`).closest('.fp-cf-box').getBoundingClientRect().right)})''')
      self.assertEqual((jobs['head'],jobs['zone']),(False,True),label)
-     if width in (630,1440):self.assertLessEqual(abs(jobs['right'][0]-jobs['right'][1]),1,(label,'Main Trabajos lines up with the Alts',jobs['right']))
+     if width in (390,630,980,1440):self.assertLessEqual(abs(jobs['right'][0]-jobs['right'][1]),1,(label,'Main Trabajos lines up with the Alts',jobs['right']))
      if width<=980:self.assertTrue(all(row['stacked'] for row in info),(label,'two lines'))
   page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light");ProductionUI.render()}')
 
