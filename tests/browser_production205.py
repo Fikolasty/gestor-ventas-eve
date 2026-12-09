@@ -342,6 +342,14 @@ class ProductionTests(unittest.TestCase):
    self.p.locator(amount).press('Tab')
    self.assertFalse(self.p.locator(amount).evaluate('e=>e.checkValidity()'),how)
    self.assertNotIn('paid',json.loads(self.p.evaluate('k=>localStorage.getItem(k)||"{}"',RESULT_KEY)).get('materials',{}).get('9848',{}),how)
+  # REVISION-2-1 P1: a pasted «12 34.50» keeps its inner space and is refused; the amount saved before stays, never 1234.50.
+  self.p.locator(amount).fill('37.77');self.p.locator(amount).press('Tab')
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===37.77',arg=RESULT_KEY,timeout=5000)
+  self.p.locator(amount).focus();self.p.locator(amount).evaluate('e=>e.select()');self.p.keyboard.insert_text('12 34.50')
+  self.assertEqual(self.p.locator(amount).input_value(),'12 34.50')
+  self.p.locator(amount).press('Tab')
+  self.assertFalse(self.p.locator(amount).evaluate('e=>e.checkValidity()'))
+  self.assertEqual(json.loads(self.p.evaluate('k=>localStorage.getItem(k)||"{}"',RESULT_KEY))['materials']['9848'].get('paid'),37.77)
   for how in ('paste','type'):
    self.p.locator(amount).fill('');self.p.locator(amount).press('Tab')
    if how=='paste':self.p.locator(amount).focus();self.p.keyboard.insert_text('1234567.5')

@@ -950,11 +950,12 @@ const ProductionUI=(()=>{
  // Digits only, with en-US thousands as the user types; the caret stays after the same digit. null: not a whole number.
  // FB-UI-09: with decimals, one point and up to two decimals are kept as typed (the point counts as a digit for the caret).
  function typeDigits(field,{decimals=false}={}){
-  const parts=decimals?/^([\d,\s]*)(?:(\.)(\d{0,2}))?$/.exec(field.value.trim()):null;
-  const value=decimals?parts&&Number.isSafeInteger(Number(parts[1].replace(/[,\s]/g,'')))?Number(parts[1].replace(/[,\s]/g,'')+'.'+(parts[3]||'0')):null:stockNumber(field.value);
+  // REVISION-2-1: an inner space is not ours to drop (parseIskInput refuses «12 34.50»): the text stays as pasted.
+  const parts=decimals?/^([\d,]*)(?:(\.)(\d{0,2}))?$/.exec(field.value.trim()):null;
+  const value=decimals?parts&&Number.isSafeInteger(Number(parts[1].replace(/,/g,'')))?Number(parts[1].replace(/,/g,'')+'.'+(parts[3]||'0')):null:stockNumber(field.value);
   if(value==null)return null;
   const token=decimals?/[\d.]/:/\d/,digitsBefore=[...field.value.slice(0,field.selectionStart)].filter(c=>token.test(c)).length;
-  const whole=decimals?parts[1].replace(/[,\s]/g,''):null;
+  const whole=decimals?parts[1].replace(/,/g,''):null;
   field.value=!field.value.trim()?'':decimals?(whole?num(Number(whole)):'')+(parts[2]?'.'+parts[3]:''):num(value);
   let caret=0;
   for(let digits=0;caret<field.value.length&&digits<digitsBefore;caret++){
