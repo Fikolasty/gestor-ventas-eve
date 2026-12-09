@@ -980,7 +980,8 @@ const ProductionUI=(()=>{
   const field=e.target;
   if(!digitField(field)||e.inputType!=='deleteContentBackward')return;
   const start=field.selectionStart;
-  if(start===field.selectionEnd&&field.value[start-1]===',')field.setSelectionRange(start-2,start);
+  // REVISION-3-1: only a well-placed thousands comma takes its digit along; in an ambiguous 70,50 Backspace deletes one character.
+  if(start===field.selectionEnd&&field.value[start-1]===','&&paidGrouped.test(field.value.trim()))field.setSelectionRange(start-2,start);
  });
  // FB-RESULT-01: a repaint while the focus moves or the pointer is pressed would replace the control being reached,
  // so Result's confirmations repaint once that interaction ends and the focus returns to the same control.

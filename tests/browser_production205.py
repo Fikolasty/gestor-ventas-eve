@@ -350,6 +350,20 @@ class ProductionTests(unittest.TestCase):
   self.p.locator(amount).press('Tab')
   self.assertFalse(self.p.locator(amount).evaluate('e=>e.checkValidity()'))
   self.assertEqual(json.loads(self.p.evaluate('k=>localStorage.getItem(k)||"{}"',RESULT_KEY))['materials']['9848'].get('paid'),37.77)
+  # REVISION-3-1 P1: Backspace right after the comma of an ambiguous 70,50 deletes only that comma, never the 0 before it.
+  self.p.locator(amount).fill('');self.p.locator(amount).press_sequentially('70,50')
+  self.p.locator(amount).press('ArrowLeft');self.p.locator(amount).press('ArrowLeft');self.p.locator(amount).press('Backspace')
+  self.assertEqual(self.p.locator(amount).input_value(),'7050')
+  self.p.locator(amount).press('Tab')
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===7050',arg=RESULT_KEY,timeout=5000)
+  # A well-placed thousands comma keeps its special Backspace: it goes with the digit before it, as in the other fields.
+  self.p.locator(amount).fill('');self.p.locator(amount).press_sequentially('1234567')
+  self.assertEqual(self.p.locator(amount).input_value(),'1,234,567')
+  for _ in range(3):self.p.locator(amount).press('ArrowLeft')
+  self.p.locator(amount).press('Backspace')
+  self.assertEqual(self.p.locator(amount).input_value(),'123,567')
+  self.p.locator(amount).press('Tab')
+  self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===123567',arg=RESULT_KEY,timeout=5000)
   for how in ('paste','type'):
    self.p.locator(amount).fill('');self.p.locator(amount).press('Tab')
    if how=='paste':self.p.locator(amount).focus();self.p.keyboard.insert_text('1234567.5')

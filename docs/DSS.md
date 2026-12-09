@@ -3493,8 +3493,8 @@ Tamaño C (economía y persistencia local). Pedido explícito del propietario; r
 
 Pedido explícito del propietario sobre la entrega anterior. Solo UI y textos; el único cambio de dominio es el valor por defecto del implante. Ninguna fórmula, tasa, ESI/SSO ni clave de almacenamiento cambia.
 
-- **Distribución de Planeación:** «TU LOTE» queda con Combustible y Personajes; «+ Añadir Personaje» pasa a su encabezado, a la derecha (botón compacto con contorno azul). «PRODUCCIÓN PREVISTA» lleva «Revisar Materiales» en su encabezado con el mismo estilo y el orden producto + cifras + «Repetir Lote ×» → estadísticas → instalación (Sistema, Instalación, Impuesto %, Tipo, Producir Aquí) → «Perfil Industrial y Logística» (plegable). La línea divisoria del encabezado abarca título y botón.
-- **Filas de personaje:** línea Nombre · «Igual» · hueco plegable · Trabajos (compacto) · ×; Main: Nombre · Trabajos. Debajo, la zona Runs · ME · TE · «Implante −4%», siempre visible para Main y plegada para un Alt mientras «Igual» está marcado; el hueco la pliega o expande (botón con `aria-expanded`, Enter/Espacio) y cambiar «Igual» vuelve a la regla. El estado plegado solo vive en memoria.
+- **Distribución de Planeación:** «TU LOTE» queda con Combustible y Personajes; «+ Añadir Personaje» pasa a su encabezado, a la derecha (botón compacto con contorno azul). «PRODUCCIÓN PREVISTA» lleva «Revisar Materiales» en su encabezado con el mismo estilo y el orden producto + cifras → estadísticas → instalación (Sistema, Instalación, Impuesto %, Tipo, Producir Aquí, «Repetir Lote») → «Perfil Industrial y Logística» (plegable). Ubicación final de «Repetir Lote» según CAMBIO-3 (sección siguiente). La línea divisoria del encabezado abarca título y botón.
+- **Filas de personaje:** línea Nombre · «Igual» · hueco plegable · Trabajos (compacto) · ×; Main: solo el nombre, con Trabajos en su zona Runs · ME · TE · Implante (CAMBIO-3, sección siguiente). Debajo, la zona Runs · ME · TE · «Implante −4%», siempre visible para Main y plegada para un Alt mientras «Igual» está marcado; el hueco la pliega o expande (botón con `aria-expanded`, Enter/Espacio) y cambiar «Igual» vuelve a la regla. El estado plegado solo vive en memoria.
 - **Implante por defecto:** marcado para Main en un plan nuevo (nada guardado) y para cada personaje añadido (`productionDefaultPlan`, `productionNewChar`). Un plan ya guardado sin `implante` se lee sin implante: no cambia ningún plan existente. «Igual» sigue sin copiarlo.
 - **Tarjeta del producto:** el nombre usa el tamaño y el peso de las cifras grandes (Fuel Blocks, Duración Lote), con el icono a la altura de su línea y «N Trabajos · M Personajes» debajo.
 - **Estilo de texto:** en las cuatro pestañas de Producción, títulos, etiquetas, chips y botones pasan a 2–3 palabras con mayúscula inicial en cada palabra (ES y EN; conectores cortos como «y», «a», «de», «con» en minúscula). Esta decisión del propietario sustituye, solo para Producción, la regla anterior de «etiquetas en caja normal». Se mantienen los encabezados en mayúsculas por CSS, siglas y unidades, párrafos, errores, avisos, banners y ayudas. Solo se cambiaron valores de `src/i18n/ui.json`, sin renombrar ni reordenar claves.
@@ -3508,5 +3508,29 @@ Pedido explícito del propietario sobre la entrega anterior. Solo UI y textos; e
 | Prueba | `tests/production-groups.test.cjs` (implante por defecto), `test_plan_right_panel_two_segments`, `test_character_fields_limits_and_same`, `test_implant_repeat_and_fold` de `tests/browser_production205.py`; textos en `tests/production-checklist.test.cjs` y `tests/production-nav-materials.test.cjs` |
 
 **Limitaciones:** capturas a cargo del coordinador de la cadena; ESI/SSO real no probado extremo a extremo.
+
+**Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE.
+
+## Producción: «Repetir Lote» en la fila de instalación y Trabajos del Main alineado — CAMBIO-3 de fuel-blocks-implante-repetir-lote (2026-12-09, candidata local)
+
+Pedido explícito del propietario; solo layout de Planeación. Ninguna fórmula, tasa, ESI/SSO ni clave de almacenamiento cambia; «Repetir Lote» conserva su lógica (1–99, por defecto 1, mismo `repeat` del plan).
+
+- **«Repetir Lote»** (`[data-plan-repeat]`, `.fp-repeat`): sale de la tarjeta del producto y cierra la fila de instalación «Tipo Instalación · Producir Aquí» de «PRODUCCIÓN PREVISTA», alineado a la derecha. La etiqueta pierde el «×» («Repetir Lote» / «Repeat Batch»). A 630 px puede bajar a su propia fila, sin desbordes.
+- **Trabajos del Main:** la fila del nombre del Main queda solo con «Main»; su Trabajos va al final de la zona Runs · ME · TE · «Implante −4%», a la derecha, seguido de un hueco invisible de `--fp-char-x` (el mismo ancho que la × de los Alts), de modo que su borde derecho coincide con el Trabajos de los Alts. Si no cabe junto al implante, baja a su propia línea, todavía a la derecha.
+- **Importes ambiguos (REVISION-3-1):** en un `70,50`, Retroceso justo después de la coma borra solo la coma; el borrado de la coma junto a su dígito queda para las comas de miles bien colocadas.
+
+| Ficha OQS | Valor |
+|---|---|
+| ID | CAMBIO-3 (FB-UI-09, FB-REP-01 sin cambio de lógica) |
+| Requisito | «Repetir Lote» a la derecha en la fila de instalación, sin «×»; Trabajos del Main en su zona de campos, alineado con el de los Alts |
+| Riesgo | Bajo (solo UI) |
+| Aceptación observable | `[data-plan-repeat]` dentro de la instalación, borde derecho en el de la rejilla y en la fila de «Producir Aquí» por encima de 630 px; Trabajos del Main fuera de la fila del nombre y con borde derecho a ±1 px del de los Alts a 630 y 1440 px; sin texto cortado a 630/1024/1440, ES/EN, Light/Dark |
+| Prueba | `test_plan_right_panel_two_segments` y `test_character_fields_limits_and_same` de `tests/browser_production205.py`; `tests/browser_inventory207.py` (orden de Tab) |
+
+**Evidencia del commit revisado `862eefd`** (copia LF, script de la cadena): T-build OK (validación del sitio generado), T-syntax OK, T-node 476/476, T-py 33 OK (1 omitida), T-mining PASS, Chromium 263 OK (4 omitidas). Captura del coordinador del estado final: Planeación a 1440 px en oscuro (`capturas-cambio-3/planeacion-1440-oscuro.png` en la carpeta de estado de la cadena, no versionada), con «Repetir Lote» a la derecha de «Producir Aquí» y el Trabajos del Main en la columna de los Alts.
+
+**Revisión independiente:** Codex (REVISION-3-1) encontró 2 P1, 1 P2 y 1 P3. El arreglo final corrige los dos P1 con su prueba previa: el Retroceso en un importe ambiguo y este registro. El P2 (línea de transporte de Resultado) y el P3 (alto del botón ×) constan en [INTEGRATION_PENDING.md](INTEGRATION_PENDING.md). Por orden de la cadena no hay otra revisión; los gates del arreglo los ejecuta la cadena al registrarlo.
+
+**Limitaciones:** ESI/SSO real no probado extremo a extremo.
 
 **Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE.
