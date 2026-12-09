@@ -99,6 +99,31 @@ class ProductionChecklistTests(unittest.TestCase):
   # PASOS-HIELO-01: six steps, and Liquid Ozone is a chip of the ice step.
   self.assertEqual(self.p.locator('#fp-steps .fp-step').count(),6)
   self.assertEqual(self.p.locator('[data-step="ice"] [data-chip="16273"]').count(),1)
+ def cover_pi(self):
+  # «Tienes» = «Se necesitan» for every PI material, with Materials' own fill button, as the user does.
+  self.p.evaluate('()=>ProductionUI.setTab("materials")')
+  for pid in [9848,44,3689,9832,3683]:
+   self.p.wait_for_function('i=>!!document.querySelector(`[data-complete="${i}"]`)',arg=pid,timeout=WAIT)
+   self.p.locator(f'[data-complete="{pid}"]').click()
+   self.p.wait_for_function('i=>document.querySelector(`[data-complete="${i}"]`)?.disabled===true',arg=pid,timeout=WAIT)
+  self.p.evaluate('()=>ProductionUI.setTab("steps")')
+ def test_covered_pi_is_rederived_after_reload_and_never_saved(self):
+  # REVISION-1-1 (ronda 1) P1: «Tienes» typed by hand lives in the Materials session (no new persistence, as
+  # Materials always did). After a reload the covered step is recalculated from Materials, never read from storage.
+  self.cover_pi()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=pi]")?.dataset.state==="have"&&document.querySelector("[data-step=ice]")?.dataset.state==="current"',timeout=WAIT)
+  self.p.locator('[data-check-done="ice"]').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=ice]")?.dataset.state==="done"',timeout=WAIT)
+  self.assertEqual(self.stored(self.p,4247)['done'],{'ice':'make'})
+  self.p.reload(wait_until='domcontentloaded');self.prepare(self.p)
+  # Same session stock is gone: PI is pending again (current) and the saved progress (ice done) is intact.
+  self.p.wait_for_function('()=>document.querySelector("[data-step=pi]")?.dataset.state==="current"&&document.querySelector("[data-step=ice]")?.dataset.state==="done"',timeout=WAIT)
+  raw=self.p.evaluate('k=>localStorage.getItem(k)',KEY)
+  self.assertNotIn('have',raw);self.assertEqual(self.stored(self.p,4247)['done'],{'ice':'make'})
+  # Stock back in Materials → PI derived again, haul derived (nothing travels), stock check current; still not saved.
+  self.cover_pi()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=pi]")?.dataset.state==="have"&&document.querySelector("[data-step=haul]")?.dataset.state==="have"&&document.querySelector("[data-step=stock]")?.dataset.state==="current"',timeout=WAIT)
+  self.assertEqual(self.stored(self.p,4247)['done'],{'ice':'make'})
  def test_each_recipe_keeps_its_own_plan_across_reloads(self):
   # REVISION-1-1 P1: Helium mined in step 2, then Oxygen (whose ice is not in Catch) must not inherit it.
   for step in ['pi','ice']:

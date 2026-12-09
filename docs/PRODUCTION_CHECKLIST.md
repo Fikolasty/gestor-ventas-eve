@@ -24,6 +24,10 @@ opciones; su título se abre en solo lectura («Calculado con tu inventario de M
 actual es el primero ni hecho ni derivado: si el inventario baja, el paso cubierto vuelve a ser el actual aunque haya
 pasos posteriores hechos; lo marcado por el usuario se muestra «Hecho» aunque ahora esté cubierto. La barra cuenta
 hechos + derivados de 6; «Paso k de 6» es la posición del paso actual.
+Al recargar, lo derivado se recalcula con lo que Materiales tenga entonces: el «Tienes» escrito a mano vive solo en
+la sesión (Materiales no añade persistencia), así que un paso cubierto solo con stock manual vuelve a ser el actual
+hasta que el inventario (manual o ESI) lo cubra otra vez; lo guardado nunca lo incluye (REVISION-1-1 P1, decisión
+pendiente del propietario si quiere conservar ese stock).
 
 ## Algoritmo (`src/js/domain/production-checklist.js`, puro)
 
@@ -106,5 +110,5 @@ pendientes.
 derivados, i18n) y
 `tests/browser_production_checklist.py` (doble clic → input fuera del botón, comas, Enter guarda «TU PRECIO» y
 `custom.ice.order`; chip copia `Helium Isotopes <n>` con «✔ Copiado»; seis pasos y chip `16273` en el paso 2;
-«Lleva todo a…» «have» abrible en solo lectura y sin botón). Adaptadas: `browser_production205.py`,
+«Lleva todo a…» «have» abrible en solo lectura y sin botón; PI cubierto se recalcula tras recargar y nunca se guarda). Adaptadas: `browser_production205.py`,
 `browser_inventory207.py` (ver RESUMEN de la tarea).
