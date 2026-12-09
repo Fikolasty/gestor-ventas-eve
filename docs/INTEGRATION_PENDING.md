@@ -346,3 +346,9 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 
 Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/js/ui/production.js:42`: `savePlan()` guarda planes que el estimador rechaza por superar el límite de 10.000 trabajos. Verifiqué que un plan de 910 personajes con 11 trabajos se serializa y vuelve a cargar con 10.010 trabajos, dejando la estimación inválida tras recargar.
+
+## Cadena de agentes · pasos-hielo-ozono-faltantes-produccion
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/ui/production.js:653`: Con PI cubierto, hielo marcado como hecho con «Orden» y Liquid Ozone como única cantidad desconocida, el transporte queda correctamente como paso actual. Sin embargo, haulFigures convierte la falta desconocida en 0 m³ y 0 ISK, y la descripción afirma «No necesitas courier».
+- [P2] ronda 1 `src/js/ui/production.js:1175`: Si el usuario marca PI como hecho, después cubre sus faltantes en Materiales y activa «Deshacer» con el teclado, PI pasa a «Ya lo tienes». El repintado elimina el botón enfocado y el selector de retorno busca «Ya lo conseguí», que ya no existe en ese estado.
