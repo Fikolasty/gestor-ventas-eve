@@ -364,26 +364,43 @@ html.light #production .mm-form-grid .fp-isk-input{background:rgba(0,0,0,.055);b
 #production .fp-jobs-status:empty{display:none}
 /* Planned output: figures in the section blue, labels grey. */
 #production .fp-out .fp-overview dd,#production .fp-out .fp-overview dd .fp-copy{color:var(--prod-blue-text)}
-#production .fp-next{display:block;margin-top:18px}
+/* CAMBIO-2 — card heads of Plan: the title on the left and one compact blue-outlined action on the right («+ Añadir
+   Personaje», «Revisar Materiales»). The seam line moves from the title to the whole head. */
+#production #fp-plan .fp-card-head{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding-bottom:12px;margin-bottom:20px}
+#production #fp-plan .fp-card-head::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,transparent,var(--fp-seam),transparent);pointer-events:none}
+#production #fp-plan .fp-card-head .fp-panel-title{flex:1 1 auto;min-width:0;margin:0;padding:0}
+#production #fp-plan .fp-card-head .fp-panel-title::after{content:none}
+#production .fp-head-btn{flex:none;margin:0;padding:0 12px;height:30px;min-height:30px;border:1px solid var(--prod-blue);border-radius:8px;background:transparent;box-shadow:none!important;color:var(--prod-blue-text);font:600 12px/1 var(--f-ui);white-space:nowrap}
+#production .fp-head-btn:hover{border-color:var(--prod-blue-text);background:var(--prod-blue-bg2);color:var(--prod-blue-text)}
+/* Light paints every .ghost with !important: the head actions keep their blue outline and clear fill there too. */
+html.light #production .fp-head-btn{background:transparent!important;border-color:var(--prod-blue)!important;box-shadow:none!important}
+html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--prod-blue) 10%,transparent)!important}
+#production .fp-head-btn:focus-visible{outline:2px solid var(--prod-blue);outline-offset:2px}
 
-/* FB-PLAN-03 — one row per character: name (click to rename), «Igual», ✕ and four small fields typed directly. */
+/* FB-PLAN-03 / CAMBIO-2 — one row per character: the line Nombre · «Igual» · (fold area) · Trabajos · × and, under it,
+   the zone Runs · ME · TE · «Implante −4%» (folded for an Alt while «Igual» is checked). */
 #production .fp-chars-title{margin:0 0 8px;color:var(--mut);font-size:13px}
 #production .fp-chars-list{display:grid;gap:10px;container:fp-chars/inline-size}
-#production .fp-char-row{display:flex;align-items:flex-end;gap:8px 14px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
-#production .fp-char-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 auto;min-width:0;min-height:36px}
+#production .fp-char-row{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
+#production .fp-char-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;min-height:36px}
 #production .fp-char-name{min-width:0;max-width:100%;margin:0;padding:4px 6px;border:1px dashed transparent;border-radius:6px;background:none;color:var(--txt);font:650 14px/1.3 var(--f-ui);text-align:start;white-space:normal;overflow-wrap:anywhere;cursor:text}
 #production .fp-char-name:hover,#production .fp-char-name:focus-visible{border-color:var(--line2)}
-#production .fp-char-rename{flex:1 1 auto;min-width:0;width:100%;height:32px;min-height:32px;margin:0;padding:0 8px;font-size:14px}
+#production .fp-char-rename{flex:1 1 160px;min-width:0;width:auto;height:32px;min-height:32px;margin:0;padding:0 8px;font-size:14px}
 #production .fp-same,#production .fp-implant{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;color:var(--txt);font-size:13px;white-space:nowrap;cursor:pointer}
 #production .fp-same input,#production .fp-implant input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--prod-blue)}
-/* FB-UI-09: the empty area between «Igual» and × folds Runs/ME/TE: transparent, no icon, keyboard reachable. */
-#production .fp-char-fold{flex:1 1 24px;align-self:stretch;min-width:24px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;cursor:pointer}
+/* The empty area between «Igual» and Trabajos folds the zone: transparent, no icon, keyboard reachable. Main has a plain gap. */
+#production .fp-char-fold,#production .fp-char-gap{flex:1 1 24px;align-self:stretch;min-width:24px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none}
+#production .fp-char-fold{cursor:pointer}
 #production .fp-char-fold:hover{background:none}
 #production .fp-char-fold:focus-visible{outline:2px solid var(--prod-blue);outline-offset:-2px}
-#production .fp-char-remove{flex:none;width:28px;height:28px;min-height:28px;margin:0 0 0 auto;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--prod-blue);opacity:.7;font-size:20px;line-height:1;cursor:pointer}
+#production .fp-char-remove{flex:none;width:28px;height:28px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--prod-blue);opacity:.7;font-size:20px;line-height:1;cursor:pointer}
 #production .fp-char-remove:hover{background:none;color:var(--prod-blue-text);opacity:1}
 #production .fp-char-remove:focus-visible{outline:2px solid var(--prod-blue);outline-offset:-2px;opacity:1}
-#production .fp-char-fields{display:grid;grid-template-columns:repeat(4,72px);gap:8px;flex:none}
+/* Trabajos sits on the row line, compact: its label beside the field. */
+#production .fp-char-head .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
+#production .fp-char-head .fp-cf-box{width:56px}
+#production .fp-char-fields{display:grid;grid-template-columns:repeat(3,72px) auto;align-items:end;gap:8px 12px}
+#production .fp-char-fields .fp-implant{align-self:center;margin-top:18px}
 #production .fp-cf{display:flex;flex-direction:column;gap:4px;margin:0;font-size:12px}
 #production .fp-cf-box{display:flex;align-items:center;height:34px;box-sizing:border-box;padding:0 8px;border:1px solid rgba(222,220,209,.14);border-radius:8px;background:rgba(0,0,0,.35)}
 html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(31,30,29,.133)}
@@ -392,12 +409,10 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-cf-box input:disabled{color:var(--mut)}
 #production .fp-cf-box:has(input:disabled){opacity:.7}
 #production .fp-cf-pct{flex:none;margin-left:2px;color:var(--mut);font-size:13px}
-#production .fp-char-add{margin:10px 0 0;padding:0 12px;height:32px;min-height:32px}
-/* REVISION-2-1: the card's own width decides (980 px leaves the Plan column narrow too): the name line above, the four
-   fields below whenever one line cannot hold the name, «Igual», ✕ and the four fields; nothing is cut. */
-@container fp-chars (max-width:619px){
- #production .fp-char-row{flex-direction:column;align-items:stretch}
- #production .fp-char-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* A narrow card: Runs · ME · TE share the width and the implant goes to its own line; nothing is cut. */
+@container fp-chars (max-width:419px){
+ #production .fp-char-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #production .fp-char-fields .fp-implant{grid-column:1/-1;margin-top:0}
 }
 /* REVISION-2-1: a v:1 plan cut to 11 per character waits for confirmation. */
 #production .fp-plan-cut{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13px;line-height:1.4;color:var(--txt)}
@@ -405,13 +420,19 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-plan-cut button{margin:0;padding:0 12px;height:28px;min-height:28px}
 /* «Sistema · Instalación · Impuesto %» use the shared form grid. */
 #production .fp-site>.mm-form-grid{margin-top:0}
+/* CAMBIO-2: the installation block opens the lower part of «Producción prevista», under the figures; the profile follows. */
+#production .fp-out-bottom{margin-top:20px;padding-top:18px;border-top:1px solid var(--line2)}
 /* PLAN-2SEG-01 — «Producción prevista» in two segments: head + 3×2 figures / batch strip / profile + Review materials.
    Everything goes through tokens, so Light and Dark share the same geometry. */
 #production #fp-plan input[type=checkbox]{accent-color:var(--prod-blue)}
 #production .fp-out-top,#production .fp-out-bottom{min-width:0}
 #production .fp-out-head{min-width:0;padding:16px;border:1px solid var(--line2);border-top:2px solid var(--prod-blue);border-radius:12px;background:var(--surface-card);container:fp-out/inline-size;text-align:center}
-#production .fp-out-id{display:flex;align-items:center;justify-content:center;gap:12px;text-align:start}
-#production .fp-out-id h4{margin:0;font-size:16px;font-weight:650;line-height:1.3;color:var(--txt);overflow-wrap:anywhere}
+/* CAMBIO-2: the product name takes the size and weight of the two figures; the icon is as tall as its line. */
+#production .fp-out-id{display:grid;justify-items:center;gap:4px;text-align:center}
+#production .fp-out-title{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%;min-width:0;font-size:clamp(28px,8.5cqi,42px)}
+#production .fp-out-title .fp-root-icon{flex:none;width:1.2em;height:1.2em}
+#production .fp-out-title .fp-root-icon>img.ti{width:.8em;height:.8em}
+#production .fp-out-id h4{min-width:0;margin:0;font-size:1em;font-weight:650;line-height:1.2;letter-spacing:-.02em;color:var(--txt);text-align:start;overflow-wrap:anywhere}
 #production .fp-out-sub{margin:2px 0 0;font-size:13px;line-height:1.4;color:var(--mut)}
 #production .fp-out-figs{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px;margin:14px 0 0}
 #production .fp-out-figs>div{flex:1 1 0;min-width:max-content}
@@ -448,7 +469,6 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-roi-value b{color:var(--prod-blue-text);font:800 18px/1.2 var(--f-num);letter-spacing:0;text-transform:none}
 #production .fp-roi-value.fp-neg b{color:var(--loss)}
 #production .fp-out-bottom .fp-rule{margin-top:0}
-#production .fp-out-bottom .fp-next{margin-top:18px}
 @media(max-width:520px){#production .fp-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* FB-RESULT-01 — Result summary (brief §5, image 04). Section blue; red only for a real loss or a validation error. */

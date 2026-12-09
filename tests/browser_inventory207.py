@@ -325,7 +325,7 @@ class InventoryTests(base.unittest.TestCase):
   self.assertIn(pending(),sources);self.assertNotIn('60003761',sources)
   calls=len(requests)
   self.p.evaluate('()=>{setLang("en");ProductionUI.render()}')
-  self.assertEqual(texts(system)[1:],['Jita','Name pending'])
+  self.assertEqual(texts(system)[1:],['Jita',pending()],'the English label after switching language')
   self.p.wait_for_timeout(200)
   self.assertEqual(len(requests),calls,'labels never add lookups')
   for text in texts(system)+texts(station):self.assertNotRegex(text,'3000|6000')
@@ -512,7 +512,7 @@ class InventoryTests(base.unittest.TestCase):
    summary=self.p.locator(PROFILE+'>summary');summary.focus();self.p.keyboard.press('Enter')
    self.p.wait_for_function('()=>!document.querySelector("#fp-plan .fp-site [data-site-system]").disabled')
    self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("#fp-industry-profile>summary")'),(light,'summary keeps focus after the async catalog load'))
-   # FB-PLAN-03: Sistema → Instalación → Impuesto % → Tipo → Producir aquí, all in «Tu lote».
+   # FB-PLAN-03: Sistema → Instalación → Impuesto % → Tipo → Producir aquí (CAMBIO-2: in «Producción prevista», over the profile).
    self.p.locator(SITE+' [data-site-system]').focus()
    for _ in range(4):self.p.keyboard.press('Tab')
    self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-produce-here]")'),light)

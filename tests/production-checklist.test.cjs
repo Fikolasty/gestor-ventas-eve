@@ -393,9 +393,9 @@ test('every new checklist and settings string has Spanish and English',()=>{
  const keys=Object.keys(ui).filter(k=>/^production\.(steps|check)/.test(k)||/^settings\.production/.test(k));
  assert.ok(keys.length>=40,String(keys.length));
  for(const key of keys)assert.ok(ui[key].es?.trim()&&ui[key].en?.trim(),key);
- // Owner decisions: names of the two priorities.
- assert.equal(ui['production.stepsModeFast'].es,'Más rápido de conseguir');
- assert.equal(ui['production.stepsModeFast'].en,'Fastest to get');
+ // Owner decisions: names of the two priorities (CAMBIO-2: same words, each one capitalized).
+ assert.equal(ui['production.stepsModeFast'].es,'Más Rápido de Conseguir');
+ assert.equal(ui['production.stepsModeFast'].en,'Fastest to Get');
  const ids=[...read('src/js/ui/production.js').matchAll(/t\('((?:steps|check)\w+)'/g)].map(m=>'production.'+m[1]);
  for(const key of ids)assert.ok(Object.hasOwn(ui,key),'Missing '+key);
 });

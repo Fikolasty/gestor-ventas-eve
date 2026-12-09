@@ -43,9 +43,10 @@ test('new copy exists in ES and EN, in normal case, with its placeholders',()=>{
     }
   }
 });
-test('the two reused labels are in normal case',()=>{
-  assert.deepEqual(messages['production.update'],{es:'Actualizar precios',en:'Update prices'});
-  assert.deepEqual(messages['production.compareOptions'],{es:'Envío de materiales',en:'Materials shipping'});
+// CAMBIO-2: Production labels and buttons are short and capitalize each word.
+test('the two reused labels are short and in Title Case',()=>{
+  assert.deepEqual(messages['production.update'],{es:'Actualizar Precios',en:'Update Prices'});
+  assert.deepEqual(messages['production.compareOptions'],{es:'Envío Materiales',en:'Materials Shipping'});
 });
 
 const block=(from,to)=>{const a=production.indexOf(from),b=production.indexOf(to,a);assert.ok(a>=0&&b>a,from);return production.slice(a,b);};

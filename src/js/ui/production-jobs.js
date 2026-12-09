@@ -33,6 +33,13 @@ function readProductionPlan(raw,defaults=PRODUCTION_GROUP_DEFAULTS){
  delete chars[0].same;
  return chars;
 }
+// CAMBIO-2: a new plan (nothing stored) starts with Main's implant checked, and so does an added character (an Alt
+// «Igual» to Main with the last character's jobs). A stored plan without the field keeps it unchecked.
+const productionDefaultPlan=defaults=>readProductionPlan(null,defaults).map(c=>({...c,implante:true}));
+function productionNewChar(chars){
+ const main=chars[0],last=chars.at(-1);
+ return {jobs:last.jobs,runs:main.runs,me:main.me,te:main.te,same:true,implante:true};
+}
 // REVISION-2-1: a v:1 plan that loses jobs to the cut ({from,to} totals), else null. The UI keeps such a plan stored
 // as it was until the user confirms the cut, so no unrelated edit replaces it silently.
 function productionPlanCut(raw){

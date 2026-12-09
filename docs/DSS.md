@@ -3488,3 +3488,25 @@ Tamaño C (economía y persistencia local). Pedido explícito del propietario; r
 **Limitaciones:** ESI/SSO real no probado extremo a extremo; sin cambios de scopes ni llamadas ESI.
 
 **Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE (sin Fiko, Actions ni HTTPS).
+
+## Producción: Planeación reorganizada y textos en Title Case — CAMBIO-2 de fuel-blocks-implante-repetir-lote (2026-12-09, candidata local)
+
+Pedido explícito del propietario sobre la entrega anterior. Solo UI y textos; el único cambio de dominio es el valor por defecto del implante. Ninguna fórmula, tasa, ESI/SSO ni clave de almacenamiento cambia.
+
+- **Distribución de Planeación:** «TU LOTE» queda con Combustible y Personajes; «+ Añadir Personaje» pasa a su encabezado, a la derecha (botón compacto con contorno azul). «PRODUCCIÓN PREVISTA» lleva «Revisar Materiales» en su encabezado con el mismo estilo y el orden producto + cifras + «Repetir Lote ×» → estadísticas → instalación (Sistema, Instalación, Impuesto %, Tipo, Producir Aquí) → «Perfil Industrial y Logística» (plegable). La línea divisoria del encabezado abarca título y botón.
+- **Filas de personaje:** línea Nombre · «Igual» · hueco plegable · Trabajos (compacto) · ×; Main: Nombre · Trabajos. Debajo, la zona Runs · ME · TE · «Implante −4%», siempre visible para Main y plegada para un Alt mientras «Igual» está marcado; el hueco la pliega o expande (botón con `aria-expanded`, Enter/Espacio) y cambiar «Igual» vuelve a la regla. El estado plegado solo vive en memoria.
+- **Implante por defecto:** marcado para Main en un plan nuevo (nada guardado) y para cada personaje añadido (`productionDefaultPlan`, `productionNewChar`). Un plan ya guardado sin `implante` se lee sin implante: no cambia ningún plan existente. «Igual» sigue sin copiarlo.
+- **Tarjeta del producto:** el nombre usa el tamaño y el peso de las cifras grandes (Fuel Blocks, Duración Lote), con el icono a la altura de su línea y «N Trabajos · M Personajes» debajo.
+- **Estilo de texto:** en las cuatro pestañas de Producción, títulos, etiquetas, chips y botones pasan a 2–3 palabras con mayúscula inicial en cada palabra (ES y EN; conectores cortos como «y», «a», «de», «con» en minúscula). Esta decisión del propietario sustituye, solo para Producción, la regla anterior de «etiquetas en caja normal». Se mantienen los encabezados en mayúsculas por CSS, siglas y unidades, párrafos, errores, avisos, banners y ayudas. Solo se cambiaron valores de `src/i18n/ui.json`, sin renombrar ni reordenar claves.
+
+| Ficha OQS | Valor |
+|---|---|
+| ID | CAMBIO-2 (FB-UI-09 ampliado, FB-IMPL-01 valor por defecto) |
+| Requisito | Distribución de Planeación, filas de personaje con zona plegable, implante marcado por defecto solo en planes nuevos y personajes añadidos, nombre del producto a escala de las cifras, textos en Title Case |
+| Riesgo | Medio (UI) y bajo en dominio: un plan nuevo arranca con −4 % de tiempo; los planes guardados no cambian |
+| Aceptación observable | Botones en los encabezados, instalación sobre el perfil en la tarjeta derecha, sin texto cortado ni desbordes a 630/1024/1440 px, ES/EN, Light/Dark; Node: plan guardado sin `implante` → false, plan por defecto y personaje añadido → true |
+| Prueba | `tests/production-groups.test.cjs` (implante por defecto), `test_plan_right_panel_two_segments`, `test_character_fields_limits_and_same`, `test_implant_repeat_and_fold` de `tests/browser_production205.py`; textos en `tests/production-checklist.test.cjs` y `tests/production-nav-materials.test.cjs` |
+
+**Limitaciones:** capturas a cargo del coordinador de la cadena; ESI/SSO real no probado extremo a extremo.
+
+**Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE.

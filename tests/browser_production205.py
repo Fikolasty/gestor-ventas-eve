@@ -216,7 +216,7 @@ class ProductionTests(unittest.TestCase):
   self.p.wait_for_function('()=>ProductionUI.state.systemId===30001234')
   self.p.wait_for_function('()=>document.querySelectorAll("[data-result-where]").length===2')
   self.assertEqual(self.p.locator('[data-result-where]').all_inner_texts(),['HY-RWO','Jita'])
-  self.assertEqual(self.p.locator('[data-result-price]').all_inner_texts(),['Jita','HY-RWO','Mi precio'])
+  self.assertEqual(self.p.locator('[data-result-price]').all_inner_texts(),['Jita','HY-RWO',self.p.evaluate('tx("production.resultMyPrice")')])
   transport='[data-paid-total="transport"] [data-value]';profit='[data-result="profit"] [data-value]'
   # FB-INV-01 (A3): outside Jita the bought materials travel (m³ × courier rate); selling in Jita adds exactly the 500 of blocks.
   self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value!=null',arg=transport)
@@ -232,7 +232,7 @@ class ProductionTests(unittest.TestCase):
   card='[data-paid-id="9848"]'
   self.p.locator(card+' [data-paid-origin="player"]').click()
   self.p.wait_for_function('s=>document.querySelector(s)?.dataset.origin==="player"',arg=card)
-  self.assertEqual(self.p.locator(card+' .fp-paid-field>span').first.inner_text(),'Precio del lote')
+  self.assertEqual(self.p.locator(card+' .fp-paid-field>span').first.inner_text(),self.p.evaluate('tx("production.resultPaidLot")'))
   self.p.locator(card+' [data-paid-amount]').fill('5,400,000');self.p.locator(card+' [data-paid-amount]').press('Tab')
   self.p.wait_for_function('k=>JSON.parse(localStorage.getItem(k)||"{}").materials?.["9848"]?.paid===5400000',arg=RESULT_KEY)
   self.assertEqual(json.loads(self.p.evaluate('k=>localStorage.getItem(k)',RESULT_KEY)),
@@ -413,6 +413,8 @@ class ProductionTests(unittest.TestCase):
 
  def test_quantities_popup_copy_and_industry_profile(self):
   self.show();self.fixture();self.p.evaluate('()=>{ProductionUI.setTab("materials");ProductionUI.setExpanded([44])}')
+  # CAMBIO-2: a new plan starts with Main's implant; the per-job figures below are those of a plan without it.
+  self.p.evaluate('()=>{delete ProductionUI.state.chars[0].implante;ProductionUI.render()}')
   field=self.p.locator('[data-material="owned"][data-id="44"]');field.fill('1.5')
   self.assertEqual(field.count(),1);self.assertFalse(field.evaluate('(e)=>e.checkValidity()'))
   field.fill('8,100')
@@ -1047,10 +1049,16 @@ class ProductionTests(unittest.TestCase):
       const fs=e=>parseFloat(getComputedStyle(e).fontSize),visible=[...out.querySelectorAll('*')].filter(e=>e.getClientRects().length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()));
       const cells=[...out.querySelectorAll('.fp-overview>div')].map(e=>({l:Math.round(box(e).left),t:Math.round(box(e).top)}));
       const lote=q('#fp-plan .fp-lote'),top=out.querySelector('.fp-out-top'),bottom=out.querySelector('.fp-out-bottom'),profile=q('#fp-industry-profile'),next=q('#fp-plan [data-tab=materials].fp-next'),produce=q('[data-produce-here]');
+      const site=q('#fp-plan .fp-site'),outHead=out.querySelector('.fp-card-head'),title=outHead.querySelector('.fp-panel-title'),nameRow=head.querySelector('.fp-out-title');
       // FB-JOBS-02 (B7): the batch strip moved to Result; Plan keeps top → bottom.
-      return {order:[box(top).bottom<=box(bottom).top+.5,!out.querySelector('.fp-jobs')],
+      // CAMBIO-2: product + figures → statistics → installation → profile, all in «Producción prevista».
+      return {order:[box(top).bottom<=box(bottom).top+.5,!out.querySelector('.fp-jobs'),box(site).bottom<=box(profile).top+.5,bottom.contains(site)&&!lote.contains(site)],
+       headBtn:[outHead.contains(next),box(next).left>=box(title).left+.5,Math.abs((box(next).top+box(next).bottom)/2-(box(title).top+box(title).bottom)/2)<12||box(next).top>=box(title).bottom-.5],
+       name:[fs(head.querySelector('h4')),fs(head.querySelector('[data-out=blocks] dd')),getComputedStyle(head.querySelector('h4')).fontWeight,getComputedStyle(head.querySelector('[data-out=blocks] dd')).fontWeight,
+        Math.abs(box(nameRow.querySelector('.fp-root-icon')).height-fs(head.querySelector('h4'))*1.2)<2,
+        box(head.querySelector('.fp-out-sub')).top>=box(nameRow).bottom-.5],
        headW:box(head).width/inner,hasFigs:!!head.querySelector('[data-out=blocks]')&&!!head.querySelector('[data-out=duration]'),
-       headMax:Math.max(...visible.filter(e=>head.contains(e)).map(fs)),otherMax:Math.max(0,...visible.filter(e=>!head.contains(e)).map(fs)),
+       headMax:Math.max(...visible.filter(e=>head.contains(e)).map(fs)),otherMax:Math.max(0,...visible.filter(e=>!head.contains(e)&&!outHead.contains(e)).map(fs)),
        figColor:getComputedStyle(head.querySelector('[data-out=duration] dd')).color,blue:probe('color','var(--prod-blue-text)'),
        head:[!!head.querySelector('img.ti'),head.querySelector('h4')?.textContent.trim(),head.querySelector('.fp-out-sub')?.textContent.trim()],
        cells:cells.length,lefts:new Set(cells.map(c=>c.l)).size,tops:new Set(cells.map(c=>c.t)).size,
@@ -1058,16 +1066,20 @@ class ProductionTests(unittest.TestCase):
        accent:getComputedStyle(produce).accentColor,accentBlue:probe('accentColor','var(--prod-blue)'),
        cut:[...out.querySelectorAll('*')].filter(e=>e.getClientRects().length&&e.clientWidth&&e.scrollWidth>e.clientWidth+1&&!e.closest('select')).map(e=>e.tagName+'.'+e.className),
        page:document.documentElement.scrollWidth<=innerWidth+1,below:box(out).top>=box(lote).bottom-.5};}''')
-     self.assertEqual(info['order'],[True,True],(label,'top → bottom, no strip in Plan'))
+     self.assertEqual(info['order'],[True,True,True,True],(label,'top → bottom, no strip in Plan, installation before the profile in the right card'))
+     self.assertTrue(all(info['headBtn']),(label,'«Revisar Materiales» in the card head, right of its title',info['headBtn']))
+     self.assertEqual(info['name'][0],info['name'][1],(label,'the product name has the size of the figures'))
+     self.assertEqual(info['name'][2],info['name'][3],(label,'and their weight'))
+     self.assertTrue(info['name'][4] and info['name'][5],(label,'icon as tall as the name line, jobs · characters under it',info['name']))
      self.assertGreaterEqual(info['headW'],.95,(label,'head spans the segment'))
      self.assertTrue(info['hasFigs'],label)
      self.assertGreater(info['headMax'],info['otherMax'],(label,'head figures are the largest'))
      self.assertEqual(info['figColor'],info['blue'],(label,'figures in --prod-blue-text'))
      self.assertEqual(info['head'][:2],[True,'Helium Fuel Block'],label)
-     self.assertRegex(info['head'][2],r'^22 (trabajos|jobs) · 2 (personajes|characters)$',label)
+     self.assertRegex(info['head'][2],r'^22 (Trabajos|Jobs) · 2 (Personajes|Characters)$',label)
      self.assertEqual((info['cells'],info['lefts']),(6,3),label)
      self.assertEqual(info['tops'],3 if width<=520 else 2,label)
-     self.assertEqual(info['place'],[True,True,False,False,False],(label,'profile closed and Review materials in the bottom segment'))
+     self.assertEqual(info['place'],[True,False,False,False,False],(label,'profile closed in the bottom segment; Review Materials left it for the head'))
      self.assertEqual(info['accent'],info['accentBlue'],(label,'«Producir aquí» is blue'))
      self.assertEqual(info['cut'],[],(label,'no text cut'))
      self.assertTrue(info['page'],(label,'horizontal scroll'))
@@ -1414,7 +1426,7 @@ class ProductionJobsTests(unittest.TestCase):
    self.assertEqual((stored['v'],stored['marks'],stored['perJob']),(batch['v'],{'0':'done'},PER_JOB),'the model is never rewritten')
    self.context.clock.fast_forward(PER_JOB*1000)
    page.wait_for_function('()=>document.querySelector("[data-jobs-summary]").textContent==="Listo ✔"',timeout=5000)
-   self.assertIsNone(self.stored(page));self.assertEqual(page.locator('[data-jobs-start]').text_content(),'Iniciar lote')
+   self.assertIsNone(self.stored(page));self.assertEqual(page.locator('[data-jobs-start]').text_content(),self.text(page,'jobsStart'))
 
  # One button: Iniciar lote ↔ Detener. Every character runs its jobs at once, so the batch lasts the slowest one.
  def test_start_stop_and_finish(self):
@@ -1497,7 +1509,8 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertFalse(field('runs',1).is_disabled());field('runs',1).fill('10')
   page.wait_for_function('()=>ProductionUI.calculate().totalRuns===11*150+11*10',timeout=5000)
   saved=json.loads(page.evaluate('()=>localStorage.getItem("mm.production.plan.v1")'))
-  self.assertEqual(saved,{'v':2,'chars':[{'jobs':11,'runs':150,'me':10,'te':20},{'jobs':11,'runs':10,'me':10,'te':20}]})
+  # CAMBIO-2: a new plan's Main and an added character start with the implant checked.
+  self.assertEqual(saved,{'v':2,'chars':[{'jobs':11,'runs':150,'me':10,'te':20,'implante':True},{'jobs':11,'runs':10,'me':10,'te':20,'implante':True}]})
   # The name is edited with one click; Enter saves it.
   page.locator('[data-char-name="1"]').click();page.locator('[data-char-rename="1"]').fill('Hauler');page.keyboard.press('Enter')
   self.assertEqual(page.locator('[data-char-name="1"]').text_content(),'Hauler')
@@ -1516,7 +1529,7 @@ class ProductionJobsTests(unittest.TestCase):
      self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),label)
      info=page.evaluate('''()=>[...document.querySelectorAll('.fp-char-row')].map(r=>{
        const box=e=>e.getBoundingClientRect(),row=box(r),f=box(r.querySelector('.fp-char-fields'));
-       const parts=[...r.querySelectorAll('.fp-char-name,.fp-same,.fp-char-remove')].map(box);
+       const parts=[...r.querySelectorAll('.fp-char-name,.fp-same,.fp-char-head .fp-cf,.fp-char-remove')].map(box);
        const apart=(a,b)=>a.right<=b.left+.5||b.right<=a.left+.5||a.bottom<=b.top+.5||b.bottom<=a.top+.5;
        return {inside:parts.every(b=>b.left>=row.left-.5&&b.right<=row.right+.5),
         clear:parts.every(b=>apart(b,f))&&parts.every((a,i)=>parts.every((b,k)=>i===k||apart(a,b))),
@@ -1544,6 +1557,11 @@ class ProductionJobsTests(unittest.TestCase):
  def test_implant_repeat_and_fold(self):
   page=self.paused();page.evaluate('ProductionUI.setTab("plan")')
   plan=lambda:json.loads(page.evaluate('()=>localStorage.getItem("mm.production.plan.v1")'))
+  # CAMBIO-2: a new plan starts with Main's implant checked; unchecked first to measure the time without it.
+  self.assertTrue(page.locator('[data-char-implant="0"]').is_checked())
+  page.locator('[data-char-implant="0"]').uncheck()
+  page.wait_for_function('()=>!ProductionUI.state.chars[0].implante',timeout=5000)
+  self.assertNotIn('implante',plan()['chars'][0])
   seconds=page.evaluate('ProductionUI.calculate().seconds')
   page.locator('[data-char-implant="0"]').check()
   page.wait_for_function('s=>ProductionUI.calculate().seconds===s*0.96',arg=seconds,timeout=5000)
@@ -1562,9 +1580,13 @@ class ProductionJobsTests(unittest.TestCase):
   fold().focus();page.keyboard.press('Enter')
   self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('true',4))
   self.assertTrue(page.evaluate('()=>document.activeElement.matches("[data-char-fold=\'1\']")'),'the focus stays on the fold area')
-  page.keyboard.press('Space')
+  # CAMBIO-2: the added character starts with its own implant checked, inside the zone; unchecking it leaves Main's.
+  self.assertTrue(page.locator('[data-char-implant="1"]').is_checked())
+  page.locator('[data-char-implant="1"]').uncheck()
+  self.assertEqual(page.evaluate('ProductionUI.state.chars.map(c=>!!c.implante)'),[True,False],'«Igual» never copies the implant')
+  fold().focus();page.keyboard.press('Space')
   self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',1))
-  self.assertFalse(page.locator('[data-char-implant="1"]').is_checked(),'«Igual» never copies the implant')
+  self.assertEqual(page.locator('[data-char-implant="1"]').count(),0,'the implant is inside the folded zone')
   self.reload(page)
   self.assertEqual(page.evaluate('[ProductionUI.state.repeat,ProductionUI.state.chars.map(c=>!!c.implante)]'),[3,[True,False]])
   self.assertEqual(page.locator('[data-plan-repeat]').input_value(),'3')

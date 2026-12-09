@@ -70,7 +70,7 @@ const LEGACY=`function legacyProductionEstimate(p,recipe,quotes,adjusted,rates){
 const d=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+
  read('src/js/ui/production-jobs.js')+LEGACY+'\n({productionEstimate,legacyProductionEstimate,productionClampField,productionGroupsValid,productionResolveGroups,'+
  'productionGroupsTotals,productionFacilityOf,readProductionPlan,productionPlanText,productionPlanCut,PRODUCTION_GROUP_LIMITS,recipes:FUEL_RECIPES,'+
- 'readProductionRepeat,productionClampRepeat,PRODUCTION_IMPLANT_TIME})');
+ 'readProductionRepeat,productionClampRepeat,PRODUCTION_IMPLANT_TIME,productionDefaultPlan,productionNewChar})');
 const plain=v=>JSON.parse(JSON.stringify(v));
 const rates={broker:.0115,instant:.9663,order:.9548};
 const base=()=>({fuel:4247,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',owned:{},sent:{},included:{},manual:{},discount:{},
@@ -253,4 +253,16 @@ test('repeat ×3 also multiplies a manual installation, and the cash cost and pr
  assert.equal(one.install,100);assert.equal(three.install,300);
  assert.equal(three.expenses,three.purchases+p.shipping+p.outbound+300);
  assert.equal(run({...p,install:0,groups:gs,repeat:3}).install,0);
+});
+// CAMBIO-2: the implant starts checked for Main in a new (never stored) plan and for an added character; a stored plan
+// without the field keeps it unchecked, so no saved plan changes.
+test('the implant defaults to checked only for a new plan and an added character',()=>{
+ assert.deepEqual(plain(d.productionDefaultPlan()),[{jobs:10,runs:200,me:10,te:20,implante:true}]);
+ const saved=JSON.stringify({v:2,chars:[{jobs:10,runs:200,me:10,te:20},{jobs:4,runs:200,me:10,te:20,same:true}]});
+ assert.deepEqual(plain(d.readProductionPlan(saved)).map(c=>!!c.implante),[false,false]);
+ assert.deepEqual(plain(d.readProductionPlan(JSON.stringify({v:1,split:[3,2]}))).map(c=>!!c.implante),[false,false]);
+ const chars=[{jobs:10,runs:150,me:8,te:16},{jobs:6,runs:9,me:1,te:2}];
+ assert.deepEqual(plain(d.productionNewChar(chars)),{jobs:6,runs:150,me:8,te:16,same:true,implante:true});
+ // Stored as written: the default plan round-trips with its implant.
+ assert.deepEqual(plain(d.readProductionPlan(d.productionPlanText(d.productionDefaultPlan()))),[{jobs:10,runs:200,me:10,te:20,implante:true}]);
 });

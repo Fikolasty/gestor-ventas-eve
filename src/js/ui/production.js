@@ -32,7 +32,7 @@ const ProductionUI=(()=>{
  const securityText=()=>state.security==null?t('securityPending',{system:systemName}):t('securityValue',{system:systemName,security:t(state.security),mult:productionSecurityMultiplier(state.security)});
  // FB-PLAN-03: the characters are the source; the total jobs is derived from them.
  function setChars(chars){
-  state.chars=Array.isArray(chars)&&chars.length?chars:readProductionPlan(null);
+  state.chars=Array.isArray(chars)&&chars.length?chars:productionDefaultPlan();
   state.jobs=state.chars.reduce((a,c)=>a+c.jobs,0);
  }
  // The groups the formulas use: an Alt with «Igual» takes Main's runs, ME and TE.
@@ -40,7 +40,8 @@ const ProductionUI=(()=>{
  // REVISION-2-1: a v:1 plan cut to 11 jobs per character stays stored as it was until the user confirms the cut.
  let planCut=null;
  // FB-REP-01: the repeat ×N is stored with the plan and read on its own (none or invalid is 1).
- try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);planCut=productionPlanCut(raw);setChars(readProductionPlan(raw));state.repeat=readProductionRepeat(raw);}catch(e){setChars(null);}
+ // CAMBIO-2: nothing stored is a new plan (Main with the implant); a stored plan is read as it was.
+ try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);planCut=productionPlanCut(raw);setChars(raw==null?productionDefaultPlan():readProductionPlan(raw));state.repeat=readProductionRepeat(raw);}catch(e){setChars(null);}
  // Every field is clamped as it is typed, so what is written is always a valid plan. Nothing is written while a cut is unconfirmed.
  function savePlan(){if(planCut)return;try{localStorage.setItem(PRODUCTION_PLAN_KEY,productionPlanText(state.chars,state.repeat));}catch(e){}}
  // FB-RESULT-01: what the user types in Result lives only in PRODUCTION_RESULT_KEY, read field by field.
@@ -298,7 +299,7 @@ const ProductionUI=(()=>{
     // The plan is never restored from the draft: the last saved one wins, also if another tab wrote it.
     for(const key of Object.keys(state))if(!['jobs','chars','repeat'].includes(key)&&Object.hasOwn(draft.state,key))state[key]=draft.state[key];
     // A draft of the previous version carries the global runs/ME/TE a v:1 plan migrates with.
-    try{setChars(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY),draft.state));}catch(e){}
+    try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);setChars(raw==null?productionDefaultPlan(draft.state):readProductionPlan(raw,draft.state));}catch(e){}
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;
@@ -316,9 +317,10 @@ const ProductionUI=(()=>{
   const fig=(key,label,value,extra='')=>`<div data-out="${key}"><dt>${label}</dt><dd>${value}</dd>${extra}</div>`;
   // FB-REP-01: «Repetir lote ×N» under the Fuel Blocks figure; clamped to 1–99 while typing and when leaving.
   const repeat=`<dd class="fp-repeat"><label><span>${t('repeat')}</span><span class="fp-repeat-box"><input data-plan-repeat type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${state.repeat}"></span></label></dd>`;
-  return `<article class="fp-out-head no-tr" aria-labelledby="fp-out-name"><div class="fp-out-id">
+  // CAMBIO-2: the name has the size and weight of the two figures, the icon at its height beside it, the line under both.
+  return `<article class="fp-out-head no-tr" aria-labelledby="fp-out-name"><div class="fp-out-id"><div class="fp-out-title">
     <span class="fp-root-icon"><img class="ti" data-tid="bp${fuel.bp}" src="https://images.evetech.net/types/${fuel.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer"></span>
-    <div><h4 id="fp-out-name">${escape(fuel.name)}</h4><p class="fp-out-sub">${escape(sub)}</p></div></div>
+    <h4 id="fp-out-name">${escape(fuel.name)}</h4></div><p class="fp-out-sub">${escape(sub)}</p></div>
     <dl class="fp-out-figs">${fig('blocks',t('blocks'),typeIconHtml(fuel.id)+(m.valid?quantity(m.blocks):'—'),repeat)}${fig('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}</dl></article>`;
  }
  // FB-PLAN-03: Main uses the ESI pilot's name unless it was renamed; Alts are numbered.
@@ -329,23 +331,26 @@ const ProductionUI=(()=>{
   const off=i>0&&!!c.same&&key!=='jobs',value=off?state.chars[0][key]:c[key];
   return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}" ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span></label>`;
  }
- // FB-UI-09: Alts with «Igual» whose Runs/ME/TE are unfolded. In memory only; «Igual» starts folded.
- let charOpen=new Set();
+ // CAMBIO-2: an Alt's Runs/ME/TE/implant zone is folded while «Igual» is checked and open otherwise; the empty area
+ // between «Igual» and Trabajos flips it. The flip lives in memory only and is dropped when «Igual» changes.
+ let charFold=new Map();
+ const charFolded=(c,i)=>i>0&&(charFold.get(i)??!!c.same);
+ // CAMBIO-2: the row line is Nombre · «Igual» · (fold area) · Trabajos · × (Main: Nombre · Trabajos); below it, the
+ // zone Runs · ME · TE · «Implante −4%» (always shown for Main). The implant is always the character's own.
  function renderChars(){
   const rows=state.chars.map((c,i)=>{
-   const name=charName(c,i),folded=i>0&&!!c.same&&!charOpen.has(i);
+   const name=charName(c,i),folded=charFolded(c,i);
    const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
     `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
-   // FB-IMPL-01: the implant is always the character's own, also with «Igual».
    const implant=`<label class="fp-implant"><input type="checkbox" data-char-implant="${i}" ${c.implante?'checked':''}><span>${t('charImplant')}</span></label>`;
-   // The empty area between «Igual» and ✕ folds and unfolds Runs/ME/TE of an Alt with «Igual».
-   const fold=i&&c.same?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
-   const alt=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>${fold}<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
-   const fields=charField(c,i,'jobs',t('jobs'))+(folded?'':charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true));
-   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${implant}${alt}</div><div class="fp-char-fields">${fields}</div></div>`;
+   const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:'';
+   const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'<span class="fp-char-gap" aria-hidden="true"></span>';
+   const remove=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
+   const zone=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)}${implant}</div>`;
+   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${same}${gap}${charField(c,i,'jobs',t('jobs'))}${remove}</div>${zone}</div>`;
   }).join('');
   const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
-  return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p>${cut}<div class="fp-chars-list">${rows}</div><button type="button" class="ghost small fp-char-add" data-char-add>${t('charAdd')}</button></div>`;
+  return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p>${cut}<div class="fp-chars-list">${rows}</div></div>`;
  }
  // FB-PLAN-03: «Sistema · Instalación» from the authorized inventory; the type is detected from the structure.
  // Only when it cannot be told does the small type selector appear.
@@ -885,18 +890,16 @@ const ProductionUI=(()=>{
   const loadedIcons=new Map([...root.querySelectorAll(icons)].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[iconKey(i),i]));
   const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
-   <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel fp-lote"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
+   <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel fp-lote"><header class="fp-card-head"><h3 class="fp-panel-title">${t('batch')}</h3><button type="button" class="ghost small fp-head-btn fp-char-add" data-char-add>${t('charAdd')}</button></header><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
-   ${renderChars()}
-   ${renderSite()}</div>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
+   ${renderChars()}</div>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
    </section>
-   <section class="panel fp-out"><h3 class="fp-panel-title">${t('output')}</h3><div class="fp-out-top">${renderOutHead(m)}${renderOverview(m)}</div><div class="fp-out-bottom"><div class="fp-fields"><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
+   <section class="panel fp-out"><header class="fp-card-head"><h3 class="fp-panel-title">${t('output')}</h3><button class="ghost small fp-head-btn fp-next" type="button" data-tab="materials">${t('next')}</button></header><div class="fp-out-top">${renderOutHead(m)}${renderOverview(m)}</div><div class="fp-out-bottom"><div class="fp-fields">${renderSite()}<details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
    ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
    ${state.facility==='station'?rigPick('rigM','material'):['azbel','sotiyo'].includes(state.facility)?rigPick('rigM','combined'):rigPick('rigM','material')+rigPick('rigT','time')}
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
    ${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}${input('regionTax',t('regionTax'),'any',cleanDecimal)}
-   ${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'),'mm-form-span2')}${systemNotice?`<p class="fp-note fp-wide fp-system-notice">${escape(systemNotice)}</p>`:''}</div></details></div>
-   <button class="ghost fp-next" type="button" data-tab="materials">${t('next')}</button></div></section></div></section>
+   ${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'),'mm-form-span2')}${systemNotice?`<p class="fp-note fp-wide fp-system-notice">${escape(systemNotice)}</p>`:''}</div></details></div></div></section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    ${renderSteps(m)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}
@@ -1063,19 +1066,18 @@ const ProductionUI=(()=>{
   }
   if(at('[data-plan-cut-confirm]')){planCut=null;savePlan();render();root.querySelector('[data-char-add]')?.focus({preventScroll:true});return;}
   if(at('[data-char-add]')){
-   // A new Alt starts «Igual» to Main, with the last character's jobs.
-   const main=state.chars[0],last=state.chars.at(-1);
-   setChars([...state.chars,{jobs:last.jobs,runs:main.runs,me:main.me,te:main.te,same:true}]);savePlan();render();
+   // A new Alt starts «Igual» to Main, with the last character's jobs and (CAMBIO-2) the implant checked.
+   setChars([...state.chars,productionNewChar(state.chars)]);savePlan();render();
    root.querySelector('[data-char-add]')?.focus({preventScroll:true});return;
   }
   if((el=at('[data-char-fold]'))){
    const i=Number(el.dataset.charFold);
-   if(charOpen.has(i))charOpen.delete(i);else charOpen.add(i);
+   charFold.set(i,!charFolded(state.chars[i],i));
    render();root.querySelector(`[data-char-fold="${i}"]`)?.focus({preventScroll:true});return;
   }
   if((el=at('[data-char-remove]'))){
    const i=Number(el.dataset.charRemove);
-   if(i>0){setChars(state.chars.filter((_,k)=>k!==i));charOpen=new Set([...charOpen].filter(k=>k!==i).map(k=>k>i?k-1:k));if(charRename!=null)charRename=null;savePlan();render();}
+   if(i>0){setChars(state.chars.filter((_,k)=>k!==i));charFold=new Map([...charFold].filter(([k])=>k!==i).map(([k,v])=>[k>i?k-1:k,v]));if(charRename!=null)charRename=null;savePlan();render();}
    root.querySelector('[data-char-add]')?.focus({preventScroll:true});
   }
  });
@@ -1089,8 +1091,8 @@ const ProductionUI=(()=>{
   }
   if(!box.matches('[data-char-same]'))return;
   const i=Number(box.dataset.charSame),c={...state.chars[i]};
-  // «Igual» starts folded; without it Runs/ME/TE are always shown.
-  charOpen.delete(i);
+  // CAMBIO-2: the zone follows «Igual» again: folded when checked, open when unchecked.
+  charFold.delete(i);
   if(box.checked)c.same=true;else{delete c.same;Object.assign(c,{runs:state.chars[0].runs,me:state.chars[0].me,te:state.chars[0].te});}
   state.chars[i]=c;setChars(state.chars);savePlan();render();
  });

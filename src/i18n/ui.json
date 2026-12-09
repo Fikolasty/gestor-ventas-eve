@@ -3132,24 +3132,24 @@
     "en": "Fuel Blocks"
   },
   "production.totalRuns": {
-    "es": "Runs totales",
-    "en": "Total runs"
+    "es": "Runs Totales",
+    "en": "Total Runs"
   },
   "production.waves": {
     "es": "Tandas",
     "en": "Waves"
   },
   "production.duration": {
-    "es": "Duración del lote",
-    "en": "Batch duration"
+    "es": "Duración Lote",
+    "en": "Batch Duration"
   },
   "production.volume": {
-    "es": "Volumen del producto",
-    "en": "Product volume"
+    "es": "Volumen Producto",
+    "en": "Product Volume"
   },
   "production.next": {
-    "es": "Revisar materiales",
-    "en": "Review materials"
+    "es": "Revisar Materiales",
+    "en": "Review Materials"
   },
   "production.required": {
     "es": "Requerido",
@@ -3228,16 +3228,16 @@
     "en": "Shipped units"
   },
   "production.economic": {
-    "es": "Beneficio económico",
-    "en": "Economic profit"
+    "es": "Beneficio Económico",
+    "en": "Economic Profit"
   },
   "production.cash": {
-    "es": "Beneficio de caja",
-    "en": "Cash profit"
+    "es": "Beneficio Caja",
+    "en": "Cash Profit"
   },
   "production.even": {
-    "es": "Precio de equilibrio",
-    "en": "Break-even price"
+    "es": "Precio Equilibrio",
+    "en": "Break-Even Price"
   },
   "production.expenses": {
     "es": "COSTES DEL LOTE",
@@ -3248,44 +3248,44 @@
     "en": "COMPARE YOUR OPTIONS"
   },
   "production.sale": {
-    "es": "Venta del combustible",
-    "en": "Fuel sale"
+    "es": "Venta Combustible",
+    "en": "Fuel Sale"
   },
   "production.saleOrder": {
-    "es": "Orden de venta (Sell)",
-    "en": "Place sell order (Sell)"
+    "es": "Orden Venta (Sell)",
+    "en": "Sell Order (Sell)"
   },
   "production.saleInstant": {
-    "es": "Venta inmediata (Buy)",
-    "en": "Sell immediately (Buy)"
+    "es": "Venta Inmediata (Buy)",
+    "en": "Instant Sell (Buy)"
   },
   "production.install": {
-    "es": "Instalación del lote",
-    "en": "Batch installation"
+    "es": "Instalación Lote",
+    "en": "Batch Installation"
   },
   "production.ownedValue": {
-    "es": "Stock propio consumido",
-    "en": "Own stock consumed"
+    "es": "Stock Propio Consumido",
+    "en": "Own Stock Consumed"
   },
   "production.net": {
-    "es": "Ingreso neto de venta",
-    "en": "Net sale proceeds"
+    "es": "Ingreso Neto Venta",
+    "en": "Net Sale Proceeds"
   },
   "production.cashCost": {
-    "es": "Coste de caja",
-    "en": "Cash cost"
+    "es": "Coste Caja",
+    "en": "Cash Cost"
   },
   "production.econCost": {
-    "es": "Coste económico",
-    "en": "Economic cost"
+    "es": "Coste Económico",
+    "en": "Economic Cost"
   },
   "production.vsStock": {
-    "es": "Fabricar frente a vender tus insumos",
-    "en": "Manufacture versus selling your inputs"
+    "es": "Fabricar o Vender Insumos",
+    "en": "Make or Sell Inputs"
   },
   "production.vsBuy": {
-    "es": "Fabricar frente a comprar Fuel",
-    "en": "Manufacture versus buying Fuel"
+    "es": "Fabricar o Comprar Fuel",
+    "en": "Make or Buy Fuel"
   },
   "production.vsStockNote": {
     "es": "Diferencia tras compras, gastos y valor neto de los materiales propios utilizados.",
@@ -3348,8 +3348,8 @@
     "en": "Pending"
   },
   "production.compareOptions": {
-    "es": "Envío de materiales",
-    "en": "Materials shipping"
+    "es": "Envío Materiales",
+    "en": "Materials Shipping"
   },
   "production.menuLabel": {
     "es": "Productos de Producción",
@@ -3412,8 +3412,8 @@
     "en": "Per job"
   },
   "production.namePending": {
-    "es": "Nombre pendiente",
-    "en": "Name pending"
+    "es": "Nombre Pendiente",
+    "en": "Name Pending"
   },
   "production.statusComplete": {
     "es": "Completo",
@@ -3424,12 +3424,12 @@
     "en": "Partial"
   },
   "production.statusMost": {
-    "es": "Falta casi todo",
-    "en": "Almost all missing"
+    "es": "Falta Casi Todo",
+    "en": "Almost All Missing"
   },
   "production.statusNone": {
-    "es": "Sin existencias",
-    "en": "None in stock"
+    "es": "Sin Existencias",
+    "en": "Out of Stock"
   },
   "production.compareSaleMode": {
     "es": "Compra de Materiales",
@@ -3468,8 +3468,8 @@
     "en": "Cash Cost per Block"
   },
   "production.retryInstall": {
-    "es": "Consultar Costo de Instalación",
-    "en": "Check Installation Cost"
+    "es": "Consultar Costo Instalación",
+    "en": "Check Install Cost"
   },
   "production.compareMissingInstall": {
     "es": "Falta el costo de instalación",
@@ -3516,8 +3516,8 @@
     "en": "Sale Analysis"
   },
   "production.update": {
-    "es": "Actualizar precios",
-    "en": "Update prices"
+    "es": "Actualizar Precios",
+    "en": "Update Prices"
   },
   "production.loading": {
     "es": "Consultando ESI…",
@@ -3556,28 +3556,28 @@
     "en": "Null"
   },
   "production.rigM": {
-    "es": "Rig de materiales",
-    "en": "Material rig"
+    "es": "Rig Materiales",
+    "en": "Material Rig"
   },
   "production.rigT": {
-    "es": "Rig de tiempo",
-    "en": "Time rig"
+    "es": "Rig Tiempo",
+    "en": "Time Rig"
   },
   "production.noRig": {
-    "es": "Sin rig",
-    "en": "No rig"
+    "es": "Sin Rig",
+    "en": "No Rig"
   },
   "production.systemLoad": {
-    "es": "Consultar sistema",
-    "en": "Load system"
+    "es": "Consultar Sistema",
+    "en": "Load System"
   },
   "production.produceHere": {
-    "es": "Producir aquí",
-    "en": "Produce here"
+    "es": "Producir Aquí",
+    "en": "Produce Here"
   },
   "production.securityBonus": {
-    "es": "Seguridad · bono de rigs",
-    "en": "Security · rig bonus"
+    "es": "Seguridad · Bono Rigs",
+    "en": "Security · Rig Bonus"
   },
   "production.securityValue": {
     "es": "{system} · {security} · rigs ×{mult}",
@@ -3612,52 +3612,52 @@
     "en": "Without authorized inventory, set the system in Settings › Production System"
   },
   "production.index": {
-    "es": "Índice industrial %",
-    "en": "Industry index %"
+    "es": "Índice Industrial %",
+    "en": "Industry Index %"
   },
   "production.facilityTax": {
     "es": "Impuesto %",
     "en": "Tax %"
   },
   "production.sccTax": {
-    "es": "SCC industrial %",
+    "es": "SCC Industrial %",
     "en": "Industry SCC %"
   },
   "production.alphaTax": {
     "es": "Recargo Alpha %",
-    "en": "Alpha surcharge %"
+    "en": "Alpha Surcharge %"
   },
   "production.regionTax": {
-    "es": "Recargo regional %",
-    "en": "Regional surcharge %"
+    "es": "Recargo Regional %",
+    "en": "Regional Surcharge %"
   },
   "production.industry": {
-    "es": "Industry · nivel",
-    "en": "Industry · level"
+    "es": "Industry · Nivel",
+    "en": "Industry · Level"
   },
   "production.advanced": {
-    "es": "Advanced Industry · nivel",
-    "en": "Advanced Industry · level"
+    "es": "Advanced Industry · Nivel",
+    "en": "Advanced Industry · Level"
   },
   "production.outbound": {
-    "es": "Envío del Fuel a Jita",
-    "en": "Fuel shipping to Jita"
+    "es": "Envío a Jita",
+    "en": "Shipping to Jita"
   },
   "production.fuelPrice": {
-    "es": "Precio de venta manual",
-    "en": "Manual sale price"
+    "es": "Precio Venta Manual",
+    "en": "Manual Sale Price"
   },
   "production.advancedGroup": {
-    "es": "Perfil industrial y logística",
-    "en": "Industry profile and logistics"
+    "es": "Perfil Industrial y Logística",
+    "en": "Industry Profile and Logistics"
   },
   "production.scope": {
     "es": "Materiales comprados en Jita; venta y comparación del Fuel en Jita. Introduce cada traslado real una sola vez.",
     "en": "Materials bought in Jita; fuel sale and purchase comparison in Jita. Enter each actual shipment once."
   },
   "production.syncSkills": {
-    "es": "Usar habilidades ESI",
-    "en": "Use ESI skills"
+    "es": "Usar Habilidades ESI",
+    "en": "Use ESI Skills"
   },
   "production.noSkills": {
     "es": "Conecta tu personaje y actualiza sus habilidades primero.",
@@ -3676,44 +3676,44 @@
     "en": "Discounted buy order"
   },
   "production.discountPercent": {
-    "es": "Descuento sobre Sell %",
-    "en": "Discount from Sell %"
+    "es": "Descuento Sell %",
+    "en": "Sell Discount %"
   },
   "production.quoteMissing": {
-    "es": "Sin cotización",
-    "en": "No quote"
+    "es": "Sin Cotización",
+    "en": "No Quote"
   },
   "production.sourceEsi": {
     "es": "ESI · Jita 4-4",
     "en": "ESI · Jita 4-4"
   },
   "production.sourceManual": {
-    "es": "Precio manual",
-    "en": "Manual price"
+    "es": "Precio Manual",
+    "en": "Manual Price"
   },
   "production.updated": {
     "es": "Última consulta",
     "en": "Last query"
   },
   "production.blocksHour": {
-    "es": "Bloques por hora",
-    "en": "Blocks per hour"
+    "es": "Bloques Hora",
+    "en": "Blocks per Hour"
   },
   "production.profitHour": {
-    "es": "Beneficio por hora",
-    "en": "Profit per hour"
+    "es": "Beneficio Hora",
+    "en": "Profit per Hour"
   },
   "production.perJob": {
     "es": "Duración por trabajo",
     "en": "Duration per job"
   },
   "production.marginBlock": {
-    "es": "Beneficio por bloque",
-    "en": "Profit per block"
+    "es": "Beneficio Bloque",
+    "en": "Profit per Block"
   },
   "production.eiv": {
-    "es": "Valor estimado industrial",
-    "en": "Estimated industry value"
+    "es": "Valor Estimado Industrial",
+    "en": "Estimated Industry Value"
   },
   "production.specialHelp": {
     "es": "La seguridad sale del sistema de producción. El selector solo propone: «Producir aquí» fija el sistema (también en Ajustes). La estación solo filtra el stock de Materiales.",
@@ -3760,8 +3760,8 @@
     "en": "Units"
   },
   "production.labelIncludeMaterial": {
-    "es": "Incluir material",
-    "en": "Include material"
+    "es": "Incluir Material",
+    "en": "Include Material"
   },
   "production.labelUnit": {
     "es": "u.",
@@ -3796,8 +3796,8 @@
     "en": "Refresh"
   },
   "production.rigCombined": {
-    "es": "Rig de eficiencia",
-    "en": "Efficiency rig"
+    "es": "Rig Eficiencia",
+    "en": "Efficiency Rig"
   },
   "production.noShipment": {
     "es": "Sin materiales seleccionados para envío",
@@ -3868,8 +3868,8 @@
     "en": "Solar system not found"
   },
   "production.inventoryPartial": {
-    "es": "Inventario incompleto",
-    "en": "Incomplete inventory"
+    "es": "Inventario Incompleto",
+    "en": "Incomplete Inventory"
   },
   "production.inventoryLoaded": {
     "es": "Disponible actualizado",
@@ -3888,8 +3888,8 @@
     "en": "Review inventory"
   },
   "production.stockLocation": {
-    "es": "Ubicación del stock",
-    "en": "Stock location"
+    "es": "Ubicación Stock",
+    "en": "Stock Location"
   },
   "production.character": {
     "es": "Personaje",
@@ -3952,8 +3952,8 @@
     "en": "Container"
   },
   "production.personalHangar": {
-    "es": "Hangar personal",
-    "en": "Personal hangar"
+    "es": "Hangar Personal",
+    "en": "Personal Hangar"
   },
   "production.queryStock": {
     "es": "Consultar inventario",
@@ -5541,8 +5541,8 @@
     "en": "Jobs"
   },
   "production.jobsStart": {
-    "es": "Iniciar lote",
-    "en": "Start batch"
+    "es": "Iniciar Lote",
+    "en": "Start Batch"
   },
   "production.jobsClose": {
     "es": "Cerrar lote",
@@ -5569,20 +5569,20 @@
     "en": "{done}/{total} · {left} left"
   },
   "production.outJobs": {
-    "es": "{n} trabajos",
-    "en": "{n} jobs"
+    "es": "{n} Trabajos",
+    "en": "{n} Jobs"
   },
   "production.outJobsOne": {
-    "es": "1 trabajo",
-    "en": "1 job"
+    "es": "1 Trabajo",
+    "en": "1 Job"
   },
   "production.outChars": {
-    "es": "{n} personajes",
-    "en": "{n} characters"
+    "es": "{n} Personajes",
+    "en": "{n} Characters"
   },
   "production.outCharsOne": {
-    "es": "1 personaje",
-    "en": "1 character"
+    "es": "1 Personaje",
+    "en": "1 Character"
   },
   "production.split": {
     "es": "Reparto",
@@ -5725,8 +5725,8 @@
     "en": "At what price"
   },
   "production.resultMyPrice": {
-    "es": "Mi precio",
-    "en": "My price"
+    "es": "Mi Precio",
+    "en": "My Price"
   },
   "production.resultStatusLine": {
     "es": "Vendes en {where} a {price} por Fuel Block ({source})",
@@ -5773,24 +5773,24 @@
     "en": "Where you bought it"
   },
   "production.resultOriginOrder": {
-    "es": "Jita · orden",
-    "en": "Jita · order"
+    "es": "Jita · Orden",
+    "en": "Jita · Order"
   },
   "production.resultOriginDirect": {
-    "es": "Jita · directa",
-    "en": "Jita · direct"
+    "es": "Jita · Directa",
+    "en": "Jita · Direct"
   },
   "production.resultOriginPlayer": {
-    "es": "Otro jugador",
-    "en": "Another player"
+    "es": "Otro Jugador",
+    "en": "Other Player"
   },
   "production.resultPaidUnit": {
-    "es": "Pagaste por unidad",
-    "en": "You paid per unit"
+    "es": "Pagaste por Unidad",
+    "en": "Paid per Unit"
   },
   "production.resultPaidLot": {
-    "es": "Precio del lote",
-    "en": "Lot price"
+    "es": "Precio Lote",
+    "en": "Lot Price"
   },
   "production.resultRealUnit": {
     "es": "Costo real c/u",
@@ -5821,12 +5821,12 @@
     "en": "Manufacturing versus selling the materials as they are, including what you bought."
   },
   "production.resultMake": {
-    "es": "Fabricar y vender",
-    "en": "Manufacture and sell"
+    "es": "Fabricar y Vender",
+    "en": "Make and Sell"
   },
   "production.resultSellMaterials": {
-    "es": "Vender los materiales",
-    "en": "Sell the materials"
+    "es": "Vender Materiales",
+    "en": "Sell Materials"
   },
   "production.resultBest": {
     "es": "★ La mejor opción",
@@ -5905,20 +5905,20 @@
     "en": "Step {k} of {n}"
   },
   "production.stepsAllDone": {
-    "es": "Plan completado: {n} de {n}",
-    "en": "Plan complete: {n} of {n}"
+    "es": "Plan Completado: {n} de {n}",
+    "en": "Plan Complete: {n} of {n}"
   },
   "production.stepsModeHeading": {
     "es": "¿Qué priorizas?",
     "en": "What do you prioritize?"
   },
   "production.stepsModeProfit": {
-    "es": "Máxima ganancia",
-    "en": "Maximum profit"
+    "es": "Máxima Ganancia",
+    "en": "Maximum Profit"
   },
   "production.stepsModeFast": {
-    "es": "Más rápido de conseguir",
-    "en": "Fastest to get"
+    "es": "Más Rápido de Conseguir",
+    "en": "Fastest to Get"
   },
   "production.stepsModeProfitHelp": {
     "es": "Cada paso te recomienda lo más barato.",
@@ -5933,32 +5933,32 @@
     "en": "Blueprints (BP)"
   },
   "production.stepsBpInclude": {
-    "es": "Incluir el costo de los planos en el gasto",
-    "en": "Include the blueprint cost in the spending"
+    "es": "Incluir Costo Planos",
+    "en": "Include Blueprint Cost"
   },
   "production.stepsBpHelp": {
     "es": "Suma el BPO/BPC del Fuel Block ({price}) al gasto del proyecto.",
     "en": "Adds the Fuel Block BPO/BPC ({price}) to the project spending."
   },
   "production.stepsPiTitle": {
-    "es": "Consigue lo de Planetary Industry",
-    "en": "Get the Planetary Industry materials"
+    "es": "Consigue Materiales PI",
+    "en": "Get PI Materials"
   },
   "production.stepsPiDesc": {
     "es": "Salen de la Industria Planetaria, o los compras en Jita.",
     "en": "They come from Planetary Industry, or you buy them in Jita."
   },
   "production.stepsIceTitle": {
-    "es": "Consigue los productos del hielo",
-    "en": "Get the ice products"
+    "es": "Consigue Productos Hielo",
+    "en": "Get Ice Products"
   },
   "production.stepsIceDesc": {
     "es": "Salen de reprocesar el hielo de Catch, o los compras en Jita. El Liquid Ozone ocupa mucho: compara el courier.",
     "en": "They come from reprocessing ice from Catch, or you buy them in Jita. Liquid Ozone takes a lot of space: compare the courier."
   },
   "production.stepsHaulTitle": {
-    "es": "Lleva todo a {system}",
-    "en": "Take everything to {system}"
+    "es": "Lleva Todo a {system}",
+    "en": "Haul to {system}"
   },
   "production.stepsHaulDesc": {
     "es": "Lleva {m3} m³ desde Jita a {system}. Courier ya sumado: {amount}.",
@@ -5969,8 +5969,8 @@
     "en": "You need no courier: everything already arrives in {system}."
   },
   "production.stepsStockTitle": {
-    "es": "Revisa tu inventario",
-    "en": "Check your inventory"
+    "es": "Revisa Inventario",
+    "en": "Check Inventory"
   },
   "production.stepsStockDesc": {
     "es": "Comparamos tus materiales con lo que pide el plan. Verificados: {n} de {total}.",
@@ -5981,16 +5981,16 @@
     "en": "Check with ESI"
   },
   "production.stepsJobsTitle": {
-    "es": "Instala los {n} trabajos",
-    "en": "Install the {n} jobs"
+    "es": "Instala {n} Trabajos",
+    "en": "Install {n} Jobs"
   },
   "production.stepsJobsDesc": {
     "es": "{split}",
     "en": "{split}"
   },
   "production.stepsSellTitle": {
-    "es": "Espera y vende",
-    "en": "Wait and sell"
+    "es": "Espera y Vende",
+    "en": "Wait and Sell"
   },
   "production.stepsSellDesc": {
     "es": "Terminan en {duration}. Vende en {place} al precio de {price}.",
@@ -6033,16 +6033,16 @@
     "en": "✔ Plan saved in this browser"
   },
   "production.checkReset": {
-    "es": "↺ Reiniciar plan",
-    "en": "↺ Reset plan"
+    "es": "↺ Reiniciar Plan",
+    "en": "↺ Reset Plan"
   },
   "production.checkResetAsk": {
     "es": "¿Borrar tu progreso?",
     "en": "Clear your progress?"
   },
   "production.checkResetYes": {
-    "es": "Sí, reiniciar",
-    "en": "Yes, reset"
+    "es": "Sí, Reiniciar",
+    "en": "Yes, Reset"
   },
   "production.checkResetNo": {
     "es": "Cancelar",
@@ -6073,8 +6073,8 @@
     "en": "Locked"
   },
   "production.checkGotIt": {
-    "es": "Ya lo conseguí",
-    "en": "I got it"
+    "es": "Ya Lo Conseguí",
+    "en": "I Got It"
   },
   "production.checkDone": {
     "es": "Hecho",
@@ -6117,8 +6117,8 @@
     "en": "What to do"
   },
   "production.checkCopyAll": {
-    "es": "Copiar toda la lista",
-    "en": "Copy the whole list"
+    "es": "Copiar Todo",
+    "en": "Copy All"
   },
   "production.checkCopied": {
     "es": "✔ Copiado",
@@ -6154,23 +6154,23 @@
   },
   "production.checkOptMakePi": {
     "es": "Hazlo con PI",
-    "en": "Make it with PI"
+    "en": "Make with PI"
   },
   "production.checkOptMakeIce": {
-    "es": "Minarlo tú",
-    "en": "Mine it yourself"
+    "es": "Minarlo Tú",
+    "en": "Mine It Yourself"
   },
   "production.checkOptContract": {
-    "es": "Contrato con un jugador",
-    "en": "Contract with a player"
+    "es": "Contrato Jugador",
+    "en": "Player Contract"
   },
   "production.checkOptOrder": {
-    "es": "Orden de compra en Jita",
-    "en": "Buy order in Jita"
+    "es": "Orden Compra Jita",
+    "en": "Jita Buy Order"
   },
   "production.checkOptInstant": {
-    "es": "Comprar al instante en Jita",
-    "en": "Buy instantly in Jita"
+    "es": "Compra Inmediata Jita",
+    "en": "Jita Instant Buy"
   },
   "production.checkOptLocal": {
     "es": "Comprar en {system}",
@@ -6325,8 +6325,8 @@
     "en": "Rename"
   },
   "production.charAdd": {
-    "es": "+ Añadir personaje",
-    "en": "+ Add character"
+    "es": "+ Añadir Personaje",
+    "en": "+ Add Character"
   },
   "production.planCut": {
     "es": "El plan guardado tenía {from} trabajos; con un máximo de 11 por personaje quedan {to}. No se guarda ningún cambio hasta que confirmes.",
@@ -6341,20 +6341,20 @@
     "en": "System"
   },
   "production.siteNoStation": {
-    "es": "Elige la instalación",
-    "en": "Choose the facility"
+    "es": "Elegir Instalación",
+    "en": "Choose Facility"
   },
   "production.facilityType": {
-    "es": "Tipo de instalación",
-    "en": "Facility type"
+    "es": "Tipo Instalación",
+    "en": "Facility Type"
   },
   "production.stationTaxJob": {
-    "es": "Impuesto de la estación por trabajo",
-    "en": "Station tax per job"
+    "es": "Tax Estación Trabajo",
+    "en": "Job Station Tax"
   },
   "production.stationTaxBatch": {
-    "es": "Impuesto de la estación por lote",
-    "en": "Station tax per batch"
+    "es": "Tax Estación Lote",
+    "en": "Batch Station Tax"
   },
   "production.jobsStop": {
     "es": "Detener",
@@ -6373,12 +6373,12 @@
     "en": "Implant −4%"
   },
   "production.charFold": {
-    "es": "Runs, ME y TE · {name}",
-    "en": "Runs, ME and TE · {name}"
+    "es": "Runs, ME, TE e implante · {name}",
+    "en": "Runs, ME, TE and implant · {name}"
   },
   "production.repeat": {
-    "es": "Repetir lote ×",
-    "en": "Repeat batch ×"
+    "es": "Repetir Lote ×",
+    "en": "Repeat Batch ×"
   },
   "production.resultInvestment": {
     "es": "Inversión",
