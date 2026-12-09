@@ -314,14 +314,12 @@ const ProductionUI=(()=>{
   const fuel=fuels.find(f=>f.id===state.fuel),ok=m.valid&&!m.pending;
   const jobsN=m.valid?m.jobs:null,charsN=state.chars.length;
   const sub=`${t(jobsN===1?'outJobsOne':'outJobs',{n:jobsN==null?'—':num(jobsN)})} · ${t(charsN===1?'outCharsOne':'outChars',{n:num(charsN)})}`;
-  const fig=(key,label,value,extra='')=>`<div data-out="${key}"><dt>${label}</dt><dd>${value}</dd>${extra}</div>`;
-  // FB-REP-01: «Repetir lote ×N» under the Fuel Blocks figure; clamped to 1–99 while typing and when leaving.
-  const repeat=`<dd class="fp-repeat"><label><span>${t('repeat')}</span><span class="fp-repeat-box"><input data-plan-repeat type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${state.repeat}"></span></label></dd>`;
+  const fig=(key,label,value)=>`<div data-out="${key}"><dt>${label}</dt><dd>${value}</dd></div>`;
   // CAMBIO-2: the name has the size and weight of the two figures, the icon at its height beside it, the line under both.
   return `<article class="fp-out-head no-tr" aria-labelledby="fp-out-name"><div class="fp-out-id"><div class="fp-out-title">
     <span class="fp-root-icon"><img class="ti" data-tid="bp${fuel.bp}" src="https://images.evetech.net/types/${fuel.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer"></span>
     <h4 id="fp-out-name">${escape(fuel.name)}</h4></div><p class="fp-out-sub">${escape(sub)}</p></div>
-    <dl class="fp-out-figs">${fig('blocks',t('blocks'),typeIconHtml(fuel.id)+(m.valid?quantity(m.blocks):'—'),repeat)}${fig('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}</dl></article>`;
+    <dl class="fp-out-figs">${fig('blocks',t('blocks'),typeIconHtml(fuel.id)+(m.valid?quantity(m.blocks):'—'))}${fig('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}</dl></article>`;
  }
  // FB-PLAN-03: Main uses the ESI pilot's name unless it was renamed; Alts are numbered.
  let charRename=null;
@@ -335,8 +333,8 @@ const ProductionUI=(()=>{
  // between «Igual» and Trabajos flips it. The flip lives in memory only and is dropped when «Igual» changes.
  let charFold=new Map();
  const charFolded=(c,i)=>i>0&&(charFold.get(i)??!!c.same);
- // CAMBIO-2: the row line is Nombre · «Igual» · (fold area) · Trabajos · × (Main: Nombre · Trabajos); below it, the
- // zone Runs · ME · TE · «Implante −4%» (always shown for Main). The implant is always the character's own.
+ // CAMBIO-2: the row line is Nombre · «Igual» · (fold area) · Trabajos · × (CAMBIO-3, Main: only Nombre); below it, the
+ // zone Runs · ME · TE · «Implante −4%» (always shown for Main, then its Trabajos on the right). The implant is always the character's own.
  function renderChars(){
   const rows=state.chars.map((c,i)=>{
    const name=charName(c,i),folded=charFolded(c,i);
@@ -344,10 +342,12 @@ const ProductionUI=(()=>{
     `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
    const implant=`<label class="fp-implant"><input type="checkbox" data-char-implant="${i}" ${c.implante?'checked':''}><span>${t('charImplant')}</span></label>`;
    const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:'';
-   const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'<span class="fp-char-gap" aria-hidden="true"></span>';
+   const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
    const remove=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
-   const zone=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)}${implant}</div>`;
-   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${same}${gap}${charField(c,i,'jobs',t('jobs'))}${remove}</div>${zone}</div>`;
+   // CAMBIO-3: Main's Trabajos closes its zone, followed by an invisible slot as wide as an Alt's ×, so both line up.
+   const jobs=charField(c,i,'jobs',t('jobs')),end=i?'':`<div class="fp-char-end">${jobs}<span class="fp-char-x" aria-hidden="true"></span></div>`;
+   const zone=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)}${implant}${end}</div>`;
+   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${same}${gap}${i?jobs:''}${remove}</div>${zone}</div>`;
   }).join('');
   const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
   return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p>${cut}<div class="fp-chars-list">${rows}</div></div>`;
@@ -362,8 +362,10 @@ const ProductionUI=(()=>{
  }
  function renderSite(){
   const type=siteKind()?'':pick('facility',t('facilityType'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']],'fp-site-type');
-  return `<div class="fp-wide fp-site mm-form-scope"><div class="fp-fields mm-form-grid">${systemStationSelects('site')}${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${type}${produceHereBox()}${catalogLine()}</div></div>`;
+  return `<div class="fp-wide fp-site mm-form-scope"><div class="fp-fields mm-form-grid">${systemStationSelects('site')}${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${type}${produceHereBox()}${repeatBox()}${catalogLine()}</div></div>`;
  }
+ // FB-REP-01 / CAMBIO-3: «Repetir Lote» closes the installation row on the right; clamped to 1–99 while typing and when leaving.
+ const repeatBox=()=>`<div class="fp-repeat"><label><span>${t('repeat')}</span><span class="fp-repeat-box"><input data-plan-repeat type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${state.repeat}"></span></label></div>`;
  // FB-PLAN-03: blue figures, grey labels. Duration is the slowest character; the station tax per job is an average.
  function renderOverview(m){
   const ok=m.valid&&!m.pending,isk=n=>ok&&Number.isFinite(n)?quantity(Math.round(n),num(Math.round(n))+' ISK'):'—';

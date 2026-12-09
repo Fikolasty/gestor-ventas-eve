@@ -524,7 +524,8 @@ class InventoryTests(base.unittest.TestCase):
    before=[]
    for _ in range(16):
     self.p.keyboard.press('Tab')
-    where=self.p.evaluate('()=>{const a=document.activeElement;return a.matches("#fp-industry-profile>summary")?"summary":a.closest(".fp-out-top,.fp-jobs")?"out":"other"}')
+    # CAMBIO-3: «Repetir Lote» follows «Producir aquí» in the installation row.
+    where=self.p.evaluate('()=>{const a=document.activeElement;return a.matches("#fp-industry-profile>summary")?"summary":a.closest(".fp-out-top,.fp-jobs")||a.matches("[data-plan-repeat]")?"out":"other"}')
     before.append(where)
     if where!='out':break
    self.assertEqual(before[-1],'summary',(light,'focus reaches the profile summary after the output segment',before))

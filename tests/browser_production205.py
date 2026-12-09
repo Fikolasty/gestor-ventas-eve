@@ -1073,7 +1073,14 @@ class ProductionTests(unittest.TestCase):
        place:[!!bottom.contains(profile),!!bottom.contains(next),!!lote.contains(profile),!!lote.contains(next),profile.open],
        accent:getComputedStyle(produce).accentColor,accentBlue:probe('accentColor','var(--prod-blue)'),
        cut:[...out.querySelectorAll('*')].filter(e=>e.getClientRects().length&&e.clientWidth&&e.scrollWidth>e.clientWidth+1&&!e.closest('select')).map(e=>e.tagName+'.'+e.className),
+       // CAMBIO-3: «Repetir Lote» left the product card for the installation row, on the right of «Producir Aquí».
+       repeat:(()=>{const r=q('[data-plan-repeat]'),cell=r.closest('.fp-repeat'),grid=site.querySelector('.mm-form-grid'),mid=e=>(box(e).top+box(e).bottom)/2;
+        return {inSite:site.contains(r)&&!head.contains(r),right:Math.abs(box(cell).right-box(grid).right)<=1,sameRow:Math.abs(mid(cell)-mid(produce.closest('label')))<=2,
+         inside:box(cell).left>=box(grid).left-.5,label:cell.textContent.trim()};})(),
        page:document.documentElement.scrollWidth<=innerWidth+1,below:box(out).top>=box(lote).bottom-.5};}''')
+     self.assertTrue(info['repeat']['inSite'] and info['repeat']['right'] and info['repeat']['inside'],(label,info['repeat']))
+     self.assertNotIn('×',info['repeat']['label'],label)
+     if width>630:self.assertTrue(info['repeat']['sameRow'],(label,'«Repetir Lote» on the row of «Producir Aquí»',info['repeat']))
      self.assertEqual(info['order'],[True,True,True,True],(label,'top → bottom, no strip in Plan, installation before the profile in the right card'))
      self.assertTrue(all(info['headBtn']),(label,'«Revisar Materiales» in the card head, right of its title',info['headBtn']))
      self.assertEqual(info['name'][0],info['name'][1],(label,'the product name has the size of the figures'))
@@ -1546,6 +1553,12 @@ class ProductionJobsTests(unittest.TestCase):
      for k,row in enumerate(info):
       self.assertTrue(row['inside'] and row['clear'],(label,k,row))
       self.assertGreaterEqual(row['name'],40,(label,k,'the name keeps room to be read'))
+     # CAMBIO-3: Main's Trabajos sits in its Runs · ME · TE · implant zone, its right edge on the Alts' Trabajos.
+     jobs=page.evaluate('''()=>({head:!!document.querySelector('[data-char-row="0"] .fp-char-head [data-char-field]'),
+       zone:!!document.querySelector('[data-char-row="0"] .fp-char-fields [data-char-field="jobs"]'),
+       right:[0,1].map(i=>document.querySelector(`[data-char-field="jobs"][data-char="${i}"]`).closest('.fp-cf-box').getBoundingClientRect().right)})''')
+     self.assertEqual((jobs['head'],jobs['zone']),(False,True),label)
+     if width in (630,1440):self.assertLessEqual(abs(jobs['right'][0]-jobs['right'][1]),1,(label,'Main Trabajos lines up with the Alts',jobs['right']))
      if width<=980:self.assertTrue(all(row['stacked'] for row in info),(label,'two lines'))
   page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light");ProductionUI.render()}')
 

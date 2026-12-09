@@ -6377,8 +6377,8 @@
     "en": "Runs, ME, TE and implant · {name}"
   },
   "production.repeat": {
-    "es": "Repetir Lote ×",
-    "en": "Repeat Batch ×"
+    "es": "Repetir Lote",
+    "en": "Repeat Batch"
   },
   "production.resultInvestment": {
     "es": "Inversión",

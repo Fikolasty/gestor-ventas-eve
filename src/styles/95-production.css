@@ -380,7 +380,8 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 /* FB-PLAN-03 / CAMBIO-2 — one row per character: the line Nombre · «Igual» · (fold area) · Trabajos · × and, under it,
    the zone Runs · ME · TE · «Implante −4%» (folded for an Alt while «Igual» is checked). */
 #production .fp-chars-title{margin:0 0 8px;color:var(--mut);font-size:13px}
-#production .fp-chars-list{display:grid;gap:10px;container:fp-chars/inline-size}
+/* CAMBIO-3: --fp-char-x is the one width of an Alt's × and of Main's invisible slot after its Trabajos. */
+#production .fp-chars-list{--fp-char-x:28px;display:grid;gap:10px;container:fp-chars/inline-size}
 #production .fp-char-row{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
 #production .fp-char-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;min-height:36px}
 #production .fp-char-name{min-width:0;max-width:100%;margin:0;padding:4px 6px;border:1px dashed transparent;border-radius:6px;background:none;color:var(--txt);font:650 14px/1.3 var(--f-ui);text-align:start;white-space:normal;overflow-wrap:anywhere;cursor:text}
@@ -388,19 +389,27 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production .fp-char-rename{flex:1 1 160px;min-width:0;width:auto;height:32px;min-height:32px;margin:0;padding:0 8px;font-size:14px}
 #production .fp-same,#production .fp-implant{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;color:var(--txt);font-size:13px;white-space:nowrap;cursor:pointer}
 #production .fp-same input,#production .fp-implant input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--prod-blue)}
-/* The empty area between «Igual» and Trabajos folds the zone: transparent, no icon, keyboard reachable. Main has a plain gap. */
-#production .fp-char-fold,#production .fp-char-gap{flex:1 1 24px;align-self:stretch;min-width:24px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none}
+/* The empty area between «Igual» and Trabajos folds the zone: transparent, no icon, keyboard reachable. */
+#production .fp-char-fold{flex:1 1 24px;align-self:stretch;min-width:24px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none}
 #production .fp-char-fold{cursor:pointer}
 #production .fp-char-fold:hover{background:none}
 #production .fp-char-fold:focus-visible{outline:2px solid var(--prod-blue);outline-offset:-2px}
-#production .fp-char-remove{flex:none;width:28px;height:28px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--prod-blue);opacity:.7;font-size:20px;line-height:1;cursor:pointer}
+#production .fp-char-remove{flex:none;width:var(--fp-char-x);height:28px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--prod-blue);opacity:.7;font-size:20px;line-height:1;cursor:pointer}
 #production .fp-char-remove:hover{background:none;color:var(--prod-blue-text);opacity:1}
 #production .fp-char-remove:focus-visible{outline:2px solid var(--prod-blue);outline-offset:-2px;opacity:1}
-/* Trabajos sits on the row line, compact: its label beside the field. */
-#production .fp-char-head .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
-#production .fp-char-head .fp-cf-box{width:56px}
+/* Trabajos sits on the row line, compact: its label beside the field. CAMBIO-3: Main's sits at the right of its zone,
+   then a slot of --fp-char-x with the head's 8 px gap, so its right edge is the Alts' one. */
+#production .fp-char-head .fp-cf,#production .fp-char-end .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
+#production .fp-char-head .fp-cf-box,#production .fp-char-end .fp-cf-box{width:56px}
 #production .fp-char-fields{display:grid;grid-template-columns:repeat(3,72px) auto;align-items:end;gap:8px 12px}
+#production .fp-char-fields:has(.fp-char-end){grid-template-columns:repeat(3,72px) auto minmax(0,1fr)}
 #production .fp-char-fields .fp-implant{align-self:center;margin-top:18px}
+#production .fp-char-end{display:flex;align-items:center;gap:8px;justify-self:end;min-width:0}
+#production .fp-char-x{flex:none;width:var(--fp-char-x)}
+/* Not enough room beside the implant: Main's Trabajos takes its own line, still on the right. */
+@container fp-chars (max-width:579px){
+ #production .fp-char-fields .fp-char-end{grid-column:1/-1}
+}
 #production .fp-cf{display:flex;flex-direction:column;gap:4px;margin:0;font-size:12px}
 #production .fp-cf-box{display:flex;align-items:center;height:34px;box-sizing:border-box;padding:0 8px;border:1px solid rgba(222,220,209,.14);border-radius:8px;background:rgba(0,0,0,.35)}
 html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(31,30,29,.133)}
@@ -446,8 +455,13 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-overview dd{margin:0;font-size:16px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums}
 #production .fp-overview dd .fp-copy{white-space:normal}
 /* FB-REP-01: «Repetir lote ×» under the Fuel Blocks figure; a small blue field without steppers. */
-#production .fp-out-figs dd.fp-repeat{display:block;margin:8px 0 0;font:inherit;font-size:13px;letter-spacing:0;color:var(--mut)}
-#production .fp-repeat label{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap}
+/* CAMBIO-3: «Repetir Lote» is the last cell of the installation row, on the right; in the two-column card «Producir
+   Aquí» gives up its full line to share it. */
+#production .mm-form-grid>.fp-repeat{grid-column:-2/-1;justify-self:end;display:flex;align-items:center;height:var(--control-h);min-width:0;color:var(--txt);font-size:var(--control-fs)}
+@container mm-form (max-width:580px){
+ #production .mm-form-grid>.fp-produce-here:has(+.fp-repeat){grid-column:1}
+}
+#production .fp-repeat label{display:inline-flex;align-items:center;gap:8px;margin:0;white-space:nowrap}
 /* The global input rule forces its border with !important: the blue border lives on the wrapper, as in .fp-cf-box. */
 #production .fp-repeat-box{display:inline-flex;box-sizing:border-box;width:44px;height:30px;border:1px solid var(--prod-blue);border-radius:6px;background:var(--surface-card)}
 #production .fp-repeat-box:focus-within{outline:2px solid var(--prod-blue);outline-offset:1px}
