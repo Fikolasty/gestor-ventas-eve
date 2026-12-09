@@ -3447,3 +3447,17 @@ Solo presentación (`production.js`, `95-production.css`, `ui.json`, pruebas); f
 
 **Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE (sin Fiko, Actions ni HTTPS).
 
+## Producción: Pasos con hielo + ozono y pasos ya cubiertos — PASOS-HIELO-01 / PASOS-FALTA-01 / PASOS-MIGRA-01 (2026-12-09, candidata local)
+
+- **Seis pasos:** el Liquid Ozone pasa a ser la cuarta fila de «Consigue los productos del hielo»; chips, opciones y courier de orden/instantáneo cuentan las cuatro filas. «Minarlo tú» (solo Helium) usa Clear Icicle + Krystallos (Dark Glitter deja de usarse) y solo menciona el ozono que sobra como regalo.
+- **Solo lo que falta:** las cantidades siguen saliendo de `missing` de Materiales. Un paso de compra con falta 0 en todas sus filas sale «Ya lo tienes ✔», y «Lleva todo a…» sale «Nada que llevar» cuando nada viaja desde Jita; son estados derivados, abribles en solo lectura, que desbloquean el siguiente y nunca se guardan.
+- **Persistencia:** misma clave `mm.production.checklist.v1`; el plan pasa a `v:2` y los planes `v:1` se migran (detalle en `docs/PRODUCTION_CHECKLIST.md`).
+
+| Ficha OQS | Valor |
+|---|---|
+| ID | PASOS-HIELO-01 · PASOS-FALTA-01 · PASOS-MIGRA-01 |
+| Riesgo | Alto (economía y persistencia) |
+| Aceptación observable | 6 pasos en `#fp-steps`; chip 16273 en `[data-step=ice]`; `data-state="have"` sin botón ni opciones y siguiente `current`; plan guardado `v:2` sin `ozone` ni derivados |
+| Prueba | `tests/production-checklist.test.cjs`, `tests/browser_production_checklist.py` |
+
+**Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE.

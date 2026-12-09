@@ -1,9 +1,12 @@
 // FB-CHECKLIST-01: Fuel Blocks step-by-step plan (brief §6/§13). Pure: no DOM, settings or storage.
 // Option costs, the recommendation (maximum profit / fastest to get without a loss), mining figures and
-// the defensive reader/writer of mm.production.checklist.v1 (one plan per Fuel Block). Quotes, rates and tariffs come in as arguments.
+// the derived «have» steps and the defensive reader/writer of mm.production.checklist.v1 (one plan per Fuel Block). Quotes, rates and tariffs come in as arguments.
 const PRODUCTION_CHECKLIST_KEY='mm.production.checklist.v1';
-const CHECKLIST_STEPS=['pi','ice','ozone','haul','stock','jobs','sell'];
-const CHECKLIST_BUY_STEPS=['pi','ice','ozone'];
+// PASOS-HIELO-01: six steps; Liquid Ozone is one more row of the ice step (it comes from the same reprocessing).
+const CHECKLIST_STEPS=['pi','ice','haul','stock','jobs','sell'];
+const CHECKLIST_BUY_STEPS=['pi','ice'];
+// Plans saved before PASOS-HIELO-01 (plan v:1) had a separate ozone step; only the reader migrates them.
+const CHECKLIST_V1_STEPS=['pi','ice','ozone','haul','stock','jobs','sell'],CHECKLIST_V1_BUY=['pi','ice','ozone'];
 // List order (make always first); ties in maximum profit follow it.
 const CHECKLIST_OPTIONS=['make','contract','order','instant','local'];
 // Relative convenience for «Fastest to get», no times: instant > local > contract > order > make.
@@ -11,7 +14,7 @@ const CHECKLIST_FAST=['instant','local','contract','order','make'];
 const CHECKLIST_EDITABLE=['contract','order','instant','local'];
 // Brief §13, region Catch (constant, no setting): yield per unit of ice at 100%. Verify against the SDE;
 // the Node test compares them with REFINE in src/refine.js («Clear Icicle IV-Grade» = key «Enriched Clear Icicle»).
-const CHECKLIST_ICE={icicle:{name:'Clear Icicle IV-Grade',out:{He:483,HW:104,LO:55,Sr:1}},krystallos:{HW:173,LO:691,Sr:173},darkGlitter:{HW:691,LO:1381,Sr:69}};
+const CHECKLIST_ICE={icicle:{name:'Clear Icicle IV-Grade',out:{He:483,HW:104,LO:55,Sr:1}},krystallos:{HW:173,LO:691,Sr:173}};
 const checklistNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const checklistObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 // Your price is a whole ISK total for the step.
@@ -40,39 +43,34 @@ function checklistOptionCost({option,rows,quotes,broker,courierM3,custom}){
 }
 // EVE rounds reprocessing output down. A tiny tolerance keeps exact products from flipping on float noise.
 const checklistFloor=v=>Math.floor(v+1e-9),checklistCeil=v=>Math.max(0,Math.ceil(v-1e-9));
-// Isotopes from Clear Icicle IV-Grade; whatever Strontium/Heavy Water is still short comes from Krystallos.
-function iceMiningPlan({isotope,heavyWater,strontium},pct){
+// Isotopes from Clear Icicle IV-Grade; whatever Strontium, Heavy Water or Liquid Ozone is still short comes from
+// Krystallos. ozoneGift is only the Liquid Ozone left over above what you need (0 when nothing is left).
+function iceMiningPlan({isotope,heavyWater,strontium,ozone},pct){
  if(!checklistNumber(pct)||pct<=0||pct>100)return null;
- const y=pct/100,ice=CHECKLIST_ICE,whole=v=>Number.isSafeInteger(v)&&v>0?v:0;
+ const y=pct/100,ice=CHECKLIST_ICE,kry=ice.krystallos,whole=v=>Number.isSafeInteger(v)&&v>0?v:0;
  const N=checklistCeil(whole(isotope)/(ice.icicle.out.He*y));
  const hw1=checklistFloor(N*ice.icicle.out.HW*y),lo1=checklistFloor(N*ice.icicle.out.LO*y),sr1=checklistFloor(N*ice.icicle.out.Sr*y);
- const srShort=Math.max(0,whole(strontium)-sr1),hwShort=Math.max(0,whole(heavyWater)-hw1);
- const M=checklistCeil(Math.max(srShort,hwShort)/(ice.krystallos.Sr*y));
- return {icicle:N,krystallos:M,heavyWater:hw1,ozoneGift:lo1+checklistFloor(M*ice.krystallos.LO*y),strontiumShort:srShort,heavyWaterShort:hwShort};
+ const srShort=Math.max(0,whole(strontium)-sr1),hwShort=Math.max(0,whole(heavyWater)-hw1),loShort=Math.max(0,whole(ozone)-lo1);
+ const M=Math.max(checklistCeil(srShort/(kry.Sr*y)),checklistCeil(hwShort/(kry.HW*y)),checklistCeil(loShort/(kry.LO*y)));
+ return {icicle:N,krystallos:M,heavyWater:hw1,liquidOzone:lo1,ozoneGift:Math.max(0,lo1+checklistFloor(M*kry.LO*y)-whole(ozone)),
+  strontiumShort:srShort,heavyWaterShort:hwShort,ozoneShort:loShort};
 }
-// Liquid Ozone from Dark Glitter.
-function ozoneMiningPlan(ozone,pct){
- if(!checklistNumber(pct)||pct<=0||pct>100)return null;
- return checklistCeil((Number.isSafeInteger(ozone)&&ozone>0?ozone:0)/(CHECKLIST_ICE.darkGlitter.LO*pct/100));
-}
-// A step can carry gift options: the ozone step uses them when the ice step is mined (§13).
-const checklistStepOptions=(step,chosen)=>step.gift&&chosen[step.gift.step]===step.gift.key?step.gift.options:step.options;
 const checklistUsable=o=>!!o&&o.available&&checklistNumber(o.total);
 function checklistCheapest(options){
  let best=null;
  for(const o of options)if(checklistUsable(o)&&(best==null||o.total<best.total))best=o;
  return best;
 }
-// steps=[{id,options:[{key,total,available}],gift?}] for steps 1–3 (4–7 cost nothing).
+// steps=[{id,options:[{key,total,available}]}] for the buying steps 1–2 (3–6 cost nothing).
 // base = revenue − installation − outbound (null when unknown); bp = blueprint cost (0 when not counted, null without a price).
 function checklistRecommend({steps,mode,done={},over={},base,bp=0}){
  const find=(options,key)=>options.find(o=>o.key===key);
  const ownKey=(step,options)=>{const key=over[step.id];return key&&checklistUsable(find(options,key))?key:null;};
  const budget=checklistNumber(base)&&checklistNumber(bp)?base-bp:null;
  const recommended={},chosen={};
- const priced=(choices)=>{let sum=0;for(const step of steps){const o=find(checklistStepOptions(step,choices),choices[step.id]);if(!checklistUsable(o))return null;sum+=o.total;}return sum;};
+ const priced=(choices)=>{let sum=0;for(const step of steps){const o=find(step.options,choices[step.id]);if(!checklistUsable(o))return null;sum+=o.total;}return sum;};
  steps.forEach((step,i)=>{
-  const options=checklistStepOptions(step,chosen);
+  const options=step.options;
   let pick=checklistCheapest(options)?.key??null;
   if(mode==='fast'&&budget!=null){
    // Greedy by convenience: earlier steps as chosen, later ones fixed (done/own choice) or at their cheapest.
@@ -80,8 +78,7 @@ function checklistRecommend({steps,mode,done={},over={},base,bp=0}){
     if(!checklistUsable(find(options,key)))continue;
     const trial={...chosen,[step.id]:key};
     for(const later of steps.slice(i+1)){
-     const laterOptions=checklistStepOptions(later,trial),fixed=done[later.id]??ownKey(later,laterOptions);
-     trial[later.id]=fixed??checklistCheapest(laterOptions)?.key;
+     trial[later.id]=done[later.id]??ownKey(later,later.options)??checklistCheapest(later.options)?.key;
     }
     const spent=priced(trial);
     if(spent!=null&&budget-spent>0){pick=key;break;}
@@ -90,7 +87,6 @@ function checklistRecommend({steps,mode,done={},over={},base,bp=0}){
   recommended[step.id]=pick;
   chosen[step.id]=done[step.id]??ownKey(step,options)??pick;
  });
- // The recommended mix is priced with its own chain of choices (its ozone gift depends on its ice choice).
  // Done steps are facts, not proposals: both mixes keep them, so «extra» only measures the open own choices.
  const materials=priced(chosen),reference=priced(Object.fromEntries(steps.map(step=>[step.id,done[step.id]??recommended[step.id]])));
  const cost=materials==null||!checklistNumber(bp)?null:materials+bp;
@@ -98,7 +94,7 @@ function checklistRecommend({steps,mode,done={},over={},base,bp=0}){
  const profit=cost!=null&&checklistNumber(base)?base-cost:null;
  return {recommended,chosen,cost,recommendedCost,extra:cost!=null&&recommendedCost!=null?cost-recommendedCost:null,profit,loss:profit!=null&&profit<0};
 }
-const checklistDefaults=()=>({v:1,done:{},mode:'profit',includeBp:false,over:{},custom:{}});
+const checklistDefaults=()=>({v:2,done:{},mode:'profit',includeBp:false,over:{},custom:{}});
 const checklistClone=state=>JSON.parse(serializeChecklist(state));
 // Changing the priority clears own choices of unfinished steps; done steps and your prices stay.
 function checklistSetMode(state,mode){
@@ -107,10 +103,27 @@ function checklistSetMode(state,mode){
  const next=checklistClone(state);next.mode=mode;next.over={};
  return next;
 }
-const checklistNext=state=>CHECKLIST_STEPS.find(id=>!Object.hasOwn(state.done,id));
-// Marking a step freezes its effective choice (steps 1–3) or true (4–7). Only the next step can be marked.
-function checklistDone(state,id,key){
- if(checklistNext(state)!==id)return state;
+// PASOS-FALTA-01: steps already covered by your inventory are derived «have» (never stored, recalculated each time).
+// steps=[{id,rows}] buying steps (qty = what is missing; null = unknown); chosen = rec.chosen; done = state.done.
+// A buying step is «have» when every row misses exactly 0. The haul is «have» only when both buying steps are
+// resolved (done or have) and none travels from Jita (order/instant with something to get; unknown counts as travelling).
+function checklistDerived({steps,chosen,done}){
+ const have=steps.filter(s=>s.rows.every(r=>r.qty===0)).map(s=>s.id);
+ const resolved=steps.every(s=>Object.hasOwn(done,s.id)||have.includes(s.id));
+ const travels=steps.some(s=>!have.includes(s.id)&&['order','instant'].includes(chosen[s.id])&&s.rows.some(r=>r.qty!==0));
+ return resolved&&!travels?[...have,'haul']:have;
+}
+// The next step is the first one neither done nor derived: if stock drops again, a covered step comes back as current.
+const checklistNext=(state,derived=[])=>CHECKLIST_STEPS.find(id=>!Object.hasOwn(state.done,id)&&!derived.includes(id));
+// Status per step: done (marked by you, always wins) | have (derived) | current (= next) | locked.
+function checklistProgress(state,derived=[]){
+ const next=checklistNext(state,derived)??null,status={};
+ for(const id of CHECKLIST_STEPS)status[id]=Object.hasOwn(state.done,id)?'done':derived.includes(id)?'have':id===next?'current':'locked';
+ return {status,next,count:CHECKLIST_STEPS.filter(id=>status[id]==='done'||status[id]==='have').length};
+}
+// Marking a step freezes its effective choice (steps 1–2) or true (3–6). Only the next step can be marked: a derived one never.
+function checklistDone(state,id,key,derived=[]){
+ if(checklistNext(state,derived)!==id)return state;
  const buy=CHECKLIST_BUY_STEPS.includes(id);
  if(buy&&!CHECKLIST_OPTIONS.includes(key))return state;
  const next=checklistClone(state);next.done[id]=buy?key:true;delete next.over[id];
@@ -124,39 +137,47 @@ function checklistUndo(state,id,recommended){
  if(CHECKLIST_BUY_STEPS.includes(id)&&frozen!==recommended)next.over[id]=frozen;
  return next;
 }
+const checklistStepValue=(id,value,buy)=>buy.includes(id)?CHECKLIST_OPTIONS.includes(value):value===true;
+const checklistPrices=entry=>{const kept={};if(checklistObject(entry))for(const key of CHECKLIST_EDITABLE)if(checklistIsk(entry[key]))kept[key]=entry[key];return kept;};
 // Defensive reader of one plan: anything unreadable gives the defaults and each invalid field is dropped on its own.
+// Plan v:2 = six steps, each done step checked on its own (derived steps may leave gaps). Plan v:1 = the old seven
+// steps (contiguous prefix), migrated (PASOS-MIGRA-01): the joined ice step is done only if ice and ozone were.
 function readChecklistPlan(raw){
  const out=checklistDefaults();
  let data=raw;
  try{if(typeof raw==='string')data=JSON.parse(raw);}catch(e){return out;}
- if(!checklistObject(data)||data.v!==1)return out;
+ if(!checklistObject(data)||(data.v!==1&&data.v!==2))return out;
  if(['profit','fast'].includes(data.mode))out.mode=data.mode;
  if(typeof data.includeBp==='boolean')out.includeBp=data.includeBp;
- if(checklistObject(data.done)){
-  for(const id of CHECKLIST_STEPS){
-   const value=data.done[id],ok=CHECKLIST_BUY_STEPS.includes(id)?CHECKLIST_OPTIONS.includes(value):value===true;
-   if(!Object.hasOwn(data.done,id)||!ok)break;
-   out.done[id]=value;
-  }
+ const done=checklistObject(data.done)?data.done:{},over=checklistObject(data.over)?data.over:{},custom=checklistObject(data.custom)?data.custom:{};
+ const option=v=>CHECKLIST_OPTIONS.includes(v)?v:null;
+ let frozen=null,prices={pi:checklistPrices(custom.pi),ice:checklistPrices(custom.ice)};
+ if(data.v===2){
+  for(const id of CHECKLIST_STEPS)if(Object.hasOwn(done,id)&&checklistStepValue(id,done[id],CHECKLIST_BUY_STEPS))out.done[id]=done[id];
+ }else{
+  const old={};
+  for(const id of CHECKLIST_V1_STEPS){if(!Object.hasOwn(done,id)||!checklistStepValue(id,done[id],CHECKLIST_V1_BUY))break;old[id]=done[id];}
+  for(const id of CHECKLIST_STEPS)if(Object.hasOwn(old,id)&&(id!=='ice'||Object.hasOwn(old,'ozone')))out.done[id]=old[id];
+  if(Object.hasOwn(old,'ice')&&!Object.hasOwn(old,'ozone'))frozen=old.ice;
+  // Own prices: ice + ozone = the joined step's total; ozone alone has no joined total to map to and is dropped.
+  const ozone=checklistPrices(custom.ozone);
+  for(const [key,value] of Object.entries(prices.ice))if(Object.hasOwn(ozone,key)&&checklistIsk(value+ozone[key]))prices.ice[key]=value+ozone[key];
  }
- if(checklistObject(data.over))
-  for(const id of CHECKLIST_BUY_STEPS)if(!Object.hasOwn(out.done,id)&&CHECKLIST_OPTIONS.includes(data.over[id]))out.over[id]=data.over[id];
- if(checklistObject(data.custom)){
-  for(const id of CHECKLIST_BUY_STEPS){
-   const entry=data.custom[id];if(!checklistObject(entry))continue;
-   const kept={};for(const key of CHECKLIST_EDITABLE)if(checklistIsk(entry[key]))kept[key]=entry[key];
-   if(Object.keys(kept).length)out.custom[id]=kept;
-  }
-  if(checklistIsk(data.custom.bp))out.custom.bp=data.custom.bp;
+ for(const id of CHECKLIST_BUY_STEPS){
+  if(Object.hasOwn(out.done,id))continue;
+  const pick=id==='ice'?frozen??option(over.ice)??(data.v===1?option(over.ozone):null):option(over[id]);
+  if(pick)out.over[id]=pick;
  }
+ for(const id of CHECKLIST_BUY_STEPS)if(Object.keys(prices[id]).length)out.custom[id]=prices[id];
+ if(checklistIsk(custom.bp))out.custom.bp=custom.bp;
  return out;
 }
 // Whitelist writer of one plan: confirm, copied, editing and draft can never reach storage.
 function serializeChecklist(state){
  const {done,mode,includeBp,over,custom}=state;
- return JSON.stringify({v:1,done,mode,includeBp,over,custom});
+ return JSON.stringify({v:2,done,mode,includeBp,over,custom});
 }
-// Stored value: {v:1, plans:{<Fuel Block type id>: plan}}. Choices and prices belong to one recipe, so switching
+// Stored value: {v:1, plans:{<Fuel Block type id>: plan v:2}}. Choices and prices belong to one recipe, so switching
 // recipe shows that recipe's own plan and the previous one stays untouched for when you come back.
 const checklistFuelKey=fuel=>/^[1-9]\d{0,9}$/.test(String(fuel))?String(fuel):null;
 function checklistPlans(raw){

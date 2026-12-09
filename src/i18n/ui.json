@@ -5953,16 +5953,8 @@
     "en": "Get the ice products"
   },
   "production.stepsIceDesc": {
-    "es": "Salen de reprocesar el hielo de Catch, o los compras en Jita.",
-    "en": "They come from reprocessing ice from Catch, or you buy them in Jita."
-  },
-  "production.stepsOzoneTitle": {
-    "es": "Consigue el Liquid Ozone",
-    "en": "Get the Liquid Ozone"
-  },
-  "production.stepsOzoneDesc": {
-    "es": "Ocupa mucho espacio: traerlo de Jita sale caro. Compara.",
-    "en": "It takes a lot of space: bringing it from Jita is expensive. Compare."
+    "es": "Salen de reprocesar el hielo de Catch, o los compras en Jita. El Liquid Ozone ocupa mucho: compara el courier.",
+    "en": "They come from reprocessing ice from Catch, or you buy them in Jita. Liquid Ozone takes a lot of space: compare the courier."
   },
   "production.stepsHaulTitle": {
     "es": "Lleva todo a {system}",
@@ -6060,6 +6052,14 @@
     "es": "Hecho",
     "en": "Done"
   },
+  "production.checkTagHave": {
+    "es": "Ya lo tienes",
+    "en": "You have it"
+  },
+  "production.checkTagSkip": {
+    "es": "Nada que llevar",
+    "en": "Nothing to haul"
+  },
   "production.checkTagCurrent": {
     "es": "Paso actual",
     "en": "Current step"
@@ -6091,6 +6091,10 @@
   "production.checkReadOnly": {
     "es": "Paso hecho: solo consulta.",
     "en": "Done step: view only."
+  },
+  "production.checkReadOnlyHave": {
+    "es": "Calculado con tu inventario de Materiales: solo consulta.",
+    "en": "Worked out from your inventory in Materials: view only."
   },
   "production.checkPicked": {
     "es": "Elegiste: {choice}",
@@ -6245,28 +6249,20 @@
     "en": "(Coming soon)"
   },
   "production.checkDoIce": {
-    "es": "Podrías minar ≈{n} unidades de Clear Icicle IV-Grade y reprocesarlo al {pct} en {station}. Te deja {he} {isotope}, {hw} Heavy Water y ≈{lo} Liquid Ozone de regalo.",
-    "en": "You could mine ≈{n} units of Clear Icicle IV-Grade and reprocess it at {pct} in {station}. It leaves you {he} {isotope}, {hw} Heavy Water and ≈{lo} Liquid Ozone as a bonus."
+    "es": "Podrías minar ≈{n} unidades de Clear Icicle IV-Grade y reprocesarlo al {pct} en {station}. Te deja {he} {isotope}, {hw} Heavy Water y ≈{lo} Liquid Ozone.",
+    "en": "You could mine ≈{n} units of Clear Icicle IV-Grade and reprocess it at {pct} in {station}. It leaves you {he} {isotope}, {hw} Heavy Water and ≈{lo} Liquid Ozone."
   },
-  "production.checkDoKrySr": {
-    "es": "Para los {sr} Strontium Clathrates mina además ≈{m} de Krystallos, así pagas 0 de precio de compra.",
-    "en": "For the {sr} Strontium Clathrates also mine ≈{m} Krystallos, so you pay 0 in purchase price."
+  "production.checkDoKry": {
+    "es": "Para {list} que faltan mina además ≈{m} de Krystallos, así pagas 0 de precio de compra.",
+    "en": "For the {list} still missing also mine ≈{m} Krystallos, so you pay 0 in purchase price."
   },
-  "production.checkDoKrySrHw": {
-    "es": "Para los {sr} Strontium Clathrates y los {hw} Heavy Water que faltan mina además ≈{m} de Krystallos, así pagas 0 de precio de compra.",
-    "en": "For the {sr} Strontium Clathrates and the {hw} Heavy Water still missing also mine ≈{m} Krystallos, so you pay 0 in purchase price."
+  "production.checkDoKryOnly": {
+    "es": "Podrías minar ≈{m} unidades de Krystallos y reprocesarlo al {pct} en {station}. Te deja {list}.",
+    "en": "You could mine ≈{m} units of Krystallos and reprocess it at {pct} in {station}. It leaves you {list}."
   },
-  "production.checkDoKryHw": {
-    "es": "Para los {hw} Heavy Water que faltan mina además ≈{m} de Krystallos, así pagas 0 de precio de compra.",
-    "en": "For the {hw} Heavy Water still missing also mine ≈{m} Krystallos, so you pay 0 in purchase price."
-  },
-  "production.checkDoOzone": {
-    "es": "Podrías minar ≈{k} unidades de Dark Glitter y reprocesarlo al {pct} en {station}.",
-    "en": "You could mine ≈{k} units of Dark Glitter and reprocess it at {pct} in {station}."
-  },
-  "production.checkDoOzoneGift": {
-    "es": "El hielo del paso anterior ya te deja ≈{lo} de regalo.",
-    "en": "The ice from the previous step already leaves you ≈{lo} as a bonus."
+  "production.checkDoIceGift": {
+    "es": "Te sobran ≈{lo} Liquid Ozone de regalo.",
+    "en": "≈{lo} Liquid Ozone is left over as a bonus."
   },
   "production.checkStationEmpty": {
     "es": "tu estación de reproceso (la eliges en Ajustes)",

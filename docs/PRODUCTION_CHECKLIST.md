@@ -4,16 +4,26 @@ Estado: candidata local (2026-12-08). Brief §6 y §13, imágenes 05/06. Riesgo 
 
 ## Qué hace
 
-Pestaña «Pasos» (tercera: Planeación · Materiales · Pasos · Resultado; `#produccion/pasos`, panel `#fp-steps`) con siete pasos: PI, productos del hielo,
-Liquid Ozone, llevar todo a la estación, revisar inventario (botón a Materiales, ESI ya autorizado), instalar los
-trabajos (reparto P1…P6 existente) y esperar y vender. Cada paso se marca al terminarlo y desbloquea el siguiente;
-los hechos quedan colapsados con «Elegiste: …» y «Deshacer» solo en el último.
+Pestaña «Pasos» (tercera: Planeación · Materiales · Pasos · Resultado; `#produccion/pasos`, panel `#fp-steps`) con seis pasos: PI, productos del hielo
+(isótopo, Heavy Water, Strontium Clathrates **y Liquid Ozone**: PASOS-HIELO-01), llevar todo a la estación, revisar
+inventario (botón a Materiales, ESI ya autorizado), instalar los trabajos (reparto P1…P6 existente) y esperar y vender.
+Cada paso se marca al terminarlo y desbloquea el siguiente; los hechos quedan colapsados con «Elegiste: …» y
+«Deshacer» solo en el último.
 
 Cantidades = lo que **falta** tras tu inventario (`missing` del estimado de Materiales). Si el inventario ESI es
 parcial para un material que falta (existencias sin resolver), el paso queda **pendiente**: sin chips ni tarjetas,
 «Ya lo conseguí» deshabilitado y gasto/ganancia «—» hasta verificar o escribir la cantidad en Materiales. Un paso
-cubierto («Ya tienes todo», también Liquid Ozone cubierto por el regalo del hielo) cuesta 0: tu precio propio se
-conserva para cuando vuelva a faltar, pero no se cobra.
+cubierto cuesta 0: tu precio propio se conserva para cuando vuelva a faltar, pero no se cobra.
+
+**Pasos derivados «Ya lo tienes ✔» (PASOS-FALTA-01).** Estado calculado en cada repintado (`checklistDerived`,
+`checklistProgress`), nunca guardado. PI o hielo son «have» si **todas** sus filas tienen falta exactamente 0 (una
+cantidad pendiente nunca cuenta). «Lleva todo a…» es «have» («Nada que llevar») solo cuando los dos pasos de compra
+están resueltos (hechos o «have») y ninguno viaja desde Jita (orden/instantáneo con algo que traer). Revisar
+inventario, instalar y vender nunca se derivan. Sin plan válido no hay derivados. Un paso «have» no tiene botón ni
+opciones; su título se abre en solo lectura («Calculado con tu inventario de Materiales: solo consulta.»). El paso
+actual es el primero ni hecho ni derivado: si el inventario baja, el paso cubierto vuelve a ser el actual aunque haya
+pasos posteriores hechos; lo marcado por el usuario se muestra «Hecho» aunque ahora esté cubierto. La barra cuenta
+hechos + derivados de 6; «Paso k de 6» es la posición del paso actual.
 
 ## Algoritmo (`src/js/domain/production-checklist.js`, puro)
 
@@ -31,14 +41,17 @@ conserva para cuando vuelva a faltar, pero no se cobra.
   (si la casilla está activa) − Σ elecciones. El envío manual de Materiales **no** se suma: el checklist usa su courier.
 - «Tu mezcla gasta X más/menos» compara solo elecciones propias de pasos abiertos: un paso hecho es un hecho, no una
   propuesta. Cambiar la prioridad borra las elecciones propias de los pasos no hechos; conserva hechos y precios propios.
-- Liquid Ozone del paso 3 = falta − regalo del hielo solo si el paso 2 es «Minarlo tú» (§13).
+- El paso 2 cotiza sus cuatro filas juntas: el volumen del Liquid Ozone entra en el courier de orden/instantáneo.
+  Ya no hay «regalo» entre pasos ni opciones dependientes de otro paso.
 
 ## Constantes de hielo (§13, región Catch, sin ajuste) — verificar contra SDE
 
-Por unidad al 100 %: Clear Icicle IV-Grade He 483 · HW 104 · LO 55 · Sr 1; Krystallos HW 173 · LO 691 · Sr 173;
-Dark Glitter HW 691 · LO 1381 · Sr 69. La prueba Node las compara con `REFINE` de `src/refine.js` (clave
-«Enriched Clear Icicle»). Con y = % / 100: N = ⌈He / (483·y)⌉; regalos ⌊N·104·y⌋ HW, ⌊N·55·y⌋ LO, ⌊N·y⌋ Sr;
-M = ⌈max(Sr que falta, HW que falta) / (173·y)⌉; K (Dark Glitter) = ⌈LO / (1381·y)⌉. EVE redondea la salida hacia
+Por unidad al 100 %: Clear Icicle IV-Grade He 483 · HW 104 · LO 55 · Sr 1; Krystallos HW 173 · LO 691 · Sr 173.
+La prueba Node las compara con `REFINE` de `src/refine.js` (clave «Enriched Clear Icicle»). Con y = % / 100:
+N = ⌈He / (483·y)⌉; salida ⌊N·104·y⌋ HW, ⌊N·55·y⌋ LO, ⌊N·y⌋ Sr; M = max(⌈Sr que falta / (173·y)⌉,
+⌈HW que falta / (173·y)⌉, ⌈LO que falta / (691·y)⌉) Krystallos (Dark Glitter ya no se usa). Regalo de Liquid Ozone =
+solo lo que sobra: max(0, ⌊N·55·y⌋ + ⌊M·691·y⌋ − LO que falta); si es 0 no se menciona. Con los isótopos ya en el
+hangar (N = 0) «QUÉ HACER» propone solo Krystallos. EVE redondea la salida hacia
 abajo, así que N cubre la necesidad: 28,092,482 Helium Isotopes al 90.6 % → **64,198** (la maqueta mostraba 64,197,
 que deja 28,092,479). Solo Helium tiene hielo en Catch: con otros isótopos «Minarlo tú» del paso 2 queda atenuada.
 
@@ -52,10 +65,20 @@ que deja 28,092,479). Solo Helium tiene hielo en Catch: con otros isótopos «Mi
 
 ## Persistencia
 
-`mm.production.checklist.v1` = `{v:1, plans:{<id del Fuel Block>: {v:1, done, mode, includeBp, over, custom}}}`:
+`mm.production.checklist.v1` = `{v:1, plans:{<id del Fuel Block>: {v:2, done, mode, includeBp, over, custom}}}`:
 un plan por receta, así cambiar de Helium a Oxygen muestra el plan de Oxygen y el de Helium sigue intacto al volver.
-Lector defensivo campo a campo (`done` es un prefijo contiguo de los siete pasos; ids o planes ilegibles se descartan
-uno a uno), escritor con lista blanca: `confirm`, `copied`, `editing` y `draft` nunca se guardan. Cada cambio se
+Lector defensivo campo a campo (plan `v:2`: cada paso hecho se valida por separado, porque los derivados dejan huecos;
+ids o planes ilegibles se descartan uno a uno), escritor con lista blanca: `confirm`, `copied`, `editing`, `draft` y
+los pasos derivados nunca se guardan.
+
+**Migración del plan `v:1` (siete pasos, PASOS-MIGRA-01).** Se lee con la regla de prefijo de los siete ids antiguos:
+el paso de hielo unido queda hecho solo si hielo **y** ozono lo estaban (con la elección del hielo); los pasos
+siguientes se conservan. Hielo hecho y ozono no → hielo pendiente y su elección pasa a `over.ice`. Sin hielo hecho,
+`over.ice` = elección propia de hielo, si no la de ozono (misma clave; «Minarlo tú» antiguo = Dark Glitter, nuevo =
+Krystallos). Precios propios: hielo + ozono se suman (si la suma supera 1e15 queda el de hielo); solo hielo se
+conserva; solo ozono se descarta. Nunca se escribe `ozone`; al primer guardado todos los planes pasan a `v:2`. Riesgo
+conocido: una pestaña con el JS antiguo abierta durante el despliegue leería `v:2` como plan vacío y, si guarda,
+reescribiría los planes; se corrige recargando. Cada cambio se
 aplica sobre el plan **guardado en ese momento** (`checklistApply`), no sobre la copia en pantalla, y el evento
 `storage` repinta las demás pestañas: una pestaña desactualizada no borra pasos hechos en otra ni restaura un plan
 reiniciado. «↺ Reiniciar plan» confirma en el mismo sitio y borra solo el plan de la receta actual (la clave
@@ -79,7 +102,9 @@ pendientes.
 
 ## Pruebas
 
-`tests/production-checklist.test.cjs` (costos, recomendación, minería, constantes, persistencia, i18n) y
+`tests/production-checklist.test.cjs` (costos, recomendación, minería, constantes, persistencia, migración v1→v2,
+derivados, i18n) y
 `tests/browser_production_checklist.py` (doble clic → input fuera del botón, comas, Enter guarda «TU PRECIO» y
-`custom.ice.order`; chip copia `Helium Isotopes <n>` con «✔ Copiado»). Adaptadas: `browser_production205.py`,
+`custom.ice.order`; chip copia `Helium Isotopes <n>` con «✔ Copiado»; seis pasos y chip `16273` en el paso 2;
+«Lleva todo a…» «have» abrible en solo lectura y sin botón). Adaptadas: `browser_production205.py`,
 `browser_inventory207.py` (ver RESUMEN de la tarea).

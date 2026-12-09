@@ -96,6 +96,9 @@ class ProductionChecklistTests(unittest.TestCase):
   self.p.wait_for_function('()=>document.querySelector("[data-step=ice] [data-chip=\'16274\']")?.textContent.includes("✔")',timeout=WAIT)
   self.assertEqual(self.p.evaluate('()=>navigator.clipboard.readText()'),f'Helium Isotopes {missing}')
   self.assertEqual(chip.inner_text(),self.p.evaluate('tx("production.checkCopied")'))
+  # PASOS-HIELO-01: six steps, and Liquid Ozone is a chip of the ice step.
+  self.assertEqual(self.p.locator('#fp-steps .fp-step').count(),6)
+  self.assertEqual(self.p.locator('[data-step="ice"] [data-chip="16273"]').count(),1)
  def test_each_recipe_keeps_its_own_plan_across_reloads(self):
   # REVISION-1-1 P1: Helium mined in step 2, then Oxygen (whose ice is not in Catch) must not inherit it.
   for step in ['pi','ice']:
@@ -113,7 +116,8 @@ class ProductionChecklistTests(unittest.TestCase):
   # Mining is not offered for Oxygen; the Helium plan is still there when coming back.
   self.assertTrue(self.p.locator('[data-step="ice"] [data-opt="make"]').evaluate('e=>e.hasAttribute("data-off")'))
   self.fuel(self.p,4247)
-  self.p.wait_for_function('()=>document.querySelector("[data-step=ice]")?.dataset.state==="done"&&document.querySelector("[data-step=ozone]")?.dataset.state==="current"',timeout=WAIT)
+  # PASOS-FALTA-01: both steps mined, nothing travels from Jita: the haul is derived «have» and the stock check is current.
+  self.p.wait_for_function('()=>document.querySelector("[data-step=ice]")?.dataset.state==="done"&&document.querySelector("[data-step=haul]")?.dataset.state==="have"&&document.querySelector("[data-step=stock]")?.dataset.state==="current"',timeout=WAIT)
   self.assertEqual(self.stored(self.p,4247)['done'],{'pi':'make','ice':'make'})
   self.assertEqual(self.stored(self.p,4312)['done'],{'pi':'make'})
  def test_two_tabs_never_overwrite_each_other(self):
@@ -180,15 +184,25 @@ class ProductionChecklistTests(unittest.TestCase):
   self.assertEqual(self.p.locator('[data-check-open][aria-expanded=true]').count(),0)
   self.assertEqual(self.p.locator('#fp-steps [id^=fp-step-body-]').count(),0)
  def test_done_steps_without_options_and_undo_or_reset_close_them(self):
-  for step in ['pi','ice','ozone','haul']:self.done(step)
+  for step in ['pi','ice']:self.done(step)
+  # PASOS-FALTA-01: nothing travels from Jita, so the haul is «have»: no button, opens read only with «no courier».
+  self.p.wait_for_function('()=>document.querySelector("[data-step=haul]")?.dataset.state==="have"&&document.querySelector("[data-step=stock]")?.dataset.state==="current"',timeout=WAIT)
+  haul=self.p.locator('[data-step="haul"]')
+  self.assertEqual(haul.locator('.fp-step-action button,[data-check-done],.fp-opt').count(),0)
   self.p.locator('[data-check-open="haul"]').click()
   self.p.wait_for_function('()=>!!document.querySelector("#fp-step-body-haul")',timeout=WAIT)
-  self.assertEqual(self.p.locator('#fp-step-body-haul .fp-step-desc').count(),1)
-  self.assertIn(self.p.evaluate('tx("production.checkReadOnly")'),self.p.locator('#fp-step-body-haul').inner_text())
-  self.p.locator('[data-check-undo="haul"]').click()
-  self.p.wait_for_function('()=>document.querySelector("[data-step=haul]")?.dataset.state==="current"',timeout=WAIT)
-  self.done('haul')
-  self.assertEqual(self.p.locator('[data-check-open="haul"]').get_attribute('aria-expanded'),'false')
+  text=self.p.locator('#fp-step-body-haul').inner_text()
+  self.assertIn(self.p.evaluate('tx("production.stepsHaulNone",{system:"|"}).split("|")[0]'),text)
+  self.assertIn(self.p.evaluate('tx("production.checkReadOnlyHave")'),text)
+  self.done('stock')
+  self.p.locator('[data-check-open="stock"]').click()
+  self.p.wait_for_function('()=>!!document.querySelector("#fp-step-body-stock")',timeout=WAIT)
+  self.assertEqual(self.p.locator('#fp-step-body-stock .fp-step-desc').count(),1)
+  self.assertIn(self.p.evaluate('tx("production.checkReadOnly")'),self.p.locator('#fp-step-body-stock').inner_text())
+  self.p.locator('[data-check-undo="stock"]').click()
+  self.p.wait_for_function('()=>document.querySelector("[data-step=stock]")?.dataset.state==="current"',timeout=WAIT)
+  self.done('stock')
+  self.assertEqual(self.p.locator('[data-check-open="stock"]').get_attribute('aria-expanded'),'false')
   self.p.locator('[data-check-open="pi"]').click()
   self.p.locator('[data-check-reset]').click();self.p.locator('[data-check-reset-yes]').click()
   self.p.wait_for_function('()=>document.querySelector("[data-step=pi]")?.dataset.state==="current"',timeout=WAIT)

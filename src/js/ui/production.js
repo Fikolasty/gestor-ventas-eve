@@ -507,7 +507,7 @@ const ProductionUI=(()=>{
   </div>`;
  }
 
- // ---------- Step by step (FB-CHECKLIST-01, brief §6/§13): seven steps, a recommended option per step and your own prices. ----------
+ // ---------- Step by step (FB-CHECKLIST-01, brief §6/§13; PASOS-HIELO-01/PASOS-FALTA-01): six steps, a recommended option per step and your own prices. ----------
  // Only PRODUCTION_CHECKLIST_KEY is read or written here; confirm, copied, editing and draft stay in memory (checkUi).
  // The key holds one plan per Fuel Block: check is always the plan of state.fuel, read from storage.
  // checkRaw is the last stored text this tab knows; after a refused write it is the copy kept in memory.
@@ -530,7 +530,7 @@ const ProductionUI=(()=>{
  }
  const CHECK_PI=[9848,44,3689,9832,3683],CHECK_HW=16272,CHECK_SR=16275,CHECK_LO=16273,CHECK_HELIUM=16274;
  const CHECK_OPTION_KEYS={contract:'checkOptContract',order:'checkOptOrder',instant:'checkOptInstant',local:'checkOptLocal'};
- const CHECK_STEP_KEYS={pi:['stepsPiTitle','stepsPiDesc'],ice:['stepsIceTitle','stepsIceDesc'],ozone:['stepsOzoneTitle','stepsOzoneDesc'],haul:['stepsHaulTitle'],stock:['stepsStockTitle','stepsStockDesc'],jobs:['stepsJobsTitle'],sell:['stepsSellTitle']};
+ const CHECK_STEP_KEYS={pi:['stepsPiTitle','stepsPiDesc'],ice:['stepsIceTitle','stepsIceDesc'],haul:['stepsHaulTitle'],stock:['stepsStockTitle','stepsStockDesc'],jobs:['stepsJobsTitle'],sell:['stepsSellTitle']};
  // Settings › General › Production: ice reprocessing % and courier per m³. An invalid value uses the default.
  const settingNumber=(id,fallback,ok)=>{const v=parseFloat(document.getElementById(id)?.value);return Number.isFinite(v)&&ok(v)?v:fallback;};
  const icePct=()=>settingNumber('prodIcePct',90.6,v=>v>0&&v<=100),courierM3=()=>settingNumber('prodCourierM3',150,v=>v>=0);
@@ -555,17 +555,18 @@ const ProductionUI=(()=>{
    const o=checklistOptionCost({option:key,rows,quotes,broker:C.broker,courierM3:rate,custom:check.custom[id]?.[key]});
    return key==='make'&&!make?{...o,available:false,total:null}:o;
   });
-  const pi=CHECK_PI.map(row),ice=[isotope,CHECK_HW,CHECK_SR].map(row),ozone=[row(CHECK_LO)];
-  const mine=helium?iceMiningPlan({isotope:ice[0].qty,heavyWater:ice[1].qty,strontium:ice[2].qty},pct):null;
-  const gift=mine?[{...ozone[0],qty:ozone[0].qty==null?null:Math.max(0,ozone[0].qty-mine.ozoneGift)}]:null;
-  const steps=[{id:'pi',rows:pi,options:options('pi',pi,true)},{id:'ice',rows:ice,options:options('ice',ice,!!mine)},
-   {id:'ozone',rows:ozone,options:options('ozone',ozone,true),gift:gift?{step:'ice',key:'make',rows:gift,options:options('ozone',gift,true)}:undefined}];
+  // PASOS-HIELO-01: Liquid Ozone is the fourth row of the ice step (same reprocessing, same trip).
+  const pi=CHECK_PI.map(row),ice=[isotope,CHECK_HW,CHECK_SR,CHECK_LO].map(row);
+  const mine=helium?iceMiningPlan({isotope:ice[0].qty,heavyWater:ice[1].qty,strontium:ice[2].qty,ozone:ice[3].qty},pct):null;
+  const steps=[{id:'pi',rows:pi,options:options('pi',pi,true)},{id:'ice',rows:ice,options:options('ice',ice,!!mine)}];
   // base = revenue − installation − block transport, with Result's own place and price; the checklist pays its own courier.
   const base=valid?resultEarnings({materials:0,install:r.install,inbound:0,outbound:state.outbound,where:r.where,price:r.blockPrice,blocks:m.blocks,rateJita:rateJita(),seconds:m.seconds}).profit:null;
   const bpPrice=blueprintPrice(fuel),bp=check.includeBp?bpPrice:0;
   const rec=checklistRecommend({steps,mode:check.mode,done:check.done,over:check.over,base,bp});
-  const rowsOf=step=>step.gift&&rec.chosen.ice==='make'?step.gift.rows:step.rows;
-  return {valid,fuel,r,steps,rec,base,bpPrice,mine,pct,rate,helium,rowsOf,seconds:m.seconds,optionsOf:step=>checklistStepOptions(step,rec.chosen),
+  // PASOS-FALTA-01: covered steps are derived from Materials' own «missing» (never stored). Without a valid plan
+  // every row reads 0, so nothing is derived then.
+  const derived=valid?checklistDerived({steps,chosen:rec.chosen,done:check.done}):[];
+  return {valid,fuel,r,steps,rec,base,bpPrice,mine,pct,rate,helium,derived,progress:checklistProgress(check,derived),seconds:m.seconds,
    verified:r.cards.filter(c=>c.verified).length,checked:r.cards.length};
  }
  const priceKey=(step,key)=>`${step}:${key}`;
@@ -598,50 +599,51 @@ const ProductionUI=(()=>{
  }
  // «QUÉ HACER» for the option shown as chosen in the current step: one sentence, no times.
  function whatToDo(c,step,key){
-  const rows=c.rowsOf(step).filter(x=>x.qty>0),place=escape(systemName),pct=`<b>${cleanDecimal(c.pct,2)}%</b>`;
+  const rows=step.rows.filter(x=>x.qty>0),place=escape(systemName),pct=`<b>${cleanDecimal(c.pct,2)}%</b>`;
+  const and=names=>names.length>1?names.slice(0,-1).join(', ')+' '+t('checkAnd')+' '+names.at(-1):names[0]??'';
   if(!key||(step.id==='ice'&&key==='make'&&!c.mine))return t('checkNoOption');
   if(key==='contract')return t('checkDoContract',{system:place});
   if(key==='order')return t('checkDoOrder',{system:place});
   if(key==='instant')return t('checkDoInstant',{system:place});
   if(key==='local')return t('checkDoLocal',{system:place});
   if(step.id==='pi'){
-   const names=rows.map(x=>escape(x.name)),list=names.length>1?names.slice(0,-1).join(', ')+' '+t('checkAnd')+' '+names.at(-1):names[0]??'';
-   return t('checkDoPi',{list,link:`<a class="fp-link fp-soon-link" aria-disabled="true">${t('checkPiLink')}</a>`,soon:`<span class="fp-soon">${t('checkSoon')}</span>`});
+   return t('checkDoPi',{list:and(rows.map(x=>escape(x.name))),link:`<a class="fp-link fp-soon-link" aria-disabled="true">${t('checkPiLink')}</a>`,soon:`<span class="fp-soon">${t('checkSoon')}</span>`});
   }
-  if(step.id==='ice'){
-   const p=c.mine,[iso,hw]=step.rows;
-   let text=t('checkDoIce',{n:mineQty(p.icicle),pct,station:stationLink(),he:num(iso.qty),isotope:escape(iso.name),hw:num(p.heavyWater),lo:num(p.ozoneGift)});
-   if(p.krystallos>0)text+=' '+t(p.strontiumShort>0&&p.heavyWaterShort>0?'checkDoKrySrHw':p.strontiumShort>0?'checkDoKrySr':'checkDoKryHw',{sr:num(p.strontiumShort),hw:num(p.heavyWaterShort),m:mineQty(p.krystallos)});
-   return text;
+  // Ice step mined: Clear Icicle for the isotopes, Krystallos for whatever is still short, the left-over ozone as a gift.
+  const p=c.mine,[iso,hw,sr,lo]=step.rows,parts=[];
+  if(p.icicle>0)parts.push(t('checkDoIce',{n:mineQty(p.icicle),pct,station:stationLink(),he:num(iso.qty),isotope:escape(iso.name),hw:num(p.heavyWater),lo:num(p.liquidOzone)}));
+  if(p.krystallos>0){
+   const list=and([[p.strontiumShort,sr],[p.heavyWaterShort,hw],[p.ozoneShort,lo]].filter(([n])=>n>0).map(([n,x])=>`${num(n)} ${escape(x.name)}`));
+   parts.push(t(p.icicle>0?'checkDoKry':'checkDoKryOnly',{list,m:mineQty(p.krystallos),pct,station:stationLink()}));
   }
-  const ozone=c.rowsOf(step)[0].qty;
-  let text=t('checkDoOzone',{k:mineQty(ozoneMiningPlan(ozone,c.pct)??0),pct,station:stationLink()});
-  if(step.gift&&c.rec.chosen.ice==='make'&&c.mine.ozoneGift>0)text+=' '+t('checkDoOzoneGift',{lo:num(c.mine.ozoneGift)});
-  return text;
+  if(p.ozoneGift>0)parts.push(t('checkDoIceGift',{lo:num(p.ozoneGift)}));
+  return parts.join(' ');
  }
  function haulFigures(c){
   let volume=0,courier=0;
   for(const step of c.steps){
    const key=c.rec.chosen[step.id];if(key!=='order'&&key!=='instant')continue;
-   const o=c.optionsOf(step).find(x=>x.key===key);
-   volume+=c.rowsOf(step).reduce((sum,x)=>sum+x.qty*x.volume,0);courier+=o?.courier??0;
+   const o=step.options.find(x=>x.key===key);
+   volume+=step.rows.reduce((sum,x)=>sum+x.qty*x.volume,0);courier+=o?.courier??0;
   }
   return {volume,courier};
  }
+ // A derived «have» step opened for consulting: what your inventory already covers, nothing to choose or mark.
+ const haveBody=id=>`<div class="fp-step-body" id="fp-step-body-${id}" data-readonly><p class="fp-what">${id==='haul'?t('stepsHaulNone',{system:escape(systemName)}):t('checkHaveAll')}</p><p class="fp-note">${t('checkReadOnlyHave')}</p></div>`;
  // readonly: a done step opened for consulting. It shows the saved choice (check.done) and the current plan data, nothing editable.
  function stepBody(c,id,current,readonly=false){
   const step=c.steps.find(s=>s.id===id),attrs=readonly?` id="fp-step-body-${id}" data-readonly`:'',note=readonly?`<p class="fp-note">${t('checkReadOnly')}</p>`:'';
   if(step){
-   const rows=c.rowsOf(step).filter(x=>x.qty>0),key=readonly?check.done[id]:c.rec.chosen[id];
+   const rows=step.rows.filter(x=>x.qty>0),key=readonly?check.done[id]:c.rec.chosen[id];
    if(!current&&!readonly)return '';
-   if(c.rowsOf(step).some(x=>x.qty==null))return `<div class="fp-step-body"${attrs}><p class="fp-what" data-check-pending>${t('checkStockPending')}</p>
+   if(step.rows.some(x=>x.qty==null))return `<div class="fp-step-body"${attrs}><p class="fp-what" data-check-pending>${t('checkStockPending')}</p>
     ${readonly?'':`<button type="button" class="ghost small fp-step-esi" data-tab="materials">${t('stepsStockEsi')}</button>`}${note}</div>`;
    if(!rows.length)return `<div class="fp-step-body"${attrs}><p class="fp-what">${t('checkHaveAll')}</p>${note}</div>`;
    const chips=rows.map(x=>`<button type="button" class="fp-chip" data-chip="${x.id}" data-copy-text="${escape(x.name+' '+x.qty)}">${escape(x.name)} · ${num(x.qty)}</button>`).join('')+
     `<button type="button" class="fp-chip fp-chip-all" data-chip="all" data-copy-text="${escape(rows.map(x=>x.name+' '+x.qty).join('\n'))}">${t('checkCopyAll')}</button>`;
    return `<div class="fp-step-body"${attrs}><div class="fp-chips">${chips}</div>
     <div class="fp-what"><p class="fp-k">${t('checkWhatToDo')}</p><p>${whatToDo(c,step,key)}</p></div>
-    <div class="fp-opts">${c.optionsOf(step).map(o=>optionCard(c,step,o,readonly)).join('')}</div>
+    <div class="fp-opts">${step.options.map(o=>optionCard(c,step,o,readonly)).join('')}</div>
     ${readonly?note:`<p class="fp-note">${t('checkPriceNote')}</p>`}</div>`;
   }
   return readonly?`<div class="fp-step-body"${attrs}><p class="fp-step-desc">${stepText(c,id)}</p>${note}</div>`:'';
@@ -655,30 +657,32 @@ const ProductionUI=(()=>{
   return t(CHECK_STEP_KEYS[id][1]);
  }
  function renderStep(c,id,index){
-  const done=Object.hasOwn(check.done,id),next=CHECKLIST_STEPS.find(s=>!Object.hasOwn(check.done,s)),current=next===id;
+  const status=c.progress.status[id],done=status==='done',have=status==='have',current=status==='current',openable=done||have;
   const last=CHECKLIST_STEPS.filter(s=>Object.hasOwn(check.done,s)).at(-1)===id,buy=CHECKLIST_BUY_STEPS.includes(id);
-  const status=done?'done':current?'current':'locked',titleKey=CHECK_STEP_KEYS[id][0];
+  const titleKey=CHECK_STEP_KEYS[id][0];
   const title=t(titleKey,{system:escape(systemName),n:num(state.jobs)});
-  const step=c.steps.find(s=>s.id===id),open=done&&checkUi.open.has(id);
-  const picked=key=>{const o=step&&c.optionsOf(step).find(x=>x.key===key);return key?`${escape(optionLabel(id,key))} · ${o?.available?shortIsk(o.total):'—'}`:'—';};
-  const nothing=step&&!c.rowsOf(step).some(x=>x.qty==null||x.qty>0);
+  const step=c.steps.find(s=>s.id===id),open=openable&&checkUi.open.has(id);
+  const picked=key=>{const o=step&&step.options.find(x=>x.key===key);return key?`${escape(optionLabel(id,key))} · ${o?.available?shortIsk(o.total):'—'}`:'—';};
+  const nothing=step&&!step.rows.some(x=>x.qty==null||x.qty>0);
   let line='';
   if(done&&buy)line=`<p class="fp-step-pick">${t('checkPicked',{choice:nothing?t('checkHaveAll'):picked(check.done[id])})}</p>`;
   else if(current&&buy&&!nothing)line=`<p class="fp-step-pick">${t('checkNow',{choice:picked(c.rec.chosen[id])})}</p>`;
-  const desc=done?'':`<p class="fp-step-desc">${stepText(c,id)}</p>`;
+  const desc=openable?'':`<p class="fp-step-desc">${stepText(c,id)}</p>`;
   const extra=current&&id==='stock'?`<button type="button" class="ghost small fp-step-esi" data-tab="materials">${t('stepsStockEsi')}</button>`:'';
-  const action=done?(last?`<button type="button" class="ghost" data-check-undo="${id}">${t('checkUndo')}</button>`:''):
+  const action=done?(last?`<button type="button" class="ghost" data-check-undo="${id}">${t('checkUndo')}</button>`:''):have?'':
    current?`<button type="button" class="fp-step-done" data-check-done="${id}" ${buy&&!c.rec.chosen[id]&&!nothing?'disabled':''}>${t(buy?'checkGotIt':'checkDone')}</button>`:
    `<button type="button" class="ghost" disabled>${t('checkLocked')}</button>`;
   return `<li class="fp-step" data-step="${id}" data-state="${status}">
-   <span class="fp-step-n" aria-hidden="true">${done?'✔':index+1}</span>
-   <div class="fp-step-head"><p class="fp-step-tag">${t(done?'checkTagDone':current?'checkTagCurrent':'checkTagLocked')}</p><h4>${done?`<button type="button" class="fp-step-toggle" data-check-open="${id}" aria-expanded="${open}" aria-controls="fp-step-body-${id}">${title}<span class="fp-step-chevron" aria-hidden="true"></span></button>`:title}</h4>${desc}${line}${extra}</div>
+   <span class="fp-step-n" aria-hidden="true">${openable?'✔':index+1}</span>
+   <div class="fp-step-head"><p class="fp-step-tag">${t(done?'checkTagDone':have?id==='haul'?'checkTagSkip':'checkTagHave':current?'checkTagCurrent':'checkTagLocked')}</p><h4>${openable?`<button type="button" class="fp-step-toggle" data-check-open="${id}" aria-expanded="${open}" aria-controls="fp-step-body-${id}">${title}<span class="fp-step-chevron" aria-hidden="true"></span></button>`:title}</h4>${desc}${line}${extra}</div>
    <div class="fp-step-action">${action}</div>
-   ${done?open?stepBody(c,id,false,true):'':stepBody(c,id,current)}
+   ${have?open?haveBody(id):'':done?open?stepBody(c,id,false,true):'':stepBody(c,id,current)}
   </li>`;
  }
  function renderSteps(m){
-  const c=checkModel(m),count=CHECKLIST_STEPS.filter(s=>Object.hasOwn(check.done,s)).length,k=Math.min(count+1,7);
+  const c=checkModel(m),{count,next}=c.progress,n=CHECKLIST_STEPS.length,k=next?CHECKLIST_STEPS.indexOf(next)+1:n;
+  // A step that is no longer done or derived cannot stay open.
+  for(const id of [...checkUi.open])if(!['done','have'].includes(c.progress.status[id]))checkUi.open.delete(id);
   const seg=(value,label)=>`<button type="button" data-check-mode="${value}" aria-pressed="${check.mode===value}">${label}</button>`;
   const reset=checkUi.confirm?`<span class="fp-steps-confirm" role="group" aria-label="${t('checkResetAsk')}">${t('checkResetAsk')} <button type="button" data-check-reset-yes>${t('checkResetYes')}</button> <button type="button" class="ghost" data-check-reset-no>${t('checkResetNo')}</button></span>`:
    `<button type="button" class="ghost" data-check-reset>${t('checkReset')}</button>`;
@@ -692,7 +696,7 @@ const ProductionUI=(()=>{
   return `<section role="tabpanel" id="fp-steps" aria-labelledby="fp-tab-steps" ${state.tab!=='steps'?'hidden':''}><section class="panel fp-steps">
    <div class="fp-steps-top"><span class="fp-steps-saved" role="status">${checkSaved?t('checkSaved'):''}</span>${reset}</div>
    <h3 class="fp-panel-title fp-steps-title">${t('stepsHeading')}</h3><p class="fp-steps-sub">${t('stepsSub')}</p>
-   <div class="fp-steps-progress"><span class="fp-steps-bar" role="progressbar" aria-valuemin="0" aria-valuemax="7" aria-valuenow="${count}" aria-label="${t('stepsProgress',{k,n:7})}"><span style="width:${(count/7*100).toFixed(2)}%"></span></span><span>${t(count===7?'stepsAllDone':'stepsProgress',{k,n:7})}</span></div>
+   <div class="fp-steps-progress"><span class="fp-steps-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${count}" aria-label="${t('stepsProgress',{k,n})}"><span style="width:${(count/n*100).toFixed(2)}%"></span></span><span>${t(next?'stepsProgress':'stepsAllDone',{k,n})}</span></div>
    <section class="fp-steps-sum" aria-labelledby="fp-steps-sum"><p class="fp-k" id="fp-steps-sum">${t('stepsSumHeading')}</p>
     <dl class="fp-steps-sum-row"><div data-check-sum="cost"><dt>${t('stepsSumCost')}</dt><dd>${fig(rec.cost)}</dd><dd class="fp-note">${t('stepsSumCostNote')}</dd></div>
      <div data-check-sum="time"><dt>${t('stepsSumTime')}</dt><dd><strong class="fp-steps-fig fp-blue">${c.valid?formatDuration(m.seconds):'—'}</strong></dd><dd class="fp-note">${t('stepsSumTimeNote')}</dd></div>
@@ -1081,6 +1085,8 @@ const ProductionUI=(()=>{
  // FB-CHECKLIST-01 controls. Every choice is saved at once; the focus returns to the same control after the repaint.
  // A done step opens and closes for consulting: a Set in memory, never stored. The focus returns to its toggle after the repaint.
  function checkToggleOpen(id){
+  // Only done steps and derived «have» steps open (read only).
+  if(!['done','have'].includes(checkModel(calculate()).progress.status[id]))return;
   if(checkUi.open.has(id))checkUi.open.delete(id);else checkUi.open.add(id);
   render();root.querySelector(`[data-check-open="${id}"]`)?.focus({preventScroll:true});
  }
@@ -1096,7 +1102,7 @@ const ProductionUI=(()=>{
  function checkEdit(id){
   const [step,key]=id.split(':'),c=checkModel(calculate());
   if(step!=='bp'){
-   const o=c.optionsOf(c.steps.find(s=>s.id===step)).find(x=>x.key===key);
+   const o=c.steps.find(s=>s.id===step).options.find(x=>x.key===key);
    if(!o||key==='make')return;
    // Double click also selects the option (an unavailable one is selected once your price makes it available).
    if(o.available)checkApply(plan=>checkPick(plan,step,key));
@@ -1121,7 +1127,7 @@ const ProductionUI=(()=>{
     if(value==null)delete entry[editing.key];else entry[editing.key]=value;
     if(Object.keys(entry).length)custom[editing.step]=entry;else delete custom[editing.step];
     const next=check={...plan,custom};
-    const c=checkModel(calculate()),o=c.optionsOf(c.steps.find(s=>s.id===editing.step)).find(x=>x.key===editing.key);
+    const c=checkModel(calculate()),o=c.steps.find(s=>s.id===editing.step).options.find(x=>x.key===editing.key);
     return o?.available&&c.rec.chosen[editing.step]!==editing.key?checkPick(next,editing.step,editing.key):next;
    });
   }
@@ -1159,10 +1165,10 @@ const ProductionUI=(()=>{
   }
   if((el=at('[data-check-open]'))){checkToggleOpen(el.dataset.checkOpen);return;}
   // The whole row of a done step toggles it, except its body, «Deshacer» and any other link or button.
-  if((el=at('.fp-step[data-state=done]'))&&!at('.fp-step-body,a,button')){checkToggleOpen(el.dataset.step);return;}
+  if((el=at('.fp-step:is([data-state=done],[data-state=have])'))&&!at('.fp-step-body,a,button')){checkToggleOpen(el.dataset.step);return;}
   if((el=at('[data-check-done]'))){
    const id=el.dataset.checkDone;checkUi.open.delete(id);
-   checkCommit(plan=>checklistDone(plan,id,checkModel(calculate()).rec.chosen[id]),'[data-check-undo]');return;
+   checkCommit(plan=>{const model=checkModel(calculate());return checklistDone(plan,id,model.rec.chosen[id],model.derived);},'[data-check-undo]');return;
   }
   if((el=at('[data-check-undo]'))){
    const id=el.dataset.checkUndo;checkUi.open.delete(id);
