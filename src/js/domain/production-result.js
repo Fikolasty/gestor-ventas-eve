@@ -11,24 +11,31 @@ function resultAutoPrice(origin,{buy,sell}={},broker=0){
  if(origin==='direct')return ok(sell)?sell:null;
  return null;
 }
-// Real cost per unit = (had × instant + paid) ÷ needed. paid = bought × unit price, or the whole lot from another player.
-function resultMaterialCost({needed,had,bought,instant,origin,paid,auto}){
+// FB-INV-01: what you had in the hangar is worth its Jita price minus the courier you did not pay to bring it.
+// This is the only place that decides that sign: lo del hangar vale Jita menos el courier que no pagaste; cambia `-` por `+` para sumarlo.
+function resultHeldValue(value,courier){
+ return value-courier;
+}
+// Real cost per unit = (held value + paid) ÷ needed. paid = bought × unit price, or the whole lot from another player.
+// heldCourier: the courier of what you had (m³ × rate), taken off its value by resultHeldValue.
+function resultMaterialCost({needed,had,bought,instant,origin,paid,auto,heldCourier=0}){
  if(!(needed>0))return null;
  const price=resultNumber(paid)&&paid>=0?paid:resultNumber(auto)&&auto>=0?auto:null;
  const spent=bought>0?price==null?null:origin==='player'?price:bought*price:0;
- const held=had>0?resultNumber(instant)&&instant>0?had*instant:null:0;
+ const held=had>0?resultNumber(instant)&&instant>0?resultHeldValue(had*instant,heldCourier):null:0;
  const total=spent==null||held==null?null:held+spent;
  return {total,unit:total==null?null:total/needed,paid:spent};
 }
 // Profit = revenue − (materials + install + shipping). Blocks only travel (outbound) when sold in Jita,
 // and only a Jita sell order pays sales tax, broker and relist (rateJita).
+// FB-INV-01: spent is the investment (installation already carries its taxes); roi = profit ÷ investment, null without one.
 function resultEarnings({materials,install,inbound,outbound,where,price,blocks,rateJita,seconds}){
  const jita=where==='jita',shipping=resultNumber(inbound)&&(!jita||resultNumber(outbound))?inbound+(jita?outbound:0):null;
  const spent=[materials,install,shipping].every(resultNumber)?materials+install+shipping:null;
  const rate=jita?rateJita:1;
  const revenue=resultNumber(price)&&price>0&&resultNumber(blocks)&&resultNumber(rate)?blocks*price*rate:null;
  const profit=revenue!=null&&spent!=null?revenue-spent:null;
- return {revenue,spent,shipping,profit,perHour:profit!=null&&resultNumber(seconds)&&seconds>0?profit*3600/seconds:null};
+ return {revenue,spent,shipping,profit,roi:profit!=null&&spent>0?profit/spent:null,perHour:profit!=null&&resultNumber(seconds)&&seconds>0?profit*3600/seconds:null};
 }
 // Selling the materials values every required unit: instantly to Jita Buy, or with a Jita sell order.
 // Both carry the materials' inbound shipping; installation and block transport do not apply.

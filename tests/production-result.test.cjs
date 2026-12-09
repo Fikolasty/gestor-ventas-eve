@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const r=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+read('src/js/domain/production-result.js')+
- '\n({PRODUCTION_RESULT_KEY,readProductionResult,resultAutoPrice,resultMaterialCost,resultEarnings,resultSellMaterials,resultVerdict})');
+ '\n({PRODUCTION_RESULT_KEY,readProductionResult,resultAutoPrice,resultMaterialCost,resultEarnings,resultSellMaterials,resultVerdict,resultHeldValue})');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const near=(a,b,eps=1e-6)=>assert.ok(Math.abs(a-b)<=eps,`${a} ≠ ${b}`);
 
@@ -110,4 +110,33 @@ test('every production.result* key used by the code exists in ES and EN',()=>{
  const keys=[...new Set([...code.matchAll(/\bt\('(result\w+)'/g)].map(m=>m[1]))];
  assert.ok(keys.length>=30,`only ${keys.length} result keys used`);
  for(const key of keys)for(const lang of ['es','en'])assert.ok(ui['production.'+key]?.[lang]?.trim(),`production.${key} ${lang}`);
+});
+
+// FB-INV-01: investment = materials (what you had, net of the courier you did not pay, plus what you bought) + installation
+// + transport. The sign of that courier lives in resultHeldValue alone.
+test('what you had is worth Jita minus the courier you did not pay, and only resultHeldValue decides that sign',()=>{
+ assert.equal(r.resultHeldValue(1000,150),850);
+ assert.equal(r.resultHeldValue(1000,0),1000);
+ const args={needed:10,had:4,bought:6,instant:100,origin:'direct',paid:null,auto:120};
+ assert.deepEqual(plain(r.resultMaterialCost(args)),{total:400+720,unit:112,paid:720},'heldCourier defaults to 0');
+ assert.deepEqual(plain(r.resultMaterialCost({...args,heldCourier:30})),{total:370+720,unit:109,paid:720});
+ assert.equal(r.resultMaterialCost({...args,had:0,bought:10,heldCourier:30}).total,1200,'nothing held, nothing discounted');
+ const code=read('src/js/domain/production-result.js').replace(/\/\/.*$/gm,'');
+ const body=code.slice(code.indexOf('function resultMaterialCost'),code.indexOf('function resultEarnings'));
+ assert.match(body,/resultHeldValue\(/);
+ assert.equal((code.match(/value-courier/g)||[]).length,1,'the sign is written in one place');
+});
+test('earned = sale − investment; ROI = earned ÷ investment, pending with no investment',()=>{
+ // Held 400 net of 30 courier + bought 720 = 1090 materials; install 200; transport 60 of the bought m³.
+ const materials=r.resultMaterialCost({needed:10,had:4,bought:6,instant:100,origin:'direct',paid:null,auto:120,heldCourier:30}).total;
+ const out=r.resultEarnings({materials,install:200,inbound:60,outbound:500,where:'system',price:50,blocks:40,rateJita:.9,seconds:7200});
+ assert.equal(out.spent,1090+200+60);
+ assert.equal(out.revenue,2000);
+ assert.equal(out.profit,2000-1350);
+ near(out.roi,650/1350);
+ near(out.perHour,650*3600/7200);
+ const jita=r.resultEarnings({materials,install:200,inbound:60,outbound:500,where:'jita',price:50,blocks:40,rateJita:.9,seconds:7200});
+ assert.equal(jita.spent,1850);near(jita.roi,(1800-1850)/1850);
+ assert.equal(r.resultEarnings({materials:0,install:0,inbound:0,outbound:0,where:'system',price:50,blocks:40,rateJita:.9,seconds:1}).roi,null);
+ assert.equal(r.resultEarnings({materials,install:200,inbound:60,outbound:0,where:'system',price:null,blocks:40,rateJita:.9,seconds:1}).roi,null);
 });

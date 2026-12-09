@@ -22,6 +22,16 @@ const productionWaves=split=>Math.max(...split.map(n=>Math.ceil(n/PRODUCTION_SLO
 // Hard limits of the Plan fields (whole numbers): jobs 1–11, runs ≥1, ME 0–10, TE 0–20.
 const PRODUCTION_GROUP_LIMITS={jobs:[1,PRODUCTION_SLOTS_PER_CHARACTER],runs:[1,1000000],me:[0,10],te:[0,20]};
 const PRODUCTION_GROUP_DEFAULTS={jobs:10,runs:200,me:10,te:20};
+// FB-IMPL-01: Zainou 'Beancounter' Industry BX-804 implant, −4 % manufacturing time for the character that wears it.
+const PRODUCTION_IMPLANT_TIME=0.96;
+// FB-REP-01: «Repetir lote ×N» runs the whole batch N times in a row (whole numbers 1–99; none is 1).
+const PRODUCTION_REPEAT_LIMITS=[1,99];
+const productionRepeatValid=v=>Number.isSafeInteger(v)&&v>=PRODUCTION_REPEAT_LIMITS[0]&&v<=PRODUCTION_REPEAT_LIMITS[1];
+// What the repeat field may hold: digits only, clamped to 1–99. null when nothing numeric was typed.
+function productionClampRepeat(text){
+ const digits=String(text??'').replace(/\D/g,''),[lo,hi]=PRODUCTION_REPEAT_LIMITS;
+ return digits?Math.min(hi,Math.max(lo,Number(digits))):null;
+}
 // What a field may hold: digits only, clamped to its limits. null when nothing numeric was typed.
 function productionClampField(key,text){
  const digits=String(text??'').replace(/\D/g,''),[lo,hi]=PRODUCTION_GROUP_LIMITS[key];
@@ -31,10 +41,10 @@ const productionGroupValid=g=>!!g&&typeof g==='object'&&
  Object.entries(PRODUCTION_GROUP_LIMITS).every(([k,[lo,hi]])=>Number.isSafeInteger(g[k])&&g[k]>=lo&&g[k]<=hi);
 const productionGroupsValid=groups=>Array.isArray(groups)&&groups.length>=1&&groups.every(productionGroupValid)&&
  groups.reduce((a,g)=>a+g.jobs,0)<=10000;
-// «Igual»: an Alt marked same takes Main's runs, ME and TE; its jobs stay its own. Main is the first character.
+// «Igual»: an Alt marked same takes Main's runs, ME and TE; its jobs and its implant stay its own. Main is the first character.
 function productionResolveGroups(chars){
  const main=chars[0];
- return chars.map((c,i)=>{const from=i>0&&c.same?main:c;return {jobs:c.jobs,runs:from.runs,me:from.me,te:from.te};});
+ return chars.map((c,i)=>{const from=i>0&&c.same?main:c;return {jobs:c.jobs,runs:from.runs,me:from.me,te:from.te,...(c.implante===true?{implante:true}:{})};});
 }
 // Totals of a plan: jobs, runs (Σ jobs×runs) and characters.
 const productionGroupsTotals=groups=>({jobs:groups.reduce((a,g)=>a+g.jobs,0),runs:groups.reduce((a,g)=>a+g.jobs*g.runs,0),chars:groups.length});
@@ -53,6 +63,8 @@ function productionFacilityOf(locationId,typeId){
 }
 // FB-PLAN-03: with p.groups each character is a group; materials, runs, blocks, EIV and installation add up over the groups
 // and the batch lasts as long as the slowest group's job. Without groups the legacy single pool (jobs/runs/me/te) applies.
+// FB-REP-01: p.repeat (none = 1) repeats the batch N times: materials, blocks, runs, EIV, installation, tax and time are ×N;
+// the jobs, each job's length and the waves are those of one batch. The hangar stock is one, used once for all of them.
 function productionEstimate(p,recipe,quotes,adjusted,rates){
  const integer=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
  const percent=v=>Number.isFinite(v)&&v>=0&&v<=100;
@@ -73,22 +85,23 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
   ['sell','buy','discount'].includes(p.acquire)&&['order','instant'].includes(p.sale)&&
   money(p.shipping)&&Number.isSafeInteger(Math.round(p.shipping*100))&&Math.abs(p.shipping*100-Math.round(p.shipping*100))<1e-6&&money(p.outbound)&&
   percent(p.facilityTax)&&percent(p.sccTax)&&percent(p.alphaTax)&&percent(p.regionTax)&&
-  (p.index==null||percent(p.index))&&(p.install==null||money(p.install));
+  (p.index==null||percent(p.index))&&(p.install==null||money(p.install))&&(p.repeat==null||productionRepeatValid(p.repeat));
  if(!valid)return {valid:false,rows:[],blocks:0,complete:false,priceComplete:false,shipped:[],purchases:0};
  const bonus=productionRigBonus(p.facility,p.security,p.rigM,p.rigT);
  const per=groups.map(g=>({jobs:g.jobs,runs:g.runs,me:g.me,te:g.te,mFactor:facility[0]*(1-bonus.material)*(1-g.me/100),eiv:0,
-  seconds:recipe.time*g.runs*(1-g.te/100)*facility[1]*(1-bonus.time)*(1-.04*p.industry)*(1-.03*p.advanced)}));
+  seconds:recipe.time*g.runs*(1-g.te/100)*facility[1]*(1-bonus.time)*(1-.04*p.industry)*(1-.03*p.advanced)*(g.implante===true?PRODUCTION_IMPLANT_TIME:1)}));
+ const repeat=p.repeat??1;
  // Characters run in parallel: the slowest group's job is the batch (legacy: one pool, its waves in series).
  const seconds=Math.max(...per.map(g=>g.seconds));
  const waves=grouped?1:p.split!=null?productionWaves(p.split):Math.ceil(p.jobs/p.slots);
- const blocks=per.reduce((a,g)=>a+g.jobs*g.runs*recipe.quantity,0);
+ const blocks=per.reduce((a,g)=>a+g.jobs*g.runs*recipe.quantity,0)*repeat;
  let purchases=0,opportunity=0,priceComplete=true,opportunityComplete=true,eivComplete=true;
  const rows=recipe.materials.map(material=>{
   const id=material.id,base=material.quantity;
   // Per job and per group (each with its own runs and ME), then summed over the groups' jobs.
   const perJobs=per.map(g=>Math.max(g.runs,Math.ceil(Math.round(base*g.runs*g.mFactor*100)/100)));
   const perJob=per.length===1?perJobs[0]:null;
-  const stock=productionStock(per.reduce((a,g,i)=>a+perJobs[i]*g.jobs,0),p.owned[id]??0),q=quotes[id];
+  const stock=productionStock(per.reduce((a,g,i)=>a+perJobs[i]*g.jobs,0)*repeat,p.owned[id]??0),q=quotes[id];
   const buy=positive(q?.topBuy)?q.topBuy:null,sell=positive(q?.topSell)?q.topSell:null;
   const discount=p.discount[id]??0;
   if(!percent(discount))throw new RangeError('Invalid material discount');
@@ -108,9 +121,9 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  rows.forEach(r=>{r.shipping=allocation.rows.find(x=>x.typeId===r.id).shippingCents/100;
   r.landed=r.cost==null?null:r.cost+r.shipping;r.shippingUnit=r.units>0?r.shipping/r.units:null;});
  // EIV uses the BASE recipe; the fee is rounded up per job and summed over each group's jobs.
- const install=p.install??(eivComplete&&p.index!=null?per.reduce((a,g)=>a+Math.ceil(g.eiv*(p.index/100*facility[2]+(p.facilityTax+p.sccTax+p.alphaTax+p.regionTax)/100))*g.jobs,0):null);
+ const install=p.install??(eivComplete&&p.index!=null?per.reduce((a,g)=>a+Math.ceil(g.eiv*(p.index/100*facility[2]+(p.facilityTax+p.sccTax+p.alphaTax+p.regionTax)/100))*g.jobs,0)*repeat:null);
  // The facility (station) tax alone: per batch and the average per job.
- const stationTax=eivComplete?per.reduce((a,g)=>a+g.eiv*p.facilityTax/100*g.jobs,0):null;
+ const stationTax=eivComplete?per.reduce((a,g)=>a+g.eiv*p.facilityTax/100*g.jobs,0)*repeat:null;
  const expenses=priceComplete&&install!=null?purchases+p.shipping+p.outbound+install:null;
  const economic=expenses!=null&&opportunityComplete?expenses+opportunity:null;
  const product=quotes[recipe.id],salePrice=p.fuelPrice??(p.sale==='order'?product?.topSell:product?.topBuy);
@@ -120,13 +133,13 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  const cashProfit=allocation.complete&&expenses!=null&&net!=null?net-expenses:null;
  const profit=complete?net-economic:null;
  return {valid:true,complete,priceComplete,opportunityComplete,allocation,rows,shipped:rows.filter(r=>r.included&&r.units>0),
-  jobs,totalRuns:per.reduce((a,g)=>a+g.jobs*g.runs,0),groups:per.map(({jobs,runs,me,te,seconds})=>({jobs,runs,me,te,seconds})),
-  stationTax,stationTaxPerJob:stationTax==null?null:stationTax/jobs,
-  blocks,purchases,opportunity:opportunityComplete?opportunity:null,install,eiv:eivComplete?per.reduce((a,g)=>a+g.eiv*g.jobs,0):null,
+  jobs,repeat,totalRuns:per.reduce((a,g)=>a+g.jobs*g.runs,0)*repeat,groups:per.map(({jobs,runs,me,te,seconds})=>({jobs,runs,me,te,seconds})),
+  stationTax,stationTaxPerJob:stationTax==null?null:stationTax/(jobs*repeat),
+  blocks,purchases,opportunity:opportunityComplete?opportunity:null,install,eiv:eivComplete?per.reduce((a,g)=>a+g.eiv*g.jobs,0)*repeat:null,
   expenses,economic,net,profit,cashProfit,even:allocation.complete&&economic!=null&&rate>0?economic/(blocks*rate):null,
   buySaving:allocation.complete&&economic!=null&&positive(product?.topSell)?blocks*product.topSell-economic:null,
-  seconds:seconds*waves,perJobSeconds:seconds,waves,volume:blocks*recipe.volume,
-  blocksPerHour:blocks*3600/(seconds*waves),profitPerHour:profit!=null?profit*3600/(seconds*waves):null,
+  seconds:seconds*waves*repeat,perJobSeconds:seconds,waves,volume:blocks*recipe.volume,
+  blocksPerHour:blocks*3600/(seconds*waves*repeat),profitPerHour:profit!=null?profit*3600/(seconds*waves*repeat):null,
   profitPerBlock:profit!=null?profit/blocks:null,jobLong:seconds>30*86400,
   salePrice:positive(salePrice)?salePrice:null,materialVolume:rows.reduce((a,r)=>a+r.volume,0)};
 }

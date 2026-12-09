@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const jobs=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+read('src/js/ui/production-jobs.js')+
- '\n({jobsBatchFrom,readJobsBatch,mutateJobsBatch,jobsView,jobsSource,readProductionPlan,productionSplitValid,jobsBatchProgress,PRODUCTION_JOBS_KEY,PRODUCTION_PLAN_KEY,recipes:FUEL_RECIPES})');
+ '\n({jobsBatchFrom,readJobsBatch,mutateJobsBatch,jobsView,jobsSource,readProductionPlan,productionSplitValid,jobsBatchProgress,jobsLot,PRODUCTION_JOBS_KEY,PRODUCTION_PLAN_KEY,recipes:FUEL_RECIPES})');
 // Values built inside the vm belong to another realm: compare them as plain JSON.
 const plain=value=>JSON.parse(JSON.stringify(value));
 const T0=1_700_000_000_000,PER=3600;
@@ -235,4 +235,35 @@ test('a new batch times each character by its own job length, also after a reloa
  // An untrustworthy perChar makes the batch unreadable, never a wrong calendar.
  for(const bad of [[PER],[PER,0],[PER,'x'],{0:PER,1:PER}])
   assert.equal(jobs.readJobsBatch(JSON.stringify({...made,perChar:bad})).unreadable,true,JSON.stringify(bad));
+});
+
+// FB-JOBS-02: a batch repeated ×N (compatible extension `repeat`, 1–99) lasts N times its job and reports «Lote k de N».
+// A batch stored without repeat keeps exactly its calendar.
+test('a repeated batch lasts N times as long and counts which of its N batches is running',()=>{
+ const estimate={perJobSeconds:PER,repeat:3,groups:[{jobs:2,seconds:PER}]};
+ const made=jobs.jobsBatchFrom({runs:200,jobs:2,split:[2]},estimate,nitrogen,T0,'lot-r');
+ assert.equal(made.repeat,3);assert.equal(made.perJob,PER,'perJob stays the length of one batch');
+ const b=jobs.readJobsBatch(JSON.stringify(made)).batch;
+ assert.ok(b,'the extended snapshot is readable');
+ assert.deepEqual(plain(jobs.jobsBatchProgress(b,T0)),{done:0,total:2,left:3*PER});
+ assert.deepEqual(statuses(b,T0+2*PER*1000),['active','active']);
+ assert.deepEqual(statuses(b,T0+3*PER*1000),['ready','ready']);
+ assert.deepEqual(plain(jobs.jobsLot(b,T0)),{k:1,n:3});
+ assert.deepEqual(plain(jobs.jobsLot(b,T0+PER*1000-1)),{k:1,n:3});
+ assert.deepEqual(plain(jobs.jobsLot(b,T0+PER*1000)),{k:2,n:3});
+ assert.deepEqual(plain(jobs.jobsLot(b,T0+2*PER*1000+5)),{k:3,n:3});
+ assert.deepEqual(plain(jobs.jobsLot(b,T0+50*PER*1000)),{k:3,n:3},'it stays on the last batch');
+ assert.deepEqual(plain(jobs.jobsLot(b,T0-5000)),{k:1,n:3},'a clock moved back never goes below 1');
+ // Repeat 1 (or none) writes nothing new: the snapshot is the one older versions wrote.
+ assert.equal('repeat' in jobs.jobsBatchFrom({runs:200,jobs:2,split:[2]},{...estimate,repeat:1},nitrogen,T0,'lot-1'),false);
+ assert.equal('repeat' in jobs.jobsBatchFrom({runs:200,jobs:2,split:[2]},{perJobSeconds:PER},nitrogen,T0,'lot-0'),false);
+ const old={...plain(made)};delete old.repeat;
+ const legacy=jobs.readJobsBatch(JSON.stringify(old)).batch;
+ assert.deepEqual(plain(jobs.jobsBatchProgress(legacy,T0)),{done:0,total:2,left:PER});
+ assert.deepEqual(plain(jobs.jobsLot(legacy,T0+5*PER*1000)),{k:1,n:1});
+ assert.deepEqual(plain(jobs.jobsLot(batch(),T0)),{k:1,n:1},'a v:1 batch is one batch');
+ // An untrustworthy repeat makes the batch unreadable, never a wrong calendar.
+ for(const bad of [0,100,1.5,'3',null,-1])
+  assert.equal(jobs.readJobsBatch(JSON.stringify({...made,repeat:bad})).unreadable,true,String(bad));
+ assert.ok(jobs.readJobsBatch(JSON.stringify({...made,repeat:99})).batch);
 });

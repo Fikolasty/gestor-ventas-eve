@@ -6,7 +6,7 @@ const ProductionUI=(()=>{
  // FB-CHECKLIST-01: «Paso a paso» is the fourth tab.
  // Planeación · Materiales · Pasos · Resultado. The ids (and the #produccion/plan route) stay as they were stored.
  const PRODUCTION_TABS=['plan','materials','steps','result'];
- const state={fuel:4247,jobs:10,chars:[],kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
+ const state={fuel:4247,jobs:10,chars:[],repeat:1,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
  let lang='es',loading=false,priceNotice='',skillNotice='',systemNotice='',refreshAll=false,industryRequest=0,installRequest=null,active=false;
  // Effective production system: Settings > Production System, or Jita when empty. systemState is ok | resolving | unresolved | error.
  let systemName='Jita',systemState='ok',appliedPreference=null,systemSync=null,syncSerial=0;
@@ -39,9 +39,10 @@ const ProductionUI=(()=>{
  const groups=(chars=state.chars)=>productionResolveGroups(chars);
  // REVISION-2-1: a v:1 plan cut to 11 jobs per character stays stored as it was until the user confirms the cut.
  let planCut=null;
- try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);planCut=productionPlanCut(raw);setChars(readProductionPlan(raw));}catch(e){setChars(null);}
+ // FB-REP-01: the repeat ×N is stored with the plan and read on its own (none or invalid is 1).
+ try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);planCut=productionPlanCut(raw);setChars(readProductionPlan(raw));state.repeat=readProductionRepeat(raw);}catch(e){setChars(null);}
  // Every field is clamped as it is typed, so what is written is always a valid plan. Nothing is written while a cut is unconfirmed.
- function savePlan(){if(planCut)return;try{localStorage.setItem(PRODUCTION_PLAN_KEY,productionPlanText(state.chars));}catch(e){}}
+ function savePlan(){if(planCut)return;try{localStorage.setItem(PRODUCTION_PLAN_KEY,productionPlanText(state.chars,state.repeat));}catch(e){}}
  // FB-RESULT-01: what the user types in Result lives only in PRODUCTION_RESULT_KEY, read field by field.
  let result=readProductionResult(null);
  try{result=readProductionResult(localStorage.getItem(PRODUCTION_RESULT_KEY));}catch(e){}
@@ -295,7 +296,7 @@ const ProductionUI=(()=>{
    const draft=JSON.parse(raw);
    if(Date.now()-draft.at<600000&&draft.state){
     // The plan is never restored from the draft: the last saved one wins, also if another tab wrote it.
-    for(const key of Object.keys(state))if(!['jobs','chars'].includes(key)&&Object.hasOwn(draft.state,key))state[key]=draft.state[key];
+    for(const key of Object.keys(state))if(!['jobs','chars','repeat'].includes(key)&&Object.hasOwn(draft.state,key))state[key]=draft.state[key];
     // A draft of the previous version carries the global runs/ME/TE a v:1 plan migrates with.
     try{setChars(readProductionPlan(localStorage.getItem(PRODUCTION_PLAN_KEY),draft.state));}catch(e){}
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
@@ -312,11 +313,13 @@ const ProductionUI=(()=>{
   const fuel=fuels.find(f=>f.id===state.fuel),ok=m.valid&&!m.pending;
   const jobsN=m.valid?m.jobs:null,charsN=state.chars.length;
   const sub=`${t(jobsN===1?'outJobsOne':'outJobs',{n:jobsN==null?'—':num(jobsN)})} · ${t(charsN===1?'outCharsOne':'outChars',{n:num(charsN)})}`;
-  const fig=(key,label,value)=>`<div data-out="${key}"><dt>${label}</dt><dd>${value}</dd></div>`;
+  const fig=(key,label,value,extra='')=>`<div data-out="${key}"><dt>${label}</dt><dd>${value}</dd>${extra}</div>`;
+  // FB-REP-01: «Repetir lote ×N» under the Fuel Blocks figure; clamped to 1–99 while typing and when leaving.
+  const repeat=`<dd class="fp-repeat"><label><span>${t('repeat')}</span><span class="fp-repeat-box"><input data-plan-repeat type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${state.repeat}"></span></label></dd>`;
   return `<article class="fp-out-head no-tr" aria-labelledby="fp-out-name"><div class="fp-out-id">
     <span class="fp-root-icon"><img class="ti" data-tid="bp${fuel.bp}" src="https://images.evetech.net/types/${fuel.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer"></span>
     <div><h4 id="fp-out-name">${escape(fuel.name)}</h4><p class="fp-out-sub">${escape(sub)}</p></div></div>
-    <dl class="fp-out-figs">${fig('blocks',t('blocks'),typeIconHtml(fuel.id)+(m.valid?quantity(m.blocks):'—'))}${fig('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}</dl></article>`;
+    <dl class="fp-out-figs">${fig('blocks',t('blocks'),typeIconHtml(fuel.id)+(m.valid?quantity(m.blocks):'—'),repeat)}${fig('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}</dl></article>`;
  }
  // FB-PLAN-03: Main uses the ESI pilot's name unless it was renamed; Alts are numbered.
  let charRename=null;
@@ -326,13 +329,20 @@ const ProductionUI=(()=>{
   const off=i>0&&!!c.same&&key!=='jobs',value=off?state.chars[0][key]:c[key];
   return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}" ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span></label>`;
  }
+ // FB-UI-09: Alts with «Igual» whose Runs/ME/TE are unfolded. In memory only; «Igual» starts folded.
+ let charOpen=new Set();
  function renderChars(){
   const rows=state.chars.map((c,i)=>{
-   const name=charName(c,i);
+   const name=charName(c,i),folded=i>0&&!!c.same&&!charOpen.has(i);
    const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
     `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
-   const alt=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label><button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">✕</button>`:'';
-   return `<div class="fp-char-row" data-char-row="${i}"><div class="fp-char-head">${title}${alt}</div><div class="fp-char-fields">${charField(c,i,'jobs',t('jobs'))}${charField(c,i,'runs','Runs')}${charField(c,i,'me','ME',true)}${charField(c,i,'te','TE',true)}</div></div>`;
+   // FB-IMPL-01: the implant is always the character's own, also with «Igual».
+   const implant=`<label class="fp-implant"><input type="checkbox" data-char-implant="${i}" ${c.implante?'checked':''}><span>${t('charImplant')}</span></label>`;
+   // The empty area between «Igual» and ✕ folds and unfolds Runs/ME/TE of an Alt with «Igual».
+   const fold=i&&c.same?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
+   const alt=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>${fold}<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
+   const fields=charField(c,i,'jobs',t('jobs'))+(folded?'':charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true));
+   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${implant}${alt}</div><div class="fp-char-fields">${fields}</div></div>`;
   }).join('');
   const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
   return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p>${cut}<div class="fp-chars-list">${rows}</div><button type="button" class="ghost small fp-char-add" data-char-add>${t('charAdd')}</button></div>`;
@@ -439,20 +449,33 @@ const ProductionUI=(()=>{
   const quote=quoteMap()[state.fuel];
   // No public structure market without new scopes: the system price stays pending until "My price" is typed.
   const blockPrice=price==='jita'?(quote?.topSell>0?quote.topSell:null):price==='mine'?result.mine??null:null;
+  // FB-INV-01: transport is m³ × the courier rate of Settings (Steps' own; 0 when producing in Jita). What you bought on
+  // an order or directly travels from Jita; another player's lot does not. What you had is worth Jita minus that courier.
+  const rate=resultInJita()?0:courierM3(),unitVolume=id=>m.fuel?.materials.find(x=>x.id===id)?.volume??0;
   const cards=valid?m.rows.filter(row=>row.required>0).map(row=>{
    const saved=result.materials[row.id]??{},origin=saved.origin??'order',auto=resultAutoPrice(origin,row,C.broker);
    // «Otro jugador» with everything already in stock: the typed lot is what you had (otherwise it was ignored).
    const lot=origin==='player'&&row.missing===0&&Number.isFinite(saved.paid);
+   const had=lot?0:row.used,bought=lot?row.required:row.missing,m3=unitVolume(row.id)*rate;
+   const courier=origin==='player'?0:bought*m3;
    const cost=stockUncertain(row.id)&&row.missing>0?{total:null,unit:null,paid:null}:
-    resultMaterialCost({needed:row.required,had:lot?0:row.used,bought:lot?row.required:row.missing,instant:row.sell,origin,paid:saved.paid,auto});
+    resultMaterialCost({needed:row.required,had,bought,instant:row.sell,origin,paid:saved.paid,auto,heldCourier:had*m3});
    // Verified only when the authorized ESI inventory supplied the quantity and the purchase was not declared.
-   return {row,origin,paid:saved.paid,auto,cost,verified:!!inventory&&!inventoryOverrides.has(row.id)&&!stockUncertain(row.id)&&origin!=='player'};
+   return {row,origin,paid:saved.paid,auto,cost,courier,verified:!!inventory&&!inventoryOverrides.has(row.id)&&!stockUncertain(row.id)&&origin!=='player'};
   }):[];
   const materials=valid&&cards.every(card=>card.cost.total!=null)?cards.reduce((sum,card)=>sum+card.cost.total,0):null;
-  const inbound=valid?state.shipping:null,install=valid?m.install:null;
+  const inbound=valid?cards.reduce((sum,card)=>sum+card.courier,0):null,install=valid?m.install:null;
   const earnings=resultEarnings({materials,install,inbound,outbound:state.outbound,where,price:blockPrice,blocks:valid?m.blocks:null,rateJita:rateJita(),seconds:valid?m.seconds:null});
   const sell=resultSellMaterials({rows:cards.map(card=>card.row),inbound,materials,rateInst:rateInst(),rateJita:rateJita()});
   return {valid,where,price,blockPrice,cards,materials,install,earnings,sell,verdict:resultVerdict(earnings.profit,sell.instant.profit)};
+ }
+ // FB-INV-01: investment against sale price, each bar as wide as its share of the larger one, and the ROI.
+ function roiBars(e){
+  const most=Math.max(0,...[e.spent,e.revenue].filter(Number.isFinite)),width=n=>Number.isFinite(n)&&most>0?Math.max(0,n)/most*100:0;
+  const bar=(key,label,n)=>`<span class="fp-k">${label}</span><span class="fp-roi-track"><span data-roi-bar="${key}" style="width:${width(n).toFixed(2)}%"></span></span><span class="fp-roi-v">${Number.isFinite(n)?num(Math.round(n)):'—'}</span>`;
+  const roi=Number.isFinite(e.roi)?`${e.roi<0?'−':''}${num(Math.abs(e.roi*100),1)} %`:'—';
+  return `<div class="fp-roi" data-result="roi">${bar('investment',t('resultInvestment'),e.spent)}${bar('sale',t('resultSalePrice'),e.revenue)}
+   <p class="fp-roi-value${Number.isFinite(e.roi)&&e.roi<0?' fp-neg':''}">${t('resultRoi')} <b>${roi}</b></p></div>`;
  }
  function renderResultSummary(m){
   const r=resultModel(m),e=r.earnings,jitaOnly=resultInJita(),place=escape(systemName);
@@ -489,8 +512,9 @@ const ProductionUI=(()=>{
   return `<div class="fp-summary">
    <section class="panel fp-earn" aria-labelledby="fp-earn-label"><p class="fp-earn-k" id="fp-earn-label">${t('resultEarned')}</p>
     <strong class="fp-earn-v" data-result="profit">${fig(e.profit,{blue:true,unit:true})}</strong>
-    <dl class="fp-earn-row"><div data-result="spent"><dt>${t('resultSpent')}</dt><dd>${fig(e.spent)}</dd></div><div data-result="revenue"><dt>${t('resultSellFor')}</dt><dd>${fig(e.revenue)}</dd></div>
-     <div data-result="time"><dt>${t('resultTotalTime')}</dt><dd>${r.valid?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div><div data-result="perHour"><dt>${t('resultPerHour')}</dt><dd>${fig(e.perHour,{blue:true})}</dd></div></dl></section>
+    <dl class="fp-earn-row"><div data-result="investment"><dt>${t('resultInvestment')}</dt><dd>${fig(e.spent)}</dd></div><div data-result="revenue"><dt>${t('resultSellFor')}</dt><dd>${fig(e.revenue)}</dd></div>
+     <div data-result="time"><dt>${t('resultTotalTime')}</dt><dd>${r.valid?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div><div data-result="perHour"><dt>${t('resultPerHour')}</dt><dd>${fig(e.perHour,{blue:true})}</dd></div></dl>
+    ${jobsPanel()}${roiBars(e)}</section>
    <section class="panel fp-verdict" aria-labelledby="fp-verdict-heading"><h3 class="fp-panel-title" id="fp-verdict-heading">${t('resultWorthHeading')}</h3>
     <p class="fp-summary-sub">${t('resultWorthSub')}</p>
     <div class="fp-verdict-options">${option('make',t('resultMake'),e.profit,t('resultIskProfit'))}${option('materials',t('resultSellMaterials'),r.sell.instant.profit,t('resultIskProfit')+' · '+t('resultInstant'),`<p class="fp-verdict-order">${t('resultWithOrder',{amount:signed(r.sell.order.profit)})}</p>`)}</div>
@@ -783,7 +807,7 @@ const ProductionUI=(()=>{
   if(!jobsView(jobs.batch,Date.now()).hasPending)commitJobs(op);
   else if(confirm(t('jobsCloseConfirm')))commitAfterDialog(op);
  }
- // FB-PLAN-03: the timer is one aggregated strip in the middle of «Producción prevista»: progress, time left and one
+ // FB-PLAN-03: the timer is one aggregated strip (FB-JOBS-02: in Result, under the figures with TIEMPO TOTAL): progress, time left and one
  // Start ↔ Stop button. The stored batch (v:1/v:2) is unchanged; a batch with nothing pending closes by itself («Listo ✔»).
  const jobsPanel=()=>`<div class="fp-jobs no-tr" role="group" aria-label="${t('batchRunning')}">
    <div class="fp-jobs-head"><p class="fp-jobs-summary" data-jobs-summary></p><button type="button" class="ghost small" data-jobs-head></button><span class="fp-jobs-track" aria-hidden="true" hidden><span></span></span></div>
@@ -792,7 +816,9 @@ const ProductionUI=(()=>{
  function paintBatchStrip(box){
   const summary=box.querySelector('[data-jobs-summary]'),track=box.querySelector('.fp-jobs-track');
   const p=jobs.batch&&jobsBatchProgress(jobs.batch,Date.now());
-  const text=p?`<b>${t('batchRunning')}</b> · ${escape(t('batchProgress',{done:num(p.done),total:num(p.total),left:formatDuration(p.left)}))}`:jobs.finished?`<b>${t('batchDone')}</b>`:'';
+  // FB-JOBS-02: a repeated batch also says which of its N batches is running.
+  const lot=p&&jobsLot(jobs.batch,Date.now()),which=lot&&lot.n>1?escape(t('batchLot',{k:num(lot.k),n:num(lot.n)}))+' · ':'';
+  const text=p?`<b>${t('batchRunning')}</b> · ${which}${escape(t('batchProgress',{done:num(p.done),total:num(p.total),left:formatDuration(p.left)}))}`:jobs.finished?`<b>${t('batchDone')}</b>`:'';
   if(summary.innerHTML!==text)summary.innerHTML=text;
   summary.dataset.state=p?'running':jobs.finished?'done':'idle';
   track.hidden=!p;
@@ -816,7 +842,7 @@ const ProductionUI=(()=>{
   scheduleJobs();
  }
  // The tick only runs while the strip is on screen and some job is still queued or running.
- const jobsVisible=()=>!root.hidden&&state.tab==='plan'&&document.visibilityState!=='hidden';
+ const jobsVisible=()=>!root.hidden&&state.tab==='result'&&document.visibilityState!=='hidden';
  function stopJobsTimer(){clearInterval(jobs.timer);jobs.timer=0;}
  function scheduleJobs(){
   if(!jobsVisible()||!jobs.batch||!jobsView(jobs.batch,Date.now()).hasPending)stopJobsTimer();
@@ -847,10 +873,10 @@ const ProductionUI=(()=>{
   const profileOpen=!!root.querySelector('#fp-industry-profile')?.open;
   const active=root.contains(document.activeElement)?document.activeElement:null;
   // FB-PLAN-03: the character controls (name, «Igual», ✕, + Add) get the focus back on the same character.
-  const charFocus=active?.matches('[data-char-name],[data-char-same],[data-char-add]')?['data-char-name','data-char-same','data-char-add'].map(a=>active.hasAttribute(a)?`[${a}${a==='data-char-add'?'':`="${active.getAttribute(a)}"`}]`:null).find(Boolean):null;
+  const charFocus=active?.matches('[data-char-name],[data-char-same],[data-char-implant],[data-char-fold],[data-char-add]')?['data-char-name','data-char-same','data-char-implant','data-char-fold','data-char-add'].map(a=>active.hasAttribute(a)?`[${a}${a==='data-char-add'?'':`="${active.getAttribute(a)}"`}]`:null).find(Boolean):null;
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
-  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-char-field],[data-char-rename],[data-result-mine],[data-check-input]')?active:null;
-  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,charField:active.dataset.charField,char:active.dataset.char,rename:active.dataset.charRename,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),checkInput:active.dataset.checkInput,value:active.value}:null;
+  const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-char-field],[data-char-rename],[data-result-mine],[data-check-input],[data-plan-repeat]')?active:null;
+  const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,charField:active.dataset.charField,char:active.dataset.char,rename:active.dataset.charRename,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),repeat:active.hasAttribute('data-plan-repeat'),checkInput:active.dataset.checkInput,value:active.value}:null;
   const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
   const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti,.fp-out-figs img.ti';
@@ -864,7 +890,7 @@ const ProductionUI=(()=>{
    ${renderChars()}
    ${renderSite()}</div>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
    </section>
-   <section class="panel fp-out"><h3 class="fp-panel-title">${t('output')}</h3><div class="fp-out-top">${renderOutHead(m)}${renderOverview(m)}</div>${jobsPanel()}<div class="fp-out-bottom"><div class="fp-fields"><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
+   <section class="panel fp-out"><h3 class="fp-panel-title">${t('output')}</h3><div class="fp-out-top">${renderOutHead(m)}${renderOverview(m)}</div><div class="fp-out-bottom"><div class="fp-fields"><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
    ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
    ${state.facility==='station'?rigPick('rigM','material'):['azbel','sotiyo'].includes(state.facility)?rigPick('rigM','combined'):rigPick('rigM','material')+rigPick('rigT','time')}
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
@@ -892,7 +918,7 @@ const ProductionUI=(()=>{
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
   if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
   else if(charFocus)(root.querySelector(charFocus)??root.querySelector('[data-char-add]'))?.focus({preventScroll:true});
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.charField?`[data-char-field="${focus.charField}"][data-char="${focus.char}"]`:focus.rename!=null?`[data-char-rename="${focus.rename}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.charField?`[data-char-field="${focus.charField}"][data-char="${focus.char}"]`:focus.rename!=null?`[data-char-rename="${focus.rename}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.repeat?'[data-plan-repeat]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
   paintJobs(m);
   fitMaterialStats();
   // FB-PLAN-03: «Sistema · Instalación» is on Plan itself: it needs the catalog (systems/stations) once assets are authorized.
@@ -919,19 +945,22 @@ const ProductionUI=(()=>{
   return Number.isSafeInteger(n)?n:null;
  };
  // Digits only, with en-US thousands as the user types; the caret stays after the same digit. null: not a whole number.
- function typeDigits(field){
-  const value=stockNumber(field.value);
+ // FB-UI-09: with decimals, one point and up to two decimals are kept as typed (the point counts as a digit for the caret).
+ function typeDigits(field,{decimals=false}={}){
+  const parts=decimals?/^([\d,\s]*)(?:(\.)(\d{0,2}))?$/.exec(field.value.trim()):null;
+  const value=decimals?parts&&Number.isSafeInteger(Number(parts[1].replace(/[,\s]/g,'')))?Number(parts[1].replace(/[,\s]/g,'')+'.'+(parts[3]||'0')):null:stockNumber(field.value);
   if(value==null)return null;
-  const digitsBefore=field.value.slice(0,field.selectionStart).replace(/\D/g,'').length;
-  field.value=field.value.trim()?num(value):'';
+  const token=decimals?/[\d.]/:/\d/,digitsBefore=[...field.value.slice(0,field.selectionStart)].filter(c=>token.test(c)).length;
+  const whole=decimals?parts[1].replace(/[,\s]/g,''):null;
+  field.value=!field.value.trim()?'':decimals?(whole?num(Number(whole)):'')+(parts[2]?'.'+parts[3]:''):num(value);
   let caret=0;
   for(let digits=0;caret<field.value.length&&digits<digitsBefore;caret++){
-   if(/\d/.test(field.value[caret]))digits++;
+   if(token.test(field.value[caret]))digits++;
   }
   field.setSelectionRange(caret,caret);
   return value;
  }
- const digitField=field=>field.dataset.material==='owned'||field.hasAttribute?.('data-result-mine')||field.hasAttribute?.('data-check-input');
+ const digitField=field=>field.dataset.material==='owned'||field.hasAttribute?.('data-result-mine')||field.hasAttribute?.('data-check-input')||field.hasAttribute?.('data-paid-amount');
  root.addEventListener('beforeinput',e=>{
   const field=e.target;
   if(!digitField(field)||e.inputType!=='deleteContentBackward')return;
@@ -980,9 +1009,20 @@ const ProductionUI=(()=>{
   if(!state.chars[i]||state.chars[i][key]===value)return;
   state.chars[i]={...state.chars[i],[key]:value};setChars(state.chars);savePlan();render();
  });
+ // FB-REP-01: «Repetir lote ×» keeps digits only, clamped to 1–99, and saves the plan; emptied, it takes its value back on leaving.
+ root.addEventListener('input',e=>{
+  const field=e.target;
+  if(!field.matches('[data-plan-repeat]'))return;
+  const value=productionClampRepeat(field.value);
+  if(value==null){if(field.value!=='')field.value='';return;}
+  if(field.value!==String(value))field.value=String(value);
+  if(state.repeat===value)return;
+  state.repeat=value;savePlan();render();
+ });
  root.addEventListener('focusout',e=>{
   const field=e.target;
   if(repainting)return;
+  if(field.matches('[data-plan-repeat]')){if(field.value!==String(state.repeat))field.value=String(state.repeat);return;}
   if(field.matches('[data-char-field]')){
    const c=state.chars[Number(field.dataset.char)];
    if(c&&productionClampField(field.dataset.charField,field.value)!==c[field.dataset.charField])field.value=String(c[field.dataset.charField]);
@@ -1019,23 +1059,37 @@ const ProductionUI=(()=>{
    setChars([...state.chars,{jobs:last.jobs,runs:main.runs,me:main.me,te:main.te,same:true}]);savePlan();render();
    root.querySelector('[data-char-add]')?.focus({preventScroll:true});return;
   }
+  if((el=at('[data-char-fold]'))){
+   const i=Number(el.dataset.charFold);
+   if(charOpen.has(i))charOpen.delete(i);else charOpen.add(i);
+   render();root.querySelector(`[data-char-fold="${i}"]`)?.focus({preventScroll:true});return;
+  }
   if((el=at('[data-char-remove]'))){
    const i=Number(el.dataset.charRemove);
-   if(i>0){setChars(state.chars.filter((_,k)=>k!==i));if(charRename!=null)charRename=null;savePlan();render();}
+   if(i>0){setChars(state.chars.filter((_,k)=>k!==i));charOpen=new Set([...charOpen].filter(k=>k!==i).map(k=>k>i?k-1:k));if(charRename!=null)charRename=null;savePlan();render();}
    root.querySelector('[data-char-add]')?.focus({preventScroll:true});
   }
  });
  // «Igual» copies Main's runs, ME and TE (the formulas read them through productionResolveGroups).
  root.addEventListener('change',e=>{
   const box=e.target;
+  if(box.matches('[data-char-implant]')){
+   const i=Number(box.dataset.charImplant),c={...state.chars[i]};
+   if(box.checked)c.implante=true;else delete c.implante;
+   state.chars[i]=c;setChars(state.chars);savePlan();render();return;
+  }
   if(!box.matches('[data-char-same]'))return;
   const i=Number(box.dataset.charSame),c={...state.chars[i]};
+  // «Igual» starts folded; without it Runs/ME/TE are always shown.
+  charOpen.delete(i);
   if(box.checked)c.same=true;else{delete c.same;Object.assign(c,{runs:state.chars[0].runs,me:state.chars[0].me,te:state.chars[0].te});}
   state.chars[i]=c;setChars(state.chars);savePlan();render();
  });
  root.addEventListener('input',e=>{
   const field=e.target;
   if(field.hasAttribute('data-isk'))field.setCustomValidity('');
+  // FB-UI-09: «Pagaste por unidad» / «Precio del lote» show thousands while typing; the number is saved on change.
+  if(field.matches('[data-paid-amount]'))typeDigits(field,{decimals:true});
   if(field.dataset.material!=='owned')return;
   const value=typeDigits(field);
   field.setCustomValidity(value==null?t('wholeQuantity'):'');
@@ -1240,7 +1294,7 @@ const ProductionUI=(()=>{
  root.addEventListener('keydown',e=>{if(e.target.matches('[data-material=owned],[data-result-mine]')&&e.key==='Enter'){e.target.blur();return;}if(e.target.dataset.material==='owned'&&e.key==='Enter'){e.preventDefault();e.target.blur();}});
  root.addEventListener('click',e=>{const complete=e.target.closest('[data-complete]');if(complete){const row=calculateManufacturing().rows.find(r=>r.id===Number(complete.dataset.complete));if(row&&row.owned<row.required){setOwned(row.id,row.required);render();root.querySelector(`[data-complete="${row.id}"]`)?.focus();}return;}const toggle=e.target.closest('[data-material-toggle]');if(toggle){const id=toggle.dataset.materialToggle;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();root.querySelector(`[data-material-toggle="${id}"]`)?.focus({preventScroll:true});return;}const b=e.target.closest('[data-tab]');if(!b)return;setTab(b.dataset.tab);root.querySelector(`#fp-tab-${state.tab}`)?.focus();});
  root.addEventListener('keydown',e=>{if(!e.target.matches('.fp-tabs button')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=PRODUCTION_TABS;setTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(state.tab)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length]);root.querySelector(`#fp-tab-${state.tab}`).focus();});
- root.addEventListener('change',e=>{if(e.target.matches('[data-char-field],[data-char-same],[data-char-rename],[data-paid-amount],[data-result-mine],[data-check-bp],[data-check-input]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility')setFacility(state.facility);if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
+ root.addEventListener('change',e=>{if(e.target.matches('[data-char-field],[data-char-same],[data-char-implant],[data-plan-repeat],[data-char-rename],[data-paid-amount],[data-result-mine],[data-check-bp],[data-check-input]'))return;if(repainting&&e.target.hasAttribute('data-isk')){iskDrafts.add(e.target);return;}const key=e.target.dataset.state,id=Number(e.target.dataset.id),material=e.target.dataset.material;if(material==='owned')return;if(material==='sent'&&(!Number.isSafeInteger(Number(e.target.value))||Number(e.target.value)<0)){e.target.setCustomValidity(t('validation'));return;}e.target.setCustomValidity?.('');if(key){if(e.target.hasAttribute('data-isk')){iskDrafts.delete(e.target);const raw=e.target.value.trim(),amount=raw===''?(key==='install'?null:0):parseIskInput(raw);if(amount==null&&raw!==''){e.target.setCustomValidity(t('iskFormat'));return;}e.target.setCustomValidity('');state[key]=amount;e.target.value=formatIskInput(amount);render();return;}state[key]=['kind','acquire','sale','facility'].includes(key)?e.target.value:e.target.value===''&&['install','index','fuelPrice'].includes(key)?null:Number(e.target.value);if(key==='facility')setFacility(state.facility);if(key==='rigM'&&['azbel','sotiyo'].includes(state.facility))state.rigT=state.rigM;}if(material)state[material][id]=material==='included'?e.target.checked:e.target.value===''&&material==='manual'?undefined:Number(e.target.value);if(material&&material!=='owned')expanded.add(String(id));render();if(key==='fuel')updatePrices();});
 
  async function updatePrices(singleId){
   if(loading){if(!singleId)refreshAll=true;return;}

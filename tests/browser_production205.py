@@ -218,10 +218,13 @@ class ProductionTests(unittest.TestCase):
   self.assertEqual(self.p.locator('[data-result-where]').all_inner_texts(),['HY-RWO','Jita'])
   self.assertEqual(self.p.locator('[data-result-price]').all_inner_texts(),['Jita','HY-RWO','Mi precio'])
   transport='[data-paid-total="transport"] [data-value]';profit='[data-result="profit"] [data-value]'
-  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="0"',arg=transport)
+  # FB-INV-01 (A3): outside Jita the bought materials travel (m³ × courier rate); selling in Jita adds exactly the 500 of blocks.
+  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value!=null',arg=transport)
+  inbound=int(self.p.locator(transport).get_attribute('data-value'))
+  self.assertGreater(inbound,0,'bought materials pay their courier outside Jita')
   before=self.p.locator(profit).get_attribute('data-value')
   self.p.locator('[data-result-where="jita"]').click()
-  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="500"',arg=transport)
+  self.p.wait_for_function('x=>document.querySelector(x[0])?.dataset.value===x[1]',arg=[transport,str(inbound+500)])
   self.p.wait_for_function('x=>document.querySelector(x[0])?.dataset.value!==x[1]',arg=[profit,before])
   self.p.locator('[data-result-price="mine"]').click()
   self.p.locator('[data-result-mine]').press_sequentially('1234567')
@@ -241,14 +244,18 @@ class ProductionTests(unittest.TestCase):
   self.assertEqual(self.p.locator('[data-result-price="mine"]').get_attribute('aria-pressed'),'true')
   self.assertEqual(self.p.locator(card).get_attribute('data-origin'),'player')
   self.assertEqual(self.p.locator(card+' [data-paid-amount]').input_value(),'5,400,000')
-  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="500"',arg=transport)
+  # FB-INV-01 (A3): the 500 of blocks plus m³ × rate of what is still bought from Jita; another player's lot does not travel.
+  expected=self.p.evaluate('''()=>{const m=ProductionUI.calculate(),v=parseFloat(document.getElementById('prodCourierM3').value),rate=Number.isFinite(v)&&v>=0?v:150;
+   return String(Math.round(m.rows.filter(r=>r.id!==9848&&r.required>0).reduce((s,r)=>s+r.missing*m.fuel.materials.find(x=>x.id===r.id).volume*rate,0)+500));}''')
+  self.p.wait_for_function('x=>document.querySelector(x[0])?.dataset.value===x[1]',arg=[transport,expected])
   self.p.evaluate('x=>localStorage.setItem(x[0],x[1])',[RESULT_KEY,'{"v":1,"where":"x","materials":{"9848":{"origin":"zz"}}}'])
   self.result_reload()
   self.p.wait_for_function('()=>document.querySelector(\'[data-result-where="system"]\')?.getAttribute("aria-pressed")==="true"')
   self.assertEqual(self.p.locator('[data-result-price="jita"]').get_attribute('aria-pressed'),'true')
   self.assertEqual(self.p.locator('[data-result-mine]').count(),0)
   self.assertEqual(self.p.locator(card).get_attribute('data-origin'),'order')
-  self.p.wait_for_function('s=>document.querySelector(s)?.dataset.value==="0"',arg=transport)
+  # Defaults again (system, every material on an order): only the courier of the bought materials, as at the start.
+  self.p.wait_for_function('x=>document.querySelector(x[0])?.dataset.value===x[1]',arg=[transport,str(inbound)])
   self.assertEqual(console,[])
  def test_result_verdict_loss_banner(self):
   self.show();self.fixture();self.p.evaluate('()=>ProductionUI.setTab("result")')
@@ -1021,8 +1028,9 @@ class ProductionTests(unittest.TestCase):
       const o=getComputedStyle(out),inner=out.clientWidth-parseFloat(o.paddingLeft)-parseFloat(o.paddingRight);
       const fs=e=>parseFloat(getComputedStyle(e).fontSize),visible=[...out.querySelectorAll('*')].filter(e=>e.getClientRects().length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()));
       const cells=[...out.querySelectorAll('.fp-overview>div')].map(e=>({l:Math.round(box(e).left),t:Math.round(box(e).top)}));
-      const lote=q('#fp-plan .fp-lote'),top=out.querySelector('.fp-out-top'),jobs=out.querySelector('.fp-jobs'),bottom=out.querySelector('.fp-out-bottom'),profile=q('#fp-industry-profile'),next=q('#fp-plan [data-tab=materials].fp-next'),produce=q('[data-produce-here]');
-      return {order:[box(top).bottom<=box(jobs).top+.5,box(jobs).bottom<=box(bottom).top+.5],
+      const lote=q('#fp-plan .fp-lote'),top=out.querySelector('.fp-out-top'),bottom=out.querySelector('.fp-out-bottom'),profile=q('#fp-industry-profile'),next=q('#fp-plan [data-tab=materials].fp-next'),produce=q('[data-produce-here]');
+      // FB-JOBS-02 (B7): the batch strip moved to Result; Plan keeps top → bottom.
+      return {order:[box(top).bottom<=box(bottom).top+.5,!out.querySelector('.fp-jobs')],
        headW:box(head).width/inner,hasFigs:!!head.querySelector('[data-out=blocks]')&&!!head.querySelector('[data-out=duration]'),
        headMax:Math.max(...visible.filter(e=>head.contains(e)).map(fs)),otherMax:Math.max(0,...visible.filter(e=>!head.contains(e)).map(fs)),
        figColor:getComputedStyle(head.querySelector('[data-out=duration] dd')).color,blue:probe('color','var(--prod-blue-text)'),
@@ -1032,7 +1040,7 @@ class ProductionTests(unittest.TestCase):
        accent:getComputedStyle(produce).accentColor,accentBlue:probe('accentColor','var(--prod-blue)'),
        cut:[...out.querySelectorAll('*')].filter(e=>e.getClientRects().length&&e.clientWidth&&e.scrollWidth>e.clientWidth+1&&!e.closest('select')).map(e=>e.tagName+'.'+e.className),
        page:document.documentElement.scrollWidth<=innerWidth+1,below:box(out).top>=box(lote).bottom-.5};}''')
-     self.assertEqual(info['order'],[True,True],(label,'top → strip → bottom'))
+     self.assertEqual(info['order'],[True,True],(label,'top → bottom, no strip in Plan'))
      self.assertGreaterEqual(info['headW'],.95,(label,'head spans the segment'))
      self.assertTrue(info['hasFigs'],label)
      self.assertGreater(info['headMax'],info['otherMax'],(label,'head figures are the largest'))
@@ -1348,9 +1356,11 @@ class ProductionJobsTests(unittest.TestCase):
   if init:page.add_init_script(init)
   page.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
   open_production(page)
+  # FB-JOBS-02 (B7): the batch strip is in Result, under the figures.
+  page.evaluate('ProductionUI.setTab("result")')
   page.locator('[data-jobs-head]').wait_for(timeout=10000)
   return page
- def reload(self,page):page.reload();open_production(page);page.locator('[data-jobs-head]').wait_for(timeout=10000)
+ def reload(self,page):page.reload();open_production(page);page.evaluate('ProductionUI.setTab("result")');page.locator('[data-jobs-head]').wait_for(timeout=10000)
  def paused(self,init=None):
   page=self.open(init);self.context.clock.pause_at(EPOCH+60);return page
  def chars(self,page,*jobs):
@@ -1377,8 +1387,8 @@ class ProductionJobsTests(unittest.TestCase):
    self.assertEqual(self.summary(page),f"Lote en curso · 1/{batch['jobs']} · faltan 3d 4h 48m")
    self.assertEqual(page.locator('[data-jobs-close]').text_content(),'Detener')
    self.assertEqual(page.locator('.fp-job,.fp-jobs-more,.fp-pill').count(),0,'no job list, no pills')
-   # PLAN-2SEG-01: the strip sits between the two segments of «Producción prevista» (it used to open the panel).
-   self.assertTrue(page.evaluate('()=>{const o=document.querySelector(".fp-out"),j=o.querySelector(".fp-jobs").getBoundingClientRect();return o.querySelector(".fp-out-top").getBoundingClientRect().bottom<=j.top+.5&&j.bottom<=o.querySelector(".fp-out-bottom").getBoundingClientRect().top+.5}'))
+   # FB-JOBS-02 (B7): the strip sits inside Result's headline panel, under the row of figures.
+   self.assertTrue(page.evaluate('()=>{const e=document.querySelector("#fp-result .fp-earn"),j=e?.querySelector(".fp-jobs")?.getBoundingClientRect();return !!j&&e.querySelector(".fp-earn-row").getBoundingClientRect().bottom<=j.top+.5}'))
    self.context.clock.fast_forward(PER_JOB*1000)
    # v:1: the first wave (jobs 1–2) is ready; v:2: P1's first 11 and P2's job; the 12th of P1 runs a second wave.
    page.wait_for_function('n=>document.querySelector("[data-jobs-summary]").textContent.startsWith("Lote en curso · "+n+"/")',arg=2 if batch['v']==1 else 12,timeout=5000)
@@ -1432,7 +1442,7 @@ class ProductionJobsTests(unittest.TestCase):
   page.evaluate('window.__fail=["setItem","removeItem"]');self.start(page)
   self.assertEqual(self.note(page),self.text(page,'jobsSaveFail'))
   self.assertTrue(self.summary(page).startswith('Lote en curso · 0/10'))
-  page.locator('#fp-tab-materials').click();page.locator('#fp-tab-plan').click()
+  page.locator('#fp-tab-materials').click();page.locator('#fp-tab-result').click()
   self.assertTrue(self.summary(page).startswith('Lote en curso · 0/10'))
   self.stop(page)
   page.evaluate('window.__fail=[]');self.assertIsNone(self.stored(page));self.assertEqual(self.summary(page),'')
@@ -1449,7 +1459,7 @@ class ProductionJobsTests(unittest.TestCase):
 
  # FB-PLAN-03 minimal browser check: hard limits while typing and «Igual»; nothing is cut at 630 px.
  def test_character_fields_limits_and_same(self):
-  page=self.open()
+  page=self.open();page.evaluate('ProductionUI.setTab("plan")')
   field=lambda key,i:page.locator(f'[data-char-field="{key}"][data-char="{i}"]')
   field('jobs',0).fill('25')
   page.wait_for_function('()=>ProductionUI.state.chars[0].jobs===11',timeout=5000)
@@ -1459,6 +1469,8 @@ class ProductionJobsTests(unittest.TestCase):
   self.assertEqual(page.locator('.fp-cf[data-cf=me] .fp-cf-pct').first.text_content(),'%')
   page.locator('[data-char-add]').click()
   self.assertTrue(page.locator('[data-char-same="1"]').is_checked())
+  # FB-UI-09 (B2): with «Igual» Runs/ME/TE are folded; the empty area unfolds them, still showing Main's values disabled.
+  page.locator('[data-char-fold="1"]').click()
   self.assertEqual([field(k,1).is_disabled() for k in ['jobs','runs','me','te']],[False,True,True,True])
   field('runs',0).fill('150')
   page.wait_for_function('()=>document.querySelector(\'[data-char-field="runs"][data-char="1"]\').value==="150"',timeout=5000)
@@ -1509,12 +1521,46 @@ class ProductionJobsTests(unittest.TestCase):
   self.reload(page)
   page.wait_for_function('()=>document.querySelector("[data-jobs-summary]").textContent.startsWith("Lote en curso · 4/15 · ")',timeout=5000)
 
+ # FB-IMPL-01 / FB-REP-01 / FB-UI-09: the implant takes 4 % off, «Repetir lote ×3» triples the blocks and is saved,
+ # «Igual» folds and unfolds by keyboard, a reload keeps the implant and the repeat, and the strip says «Lote 1 de 3».
+ def test_implant_repeat_and_fold(self):
+  page=self.paused();page.evaluate('ProductionUI.setTab("plan")')
+  plan=lambda:json.loads(page.evaluate('()=>localStorage.getItem("mm.production.plan.v1")'))
+  seconds=page.evaluate('ProductionUI.calculate().seconds')
+  page.locator('[data-char-implant="0"]').check()
+  page.wait_for_function('s=>ProductionUI.calculate().seconds===s*0.96',arg=seconds,timeout=5000)
+  self.assertTrue(plan()['chars'][0]['implante'])
+  blocks=page.evaluate('ProductionUI.calculate().blocks')
+  repeat=page.locator('[data-plan-repeat]')
+  repeat.fill('150')
+  page.wait_for_function('()=>document.querySelector("[data-plan-repeat]").value==="99"',timeout=5000)
+  repeat.fill('3');repeat.press('Tab')
+  page.wait_for_function('b=>ProductionUI.calculate().blocks===3*b',arg=blocks,timeout=5000)
+  self.assertEqual(plan()['repeat'],3)
+  page.locator('[data-char-add]').click()
+  fold=lambda:page.locator('[data-char-fold="1"]')
+  fields=lambda:page.locator('[data-char-field][data-char="1"]').count()
+  self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',1),'«Igual» starts folded: only Trabajos')
+  fold().focus();page.keyboard.press('Enter')
+  self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('true',4))
+  self.assertTrue(page.evaluate('()=>document.activeElement.matches("[data-char-fold=\'1\']")'),'the focus stays on the fold area')
+  page.keyboard.press('Space')
+  self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',1))
+  self.assertFalse(page.locator('[data-char-implant="1"]').is_checked(),'«Igual» never copies the implant')
+  self.reload(page)
+  self.assertEqual(page.evaluate('[ProductionUI.state.repeat,ProductionUI.state.chars.map(c=>!!c.implante)]'),[3,[True,False]])
+  self.assertEqual(page.locator('[data-plan-repeat]').input_value(),'3')
+  self.assertTrue(page.locator('[data-char-implant="0"]').is_checked())
+  self.start(page)
+  self.assertEqual(self.stored(page)['repeat'],3)
+  self.assertTrue(self.summary(page).startswith('Lote en curso · Lote 1 de 3 · 0/'),self.summary(page))
+
  # REVISION-2-1 P1: a v:1 plan that loses jobs to the 11-per-character cut stays stored until the user confirms it.
  def test_cut_v1_plan_is_kept_until_confirmed(self):
   page=self.open()
   original=json.dumps({'v':1,'split':[25,5]})
   page.evaluate('x=>localStorage.setItem("mm.production.plan.v1",x)',original)
-  self.reload(page)
+  self.reload(page);page.evaluate('ProductionUI.setTab("plan")')
   stored=lambda:page.evaluate('()=>localStorage.getItem("mm.production.plan.v1")')
   note=page.locator('.fp-plan-cut')
   self.assertIn('30',note.text_content());self.assertIn('16',note.text_content())
@@ -1524,7 +1570,7 @@ class ProductionJobsTests(unittest.TestCase):
   page.locator('[data-char-field="runs"][data-char="0"]').fill('150')
   page.wait_for_function('()=>ProductionUI.state.chars[0].runs===150',timeout=5000)
   self.assertEqual(stored(),original)
-  self.reload(page)
+  self.reload(page);page.evaluate('ProductionUI.setTab("plan")')
   self.assertEqual(stored(),original);self.assertEqual(page.locator('.fp-plan-cut').count(),1)
   page.locator('[data-plan-cut-confirm]').click()
   self.assertEqual(page.locator('.fp-plan-cut').count(),0)

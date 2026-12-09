@@ -23,6 +23,8 @@ function readProductionPlan(raw,defaults=PRODUCTION_GROUP_DEFAULTS){
    for(const k of ['runs','me','te'])if(inRange(k,c[k]))out[k]=c[k];
    if(typeof c.name==='string'&&c.name.trim())out.name=c.name.trim().slice(0,40);
    if(c.same===true)out.same=true;
+   // FB-IMPL-01: only true is an implant; anything else is none.
+   if(c.implante===true)out.implante=true;
    return out;
   });
  }catch(e){}
@@ -42,13 +44,22 @@ function productionPlanCut(raw){
   return from>to?{from,to}:null;
  }catch(e){return null;}
 }
-// The stored form of a plan: only what a character really has.
-const productionPlanText=chars=>JSON.stringify({v:2,chars:chars.map(({jobs,runs,me,te,name,same},i)=>({jobs,runs,me,te,...(name?{name}:{}),...(i&&same?{same:true}:{})}))});
+// FB-REP-01: the repeat ×N of a v:2 plan, read on its own so readProductionPlan keeps returning the characters. None or invalid is 1.
+function readProductionRepeat(raw){
+ try{const plan=JSON.parse(raw);return plan?.v===2&&Array.isArray(plan.chars)&&productionRepeatValid(plan.repeat)?plan.repeat:1;}
+ catch(e){return 1;}
+}
+// The stored form of a plan: only what a character really has. The implant and a repeat above 1 only when set.
+const productionPlanText=(chars,repeat=1)=>JSON.stringify({v:2,chars:chars.map(({jobs,runs,me,te,name,same,implante},i)=>({jobs,runs,me,te,...(name?{name}:{}),...(i&&same?{same:true}:{}),...(implante===true?{implante:true}:{})})),
+ ...(productionRepeatValid(repeat)&&repeat>1?{repeat}:{})});
 // REVISION-2-1: perChar (one job length per character, from the group estimate) is a compatible extension of v:2;
 // perJob stays the slowest one, so a version that ignores perChar still reads the batch.
+// FB-JOBS-02: repeat (2–99, the plan's ×N) is another compatible extension: each job lasts N batches in a row; perJob and
+// perChar stay the length of one batch. A version that ignores it shows one batch.
 function jobsBatchFrom(plan,estimate,recipe,now,id){
  const perChar=estimate.groups?.length===plan.split.length?{perChar:estimate.groups.map(g=>g.seconds)}:{};
- return {v:2,id,fuel:recipe.id,bp:recipe.bp,runs:plan.runs,jobs:plan.jobs,split:[...plan.split],perJob:estimate.perJobSeconds,...perChar,startedAt:now,marks:{}};
+ const repeat=productionRepeatValid(estimate.repeat)&&estimate.repeat>1?{repeat:estimate.repeat}:{};
+ return {v:2,id,fuel:recipe.id,bp:recipe.bp,runs:plan.runs,jobs:plan.jobs,split:[...plan.split],perJob:estimate.perJobSeconds,...perChar,...repeat,startedAt:now,marks:{}};
 }
 // {batch} (null when nothing is stored) or {unreadable:true}: anything this version cannot trust is left untouched.
 function readJobsBatch(raw){
@@ -57,7 +68,8 @@ function readJobsBatch(raw){
   const b=JSON.parse(raw),whole=(v,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=1&&v<=max;
   const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
   const pool=b?.v===1?whole(b.slots):b?.v===2&&productionSplitValid(b.split)&&b.split.reduce((a,n)=>a+n,0)===b.jobs&&
-   (b.perChar===undefined||Array.isArray(b.perChar)&&b.perChar.length===b.split.length&&b.perChar.every(s=>Number.isFinite(s)&&s>0));
+   (b.perChar===undefined||Array.isArray(b.perChar)&&b.perChar.length===b.split.length&&b.perChar.every(s=>Number.isFinite(s)&&s>0))&&
+   (b.repeat===undefined||productionRepeatValid(b.repeat));
   const valid=object(b)&&pool&&typeof b.id==='string'&&b.id!==''&&FUEL_RECIPES.some(r=>r.id===b.fuel)&&
    whole(b.jobs,10000)&&whole(b.runs)&&Number.isFinite(b.perJob)&&b.perJob>0&&Number.isFinite(b.startedAt)&&
    object(b.marks)&&Object.entries(b.marks).every(([i,mark])=>/^\d+$/.test(i)&&Number(i)<b.jobs&&(mark==='done'||mark==='cancel'));
@@ -92,9 +104,16 @@ function jobsSource(raw,{batch,unsaved,closedId}){
 }
 // The wave of every job, its length in seconds and, in v:2, its character. v:1: floor(i/slots). v:2: jobs go to P1, P2…
 // in order and the wave is floor(k/11) within the character; the length is the character's own when perChar is stored.
+// FB-JOBS-02: with repeat each job runs its N batches in a row, so its length is N times one batch.
 function jobsCalendar(batch){
  if(batch.v!==2)return Array.from({length:batch.jobs},(_,index)=>({wave:Math.floor(index/batch.slots),length:batch.perJob}));
- return batch.split.flatMap((n,c)=>Array.from({length:n},(_,k)=>({char:c+1,wave:Math.floor(k/PRODUCTION_SLOTS_PER_CHARACTER),length:batch.perChar?.[c]??batch.perJob})));
+ const n=batch.repeat??1;
+ return batch.split.flatMap((jobs,c)=>Array.from({length:jobs},(_,k)=>({char:c+1,wave:Math.floor(k/PRODUCTION_SLOTS_PER_CHARACTER),length:(batch.perChar?.[c]??batch.perJob)*n})));
+}
+// «Lote k de N»: which of the N batches is running now, by the slowest job (perJob); it stays on N once all have run.
+function jobsLot(batch,now){
+ const n=batch.repeat??1;
+ return {k:Math.max(1,Math.min(n,Math.floor((now-batch.startedAt)/(batch.perJob*1000))+1)),n};
 }
 // Job i starts when its wave does; a mark wins over the clock. Finishing early never moves the calendar.
 function jobsView(batch,now){

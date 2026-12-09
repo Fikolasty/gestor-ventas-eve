@@ -69,7 +69,8 @@ const LEGACY=`function legacyProductionEstimate(p,recipe,quotes,adjusted,rates){
 }`;
 const d=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+read('src/js/domain/production.js')+
  read('src/js/ui/production-jobs.js')+LEGACY+'\n({productionEstimate,legacyProductionEstimate,productionClampField,productionGroupsValid,productionResolveGroups,'+
- 'productionGroupsTotals,productionFacilityOf,readProductionPlan,productionPlanText,productionPlanCut,PRODUCTION_GROUP_LIMITS,recipes:FUEL_RECIPES})');
+ 'productionGroupsTotals,productionFacilityOf,readProductionPlan,productionPlanText,productionPlanCut,PRODUCTION_GROUP_LIMITS,recipes:FUEL_RECIPES,'+
+ 'readProductionRepeat,productionClampRepeat,PRODUCTION_IMPLANT_TIME})');
 const plain=v=>JSON.parse(JSON.stringify(v));
 const rates={broker:.0115,instant:.9663,order:.9548};
 const base=()=>({fuel:4247,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',owned:{},sent:{},included:{},manual:{},discount:{},
@@ -80,6 +81,7 @@ const recipe=d.recipes.find(x=>x.id===4247);
 const run=p=>d.productionEstimate(p,recipe,quotes(),adj(),rates);
 const legacy=p=>d.legacyProductionEstimate(p,recipe,quotes(),adj(),rates);
 const req=(m,id)=>m.rows.find(r=>r.id===id).required;
+const near=(a,b,eps=1e-6)=>assert.ok(Math.abs(a-b)<=eps*Math.max(1,Math.abs(b)),`${a} ≠ ${b}`);
 
 test('one group gives exactly what the previous formula gave for the same inputs',()=>{
  for(const [jobs,runs,me,te] of [[10,200,10,20],[1,1,0,0],[11,37,7,13],[5,1000,10,0],[3,3,0,20]])for(const extra of [{},{facility:'station',rigM:0,rigT:0,security:'high',facilityTax:.25},{facility:'raitaru',rigM:1,rigT:2,security:'low'}]){
@@ -174,4 +176,73 @@ test('a v:1 plan cut to 11 per character reports its original and kept totals; a
  assert.deepEqual(plain(d.productionPlanCut(JSON.stringify({v:1,split:[5000,0,'3',2]}))),{from:5002,to:13});
  for(const text of [null,'{',JSON.stringify({v:1,split:[11,5]}),JSON.stringify({v:2,chars:[{jobs:11,runs:1,me:0,te:0}]}),JSON.stringify({v:1,split:'x'})])
   assert.equal(d.productionPlanCut(text),null,String(text));
+});
+
+// FB-IMPL-01: the Zainou 'Beancounter' Industry BX-804 implant takes 4 % off the job time of its own character.
+test('the implant multiplies its character job time by 0.96 exactly; the batch is still the slowest character',()=>{
+ const p=base(),a={jobs:10,runs:200,me:10,te:20};
+ assert.equal(d.PRODUCTION_IMPLANT_TIME,0.96);
+ const plainA=run({...p,groups:[a]}),withA=run({...p,groups:[{...a,implante:true}]});
+ assert.equal(withA.seconds,plainA.seconds*0.96);assert.equal(withA.perJobSeconds,plainA.perJobSeconds*0.96);
+ assert.equal(withA.groups[0].seconds,plainA.groups[0].seconds*0.96);
+ for(const key of ['blocks','install','eiv','purchases','totalRuns'])assert.equal(withA[key],plainA[key],key);
+ // Two characters: only the slow one carries the implant, and it is still the slowest.
+ const fast={jobs:11,runs:100,me:10,te:20},slow={jobs:2,runs:300,me:10,te:0};
+ const s=run({...p,groups:[slow]}).seconds,f=run({...p,groups:[fast]}).seconds;
+ const both=run({...p,groups:[fast,{...slow,implante:true}]});
+ assert.equal(both.seconds,Math.max(f,s*0.96));assert.equal(both.seconds,s*0.96);
+ assert.deepEqual(plain(both.groups.map(g=>g.seconds)),[f,s*0.96]);
+ // The implant on the fast one does not shorten the batch.
+ assert.equal(run({...p,groups:[{...fast,implante:true},slow]}).seconds,s);
+});
+test('«Igual» never copies the implant: it always comes from the character itself',()=>{
+ const main={jobs:10,runs:200,me:10,te:20,implante:true};
+ assert.deepEqual(plain(d.productionResolveGroups([main,{jobs:4,runs:9,me:1,te:2,same:true}])),
+  [{jobs:10,runs:200,me:10,te:20,implante:true},{jobs:4,runs:200,me:10,te:20}]);
+ assert.deepEqual(plain(d.productionResolveGroups([{jobs:3,runs:5,me:1,te:2},{jobs:4,runs:9,me:1,te:2,same:true,implante:true}])),
+  [{jobs:3,runs:5,me:1,te:2},{jobs:4,runs:5,me:1,te:2,implante:true}]);
+});
+// FB-REP-01: «Repetir lote ×N» runs the same batch N times in a row; the hangar stock is one and is used once.
+test('repeat ×3 multiplies materials, blocks, runs, volume, EIV, installation, station tax and time; jobs and job time stay',()=>{
+ const p={...base(),install:null},gs=[{jobs:10,runs:200,me:10,te:20},{jobs:3,runs:40,me:2,te:6}];
+ const one=run({...p,groups:gs}),three=run({...p,groups:gs,repeat:3});
+ assert.equal(one.repeat,1);assert.equal(three.repeat,3);
+ for(const r of recipe.materials)assert.equal(req(three,r.id),3*req(one,r.id),r.name);
+ for(const key of ['blocks','totalRuns','volume','install','seconds'])assert.equal(three[key],3*one[key],key);
+ near(three.eiv,3*one.eiv);near(three.stationTax,3*one.stationTax);
+ for(const key of ['jobs','perJobSeconds','waves'])assert.equal(three[key],one[key],key);
+ near(three.stationTaxPerJob,one.stationTaxPerJob);near(three.blocksPerHour,one.blocksPerHour);
+ assert.deepEqual(plain(three.groups),plain(one.groups),'each character job is the same job');
+ // Without a repeat, or with 1, nothing changes at all.
+ assert.deepEqual(plain(run({...p,groups:gs,repeat:1})),plain(one));
+});
+test('with repeat the hangar stock is used once: only the shortage of all the batches is bought',()=>{
+ const p=base(),gs=[{jobs:10,runs:200,me:10,te:20}],need=req(run({...p,groups:gs}),44);
+ const owned=need+500,m=run({...p,groups:gs,owned:{44:owned},repeat:3}),row=m.rows.find(r=>r.id===44);
+ assert.equal(row.required,3*need);assert.equal(row.used,owned);assert.equal(row.missing,3*need-owned);assert.equal(row.remaining,0);
+ assert.equal(row.cost,(3*need-owned)*20);
+});
+test('repeat must be a whole number from 1 to 99',()=>{
+ const p=base(),gs=[{jobs:10,runs:200,me:10,te:20}];
+ for(const bad of [0,100,1.5,'3',-1,NaN,null])assert.equal(run({...p,groups:gs,repeat:bad}).valid,bad===null,String(bad));
+ assert.equal(run({...p,groups:gs,repeat:99}).valid,true);
+ assert.equal(d.productionClampRepeat('150'),99);assert.equal(d.productionClampRepeat('0'),1);assert.equal(d.productionClampRepeat('3x'),3);
+ assert.equal(d.productionClampRepeat(''),null);assert.equal(d.productionClampRepeat('abc'),null);
+});
+test('the plan stores the implant and the repeat only when they are set; reading anything else gives none and 1',()=>{
+ const chars=[{jobs:10,runs:200,me:10,te:20,implante:true},{jobs:4,runs:200,me:10,te:20,same:true},{jobs:2,runs:30,me:5,te:4,implante:true}];
+ const text=d.productionPlanText(chars,3),stored=JSON.parse(text);
+ assert.equal(stored.repeat,3);
+ assert.deepEqual(plain(d.readProductionPlan(text)),chars);assert.equal(d.readProductionRepeat(text),3);
+ // repeat 1 and implante false are never written.
+ const quiet=JSON.parse(d.productionPlanText([{jobs:1,runs:1,me:0,te:0,implante:false}],1));
+ assert.equal('repeat' in quiet,false);assert.equal('implante' in quiet.chars[0],false);
+ assert.equal('repeat' in JSON.parse(d.productionPlanText(chars)),false,'no repeat argument is 1');
+ // Only true is an implant.
+ const odd=d.readProductionPlan(JSON.stringify({v:2,chars:[{jobs:3,runs:5,me:1,te:2,implante:'yes'},{jobs:3,runs:5,me:1,te:2,implante:1}]}));
+ assert.deepEqual(plain(odd),[{jobs:3,runs:5,me:1,te:2},{jobs:3,runs:5,me:1,te:2}]);
+ for(const raw of [null,'','{','null','[]',JSON.stringify({v:2,chars:[]}),JSON.stringify({v:1,split:[3],repeat:5}),
+  ...[0,100,1.5,'3',-2,null,true].map(repeat=>JSON.stringify({v:2,chars:[{jobs:1,runs:1,me:0,te:0}],repeat}))])
+  assert.equal(d.readProductionRepeat(raw),1,String(raw));
+ assert.equal(d.readProductionRepeat(JSON.stringify({v:2,chars:[{jobs:1,runs:1,me:0,te:0}],repeat:99})),99);
 });

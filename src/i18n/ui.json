@@ -6367,5 +6367,33 @@
   "production.stepsJobsItem": {
     "es": "{name}: {jobs} trabajos × {runs} runs",
     "en": "{name}: {jobs} jobs × {runs} runs"
+  },
+  "production.charImplant": {
+    "es": "Implante −4%",
+    "en": "Implant −4%"
+  },
+  "production.charFold": {
+    "es": "Runs, ME y TE · {name}",
+    "en": "Runs, ME and TE · {name}"
+  },
+  "production.repeat": {
+    "es": "Repetir lote ×",
+    "en": "Repeat batch ×"
+  },
+  "production.resultInvestment": {
+    "es": "Inversión",
+    "en": "Investment"
+  },
+  "production.resultSalePrice": {
+    "es": "Precio de venta",
+    "en": "Sale price"
+  },
+  "production.resultRoi": {
+    "es": "ROI",
+    "en": "ROI"
+  },
+  "production.batchLot": {
+    "es": "Lote {k} de {n}",
+    "en": "Batch {k} of {n}"
   }
 }
