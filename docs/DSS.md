@@ -3426,3 +3426,24 @@ Tamaño C (fórmulas por grupo y persistencia local). Sustituye FB-PLAN-02 por o
 **Revisión independiente:** Codex encontró 5 P1 y 1 P2. El arreglo final corrige los 5 P1 con su prueba previa: duración por personaje en el lote nuevo (`perChar`, extensión compatible de v:2; los lotes guardados sin ella mantienen su calendario), instalación de otro sistema aplicada solo al confirmar el sitio, plan v:1 recortado conservado hasta confirmar, filas de personaje apiladas según el ancho real de la tarjeta, y este registro. El P2 (guardar planes de más de 10.000 trabajos) consta en [INTEGRATION_PENDING.md](INTEGRATION_PENDING.md). Por orden de la cadena no hay segunda revisión; los gates del arreglo los ejecuta la cadena al registrarlo.
 
 **Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE (sin Fiko, Actions ni HTTPS).
+
+## Producción: Planeación en dos segmentos — PLAN-2SEG-01 (2026-12-09, candidata local)
+
+Solo presentación (`production.js`, `95-production.css`, `ui.json`, pruebas); fórmulas, modelo y claves guardadas (`mm.production.plan.v1`, `.jobs.v1`, `.checklist.v1`, `.result.v1`) sin cambios. El panel derecho «Producción prevista» queda en dos segmentos con la franja del lote en el centro:
+
+- **Segmento superior:** cabecera a todo el ancho (icono BP, nombre del producto, «N trabajos · M personajes», y como cifras protagonistas Fuel Blocks y duración del lote en `--prod-blue-text`) y cuadrícula 3×2 (Runs totales, Volumen, Bloques por hora / Trabajos, Impuesto por trabajo, Impuesto por lote).
+- **Centro:** la franja «LOTE EN CURSO · X/N · faltan …» con Detener / Iniciar lote (mismo marcado y temporizador; solo cambia su sitio).
+- **Segmento inferior:** «Perfil industrial y logística» (cerrado por defecto, mismo contenido) y «Revisar materiales», que salen del panel «TU LOTE».
+- «Producir aquí» pasa a azul (`accent-color: var(--prod-blue)`); no queda otro naranja de estado en `#fp-plan`.
+- El icono del producto junto a la cantidad usa una clave propia en la tabla de iconos preservados, para no chocar con el de la tarjeta raíz de Materiales.
+
+| Ficha OQS | Valor |
+|---|---|
+| ID | PLAN-2SEG-01 |
+| Requisito | Panel «Producción prevista» en dos segmentos con la franja del lote en el centro; «Producir aquí» azul; sin cambios de lógica ni datos |
+| Riesgo | Bajo (presentación); P1 si un lote iniciado pierde estado o un icono/cifra desaparece |
+| Aceptación observable | A 630/1024/1440, ES/EN, Dark/Light: cabecera con cifras mayores en azul, 6 cifras en 3×2, franja entre segmentos, perfil cerrado y «Revisar materiales» abajo, sin texto cortado ni scroll horizontal, misma geometría Light/Dark, casilla azul |
+| Prueba | `test_plan_right_panel_two_segments` y `ProductionJobsTests` de `tests/browser_production205.py` |
+
+**Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE (sin Fiko, Actions ni HTTPS).
+

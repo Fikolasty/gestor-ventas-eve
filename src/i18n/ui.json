@@ -5568,13 +5568,21 @@
     "es": "{done}/{total} · faltan {left}",
     "en": "{done}/{total} · {left} left"
   },
-  "production.bpoCard": {
-    "es": "Blueprint del lote",
-    "en": "Batch blueprint"
+  "production.outJobs": {
+    "es": "{n} trabajos",
+    "en": "{n} jobs"
   },
-  "production.totalJobs": {
-    "es": "Total de trabajos",
-    "en": "Total jobs"
+  "production.outJobsOne": {
+    "es": "1 trabajo",
+    "en": "1 job"
+  },
+  "production.outChars": {
+    "es": "{n} personajes",
+    "en": "{n} characters"
+  },
+  "production.outCharsOne": {
+    "es": "1 personaje",
+    "en": "1 character"
   },
   "production.split": {
     "es": "Reparto",

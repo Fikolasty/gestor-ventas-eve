@@ -959,6 +959,59 @@ class ProductionTests(unittest.TestCase):
   self.p.wait_for_function('()=>ProductionUI.state.index===null&&ProductionUI.state.security==="null"')
   self.run_state('index-absent')
 
+ # ---------- PLAN-2SEG-01: «Producción prevista» in two segments with the batch strip between them ----------
+ def test_plan_right_panel_two_segments(self):
+  self.p.route('https://images.evetech.net/types/**',self.icon_route)
+  self.show();self.fixture();self.wait_system(30000142,'high')
+  # A large station tax and long ISK amounts: the amount must wrap or shrink, never leave its cell.
+  self.p.evaluate('async()=>{await loadCcp();Object.assign(ProductionUI.state,{facility:"station",facilityTax:99,index:99,sccTax:9,alphaTax:9,regionTax:9,chars:[{jobs:11,runs:200,me:10,te:20},{jobs:11,runs:200,me:10,te:20,same:true}]});ProductionUI.setTab("plan")}')
+  # Both head icons (blueprint, product) load and survive a repaint; the product icon is not lost to the Materials card.
+  self.p.wait_for_function('()=>[...document.querySelectorAll("#fp-plan .fp-out-head img.ti")].length===2&&[...document.querySelectorAll("#fp-plan .fp-out-head img.ti")].every(i=>i.complete&&i.naturalWidth>0)',timeout=10000)
+  self.p.evaluate('()=>ProductionUI.render()')
+  self.assertEqual(self.p.locator('#fp-plan .fp-out-head img.ti').count(),2)
+  self.assertTrue(self.p.locator('#fp-plan .fp-out-head img.ti').evaluate_all('l=>l.every(i=>i.complete&&i.naturalWidth>0)'))
+  self.assertTrue(self.p.locator('#fp-materials .fp-root-icon img.ti').evaluate('i=>i.complete&&i.naturalWidth>0'))
+  self.assertNotIn('—',self.p.locator('[data-out=taxBatch] dd').inner_text(),'the large tax must be shown')
+  for lang in ['es','en']:
+   self.p.evaluate('setLang',lang)
+   for width in [630,1024,1440]:
+    self.p.set_viewport_size({'width':width,'height':1100})
+    for light in [False,True]:
+     label=(lang,width,light)
+     self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x);ProductionUI.setTab("plan")}',light)
+     info=self.p.evaluate('''()=>{
+      const q=s=>document.querySelector(s),box=e=>e.getBoundingClientRect(),out=q('#fp-plan .fp-out'),head=out.querySelector('.fp-out-head');
+      const probe=(prop,v)=>{const d=document.createElement('i');d.style[prop]=v;document.body.append(d);const r=getComputedStyle(d)[prop];d.remove();return r;};
+      const o=getComputedStyle(out),inner=out.clientWidth-parseFloat(o.paddingLeft)-parseFloat(o.paddingRight);
+      const fs=e=>parseFloat(getComputedStyle(e).fontSize),visible=[...out.querySelectorAll('*')].filter(e=>e.getClientRects().length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()));
+      const cells=[...out.querySelectorAll('.fp-overview>div')].map(e=>({l:Math.round(box(e).left),t:Math.round(box(e).top)}));
+      const lote=q('#fp-plan .fp-lote'),top=out.querySelector('.fp-out-top'),jobs=out.querySelector('.fp-jobs'),bottom=out.querySelector('.fp-out-bottom'),profile=q('#fp-industry-profile'),next=q('#fp-plan [data-tab=materials].fp-next'),produce=q('[data-produce-here]');
+      return {order:[box(top).bottom<=box(jobs).top+.5,box(jobs).bottom<=box(bottom).top+.5],
+       headW:box(head).width/inner,hasFigs:!!head.querySelector('[data-out=blocks]')&&!!head.querySelector('[data-out=duration]'),
+       headMax:Math.max(...visible.filter(e=>head.contains(e)).map(fs)),otherMax:Math.max(0,...visible.filter(e=>!head.contains(e)).map(fs)),
+       figColor:getComputedStyle(head.querySelector('[data-out=duration] dd')).color,blue:probe('color','var(--prod-blue-text)'),
+       head:[!!head.querySelector('img.ti'),head.querySelector('h4')?.textContent.trim(),head.querySelector('.fp-out-sub')?.textContent.trim()],
+       cells:cells.length,lefts:new Set(cells.map(c=>c.l)).size,tops:new Set(cells.map(c=>c.t)).size,
+       place:[!!bottom.contains(profile),!!bottom.contains(next),!!lote.contains(profile),!!lote.contains(next),profile.open],
+       accent:getComputedStyle(produce).accentColor,accentBlue:probe('accentColor','var(--prod-blue)'),
+       cut:[...out.querySelectorAll('*')].filter(e=>e.getClientRects().length&&e.clientWidth&&e.scrollWidth>e.clientWidth+1&&!e.closest('select')).map(e=>e.tagName+'.'+e.className),
+       page:document.documentElement.scrollWidth<=innerWidth+1,below:box(out).top>=box(lote).bottom-.5};}''')
+     self.assertEqual(info['order'],[True,True],(label,'top → strip → bottom'))
+     self.assertGreaterEqual(info['headW'],.95,(label,'head spans the segment'))
+     self.assertTrue(info['hasFigs'],label)
+     self.assertGreater(info['headMax'],info['otherMax'],(label,'head figures are the largest'))
+     self.assertEqual(info['figColor'],info['blue'],(label,'figures in --prod-blue-text'))
+     self.assertEqual(info['head'][:2],[True,'Helium Fuel Block'],label)
+     self.assertRegex(info['head'][2],r'^22 (trabajos|jobs) · 2 (personajes|characters)$',label)
+     self.assertEqual((info['cells'],info['lefts']),(6,3),label)
+     self.assertEqual(info['tops'],3 if width<=520 else 2,label)
+     self.assertEqual(info['place'],[True,True,False,False,False],(label,'profile closed and Review materials in the bottom segment'))
+     self.assertEqual(info['accent'],info['accentBlue'],(label,'«Producir aquí» is blue'))
+     self.assertEqual(info['cut'],[],(label,'no text cut'))
+     self.assertTrue(info['page'],(label,'horizontal scroll'))
+     if width==630:self.assertTrue(info['below'],(label,'right panel below TU LOTE'))
+     if width==1440 and lang=='es':self.p.locator('#fp-plan').screenshot(path=str(OUT/f'plan-2seg-es-1440-{"light" if light else "dark"}.png'))
+
 # ---------- FB-JOBS-01: durations, local job timer, pages of 11 ----------
 JOBS_OUT=ROOT/'.qa-audit/production-jobs-r1'
 JOBS_KEY='mm.production.jobs.v1'
@@ -1288,8 +1341,8 @@ class ProductionJobsTests(unittest.TestCase):
    self.assertEqual(self.summary(page),f"Lote en curso · 1/{batch['jobs']} · faltan 3d 4h 48m")
    self.assertEqual(page.locator('[data-jobs-close]').text_content(),'Detener')
    self.assertEqual(page.locator('.fp-job,.fp-jobs-more,.fp-pill').count(),0,'no job list, no pills')
-   # The strip sits at the top of «Producción prevista».
-   self.assertTrue(page.evaluate('()=>{const o=document.querySelector(".fp-out");return o.querySelector(".fp-jobs").getBoundingClientRect().bottom<=o.querySelector(".fp-overview").getBoundingClientRect().top}'))
+   # PLAN-2SEG-01: the strip sits between the two segments of «Producción prevista» (it used to open the panel).
+   self.assertTrue(page.evaluate('()=>{const o=document.querySelector(".fp-out"),j=o.querySelector(".fp-jobs").getBoundingClientRect();return o.querySelector(".fp-out-top").getBoundingClientRect().bottom<=j.top+.5&&j.bottom<=o.querySelector(".fp-out-bottom").getBoundingClientRect().top+.5}'))
    self.context.clock.fast_forward(PER_JOB*1000)
    # v:1: the first wave (jobs 1–2) is ready; v:2: P1's first 11 and P2's job; the 12th of P1 runs a second wave.
    page.wait_for_function('n=>document.querySelector("[data-jobs-summary]").textContent.startsWith("Lote en curso · "+n+"/")',arg=2 if batch['v']==1 else 12,timeout=5000)

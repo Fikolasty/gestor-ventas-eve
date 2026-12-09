@@ -306,13 +306,17 @@ const ProductionUI=(()=>{
   }
  }catch(e){}
 
- // FB-PLAN-03: the batch blueprint card, minimal: icon, name, total jobs and characters.
- function renderBpoCard(m){
-  const fuel=fuels.find(f=>f.id===state.fuel);
-  return `<div class="fp-bpo no-tr"><p class="fp-bpo-caption">${t('bpoCard')}</p><article class="fp-root-card fp-bpo-card" aria-labelledby="fp-bpo-name">
-    <span class="fp-root-icon"><img class="ti" data-tid="bp${fuel.bp}" src="https://images.evetech.net/types/${fuel.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer"></span><h4 id="fp-bpo-name">${escape(fuel.name+' Blueprint')}</h4>
-    <div class="fp-bpo-stats"><div data-bpo="total"><span class="fp-k">${t('totalJobs')}</span><span class="fp-v">${m.valid?quantity(m.jobs):'—'}</span></div><div data-bpo="chars"><span class="fp-k">${t('characters')}</span><span class="fp-v">${quantity(state.chars.length)}</span></div></div>
-   </article></div>`;
+ // PLAN-2SEG-01: head of «Producción prevista»: blueprint icon, product name, «N trabajos · M personajes» and the two
+ // headline figures (Fuel Blocks, batch duration). The values are the ones the overview used to show.
+ function renderOutHead(m){
+  const fuel=fuels.find(f=>f.id===state.fuel),ok=m.valid&&!m.pending;
+  const jobsN=m.valid?m.jobs:null,charsN=state.chars.length;
+  const sub=`${t(jobsN===1?'outJobsOne':'outJobs',{n:jobsN==null?'—':num(jobsN)})} · ${t(charsN===1?'outCharsOne':'outChars',{n:num(charsN)})}`;
+  const fig=(key,label,value)=>`<div data-out="${key}"><dt>${label}</dt><dd>${value}</dd></div>`;
+  return `<article class="fp-out-head no-tr" aria-labelledby="fp-out-name"><div class="fp-out-id">
+    <span class="fp-root-icon"><img class="ti" data-tid="bp${fuel.bp}" src="https://images.evetech.net/types/${fuel.bp}/bp?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer"></span>
+    <div><h4 id="fp-out-name">${escape(fuel.name)}</h4><p class="fp-out-sub">${escape(sub)}</p></div></div>
+    <dl class="fp-out-figs">${fig('blocks',t('blocks'),typeIconHtml(fuel.id)+(m.valid?quantity(m.blocks):'—'))}${fig('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}</dl></article>`;
  }
  // FB-PLAN-03: Main uses the ESI pilot's name unless it was renamed; Alts are numbered.
  let charRename=null;
@@ -349,9 +353,9 @@ const ProductionUI=(()=>{
  function renderOverview(m){
   const ok=m.valid&&!m.pending,isk=n=>ok&&Number.isFinite(n)?quantity(Math.round(n),num(Math.round(n))+' ISK'):'—';
   const cell=(key,label,value,cls='')=>`<div data-out="${key}"${cls?` class="${cls}"`:''}><dt>${label}</dt><dd>${value}</dd></div>`;
-  return `<dl class="fp-overview">${cell('blocks',t('blocks'),m.valid?quantity(m.blocks):'—','fp-wide')}${cell('runs',t('totalRuns'),m.valid?quantity(m.totalRuns):'—')}
-   ${cell('volume',t('volume'),m.valid?quantity(m.volume,num(m.volume)+' m³'):'—')}${cell('perHour',t('blocksHour'),quantity(m.blocksPerHour))}
-   ${cell('duration',t('duration'),ok?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—')}${cell('taxJob',t('stationTaxJob'),isk(m.stationTaxPerJob))}${cell('taxBatch',t('stationTaxBatch'),isk(m.stationTax))}</dl>`;
+  // PLAN-2SEG-01: six secondary figures (3×2); Fuel Blocks and duration moved to the head.
+  return `<dl class="fp-overview">${cell('runs',t('totalRuns'),m.valid?quantity(m.totalRuns):'—')}${cell('volume',t('volume'),m.valid?quantity(m.volume,num(m.volume)+' m³'):'—')}${cell('perHour',t('blocksHour'),quantity(m.blocksPerHour))}
+   ${cell('jobs',t('jobs'),m.valid?quantity(m.jobs):'—')}${cell('taxJob',t('stationTaxJob'),isk(m.stationTaxPerJob))}${cell('taxBatch',t('stationTaxBatch'),isk(m.stationTax))}</dl>`;
  }
  // ME/TE of the characters: one value, or the range when they differ.
  const span=values=>{const lo=Math.min(...values),hi=Math.max(...values);return lo===hi?String(lo):lo+'–'+hi;};
@@ -772,7 +776,7 @@ const ProductionUI=(()=>{
   if(!jobsView(jobs.batch,Date.now()).hasPending)commitJobs(op);
   else if(confirm(t('jobsCloseConfirm')))commitAfterDialog(op);
  }
- // FB-PLAN-03: the timer is one aggregated strip at the top of «Producción prevista»: progress, time left and one
+ // FB-PLAN-03: the timer is one aggregated strip in the middle of «Producción prevista»: progress, time left and one
  // Start ↔ Stop button. The stored batch (v:1/v:2) is unchanged; a batch with nothing pending closes by itself («Listo ✔»).
  const jobsPanel=()=>`<div class="fp-jobs no-tr" role="group" aria-label="${t('batchRunning')}">
    <div class="fp-jobs-head"><p class="fp-jobs-summary" data-jobs-summary></p><button type="button" class="ghost small" data-jobs-head></button><span class="fp-jobs-track" aria-hidden="true" hidden><span></span></span></div>
@@ -842,21 +846,24 @@ const ProductionUI=(()=>{
   const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,charField:active.dataset.charField,char:active.dataset.char,rename:active.dataset.charRename,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),checkInput:active.dataset.checkInput,value:active.value}:null;
   const m=calculate(),modes=purchaseModes();
   // Keep the already-loaded material icons across the innerHTML rebuild so they do not flash.
-  const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti';
-  const loadedIcons=new Map([...root.querySelectorAll(icons)].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[i.dataset.tid,i]));
+  const icons='.mm-type-label>img.ti,.fp-root-icon>img.ti,.fp-out-figs img.ti';
+  // The product icon of the «Producción prevista» head shares its type id with the Materials root card: its own key.
+  const iconKey=i=>(i.closest('.fp-out-figs')?'out:':'')+i.dataset.tid;
+  const loadedIcons=new Map([...root.querySelectorAll(icons)].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[iconKey(i),i]));
   const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel fp-lote"><h3 class="fp-panel-title">${t('batch')}</h3><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
    ${renderChars()}
-   ${renderSite()}<details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
+   ${renderSite()}</div>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
+   </section>
+   <section class="panel fp-out"><h3 class="fp-panel-title">${t('output')}</h3><div class="fp-out-top">${renderOutHead(m)}${renderOverview(m)}</div>${jobsPanel()}<div class="fp-out-bottom"><div class="fp-fields"><details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
    ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
    ${state.facility==='station'?rigPick('rigM','material'):['azbel','sotiyo'].includes(state.facility)?rigPick('rigM','combined'):rigPick('rigM','material')+rigPick('rigT','time')}
    ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
    ${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}${input('regionTax',t('regionTax'),'any',cleanDecimal)}
-   ${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'),'mm-form-span2')}${systemNotice?`<p class="fp-note fp-wide fp-system-notice">${escape(systemNotice)}</p>`:''}</div></details></div>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
-   <button class="ghost fp-next" type="button" data-tab="materials">${t('next')}</button></section>
-   <section class="panel fp-out"><h3 class="fp-panel-title">${t('output')}</h3>${jobsPanel()}${renderOverview(m)}${renderBpoCard(m)}</section></div></section>
+   ${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'),'mm-form-span2')}${systemNotice?`<p class="fp-note fp-wide fp-system-notice">${escape(systemNotice)}</p>`:''}</div></details></div>
+   <button class="ghost fp-next" type="button" data-tab="materials">${t('next')}</button></div></section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    ${renderSteps(m)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}
@@ -866,7 +873,7 @@ const ProductionUI=(()=>{
    <section class="panel fp-real"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>`;
   // Replacing the DOM detaches the focused field and Chrome then fires its change: that is not a confirmation.
   repainting=true;try{root.innerHTML=html;}finally{repainting=false;}
-  root.querySelectorAll(icons).forEach(i=>{const old=loadedIcons.get(i.dataset.tid);if(old)i.replaceWith(old);});
+  root.querySelectorAll(icons).forEach(i=>{const old=loadedIcons.get(iconKey(i));if(old)i.replaceWith(old);});
   root.querySelectorAll('.fp-money').forEach(span=>{const b=copyBtn(Number(span.dataset.value),span.textContent);b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-value').forEach(span=>{const b=copyBtn(span.dataset.copy,span.textContent);b.classList.remove('cp-n','isk-pos','isk-neg');b.classList.add('fp-copy');b.setAttribute('aria-label',(t('labelCopy'))+span.textContent);span.replaceChildren(b);});
   root.querySelectorAll('.fp-budget .fp-copy').forEach(copy=>{

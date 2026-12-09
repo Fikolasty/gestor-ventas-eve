@@ -519,7 +519,16 @@ class InventoryTests(base.unittest.TestCase):
    self.p.keyboard.press('Space')
    self.p.wait_for_function('()=>ProductionUI.state.index!==null')
    self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-produce-here]")'),(light,'checkbox keeps focus after saving and after updateSystem'))
-   self.p.keyboard.press('Tab');self.p.keyboard.press('Tab')
+   # PLAN-2SEG-01: the head, the figures (copy buttons) and the batch strip now sit between «Tu lote» and the profile:
+   # the focus crosses only those before reaching the summary, and the next Tab still lands on the index field.
+   before=[]
+   for _ in range(16):
+    self.p.keyboard.press('Tab')
+    where=self.p.evaluate('()=>{const a=document.activeElement;return a.matches("#fp-industry-profile>summary")?"summary":a.closest(".fp-out-top,.fp-jobs")?"out":"other"}')
+    before.append(where)
+    if where!='out':break
+   self.assertEqual(before[-1],'summary',(light,'focus reaches the profile summary after the output segment',before))
+   self.p.keyboard.press('Tab')
    self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-state=index]")'),(light,'next Tab goes through the summary to the index field'))
    self.assertNotEqual(self.p.evaluate('()=>document.querySelector("#fp-industry-profile>summary")&&getComputedStyle(document.querySelector("#fp-industry-profile>summary")).outlineStyle'),None)
    self.p.locator('[data-produce-here]').focus()
