@@ -1,0 +1,10 @@
+{
+ "disponible": false,
+ "nota": "No disponible en el SDE: los campos de hielo son anomalias dinamicas; el SDE no tiene cinturones de hielo estaticos ni los expone ESI.",
+ "regiones": [],
+ "reglaConocida": "Solo orientativo, sin verificar con el SDE: en espacio de alta seguridad aparecen los hielos basicos (Clear Icicle, Glacial Mass, Blue Ice, White Glaze); los de grado superior (Glare Crust, Dark Glitter, Gelidus, Krystallos) aparecen en baja seguridad y nullsec. Cual aparece depende de la region de facción.",
+ "sde": {
+  "buildNumber": 3798390,
+  "releaseDate": "2026-12-08T11:07:20Z"
+ }
+}

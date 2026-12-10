@@ -1,0 +1,541 @@
+{
+ "ices": [
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 414,
+     "typeId": 16274
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16262,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 414,
+     "typeId": 17889
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16263,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 414,
+     "typeId": 17887
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16264,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 414,
+     "typeId": 17888
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16265,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 1381,
+     "typeId": 16272
+    },
+    {
+     "quantity": 691,
+     "typeId": 16273
+    },
+    {
+     "quantity": 35,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16266,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 691,
+     "typeId": 16272
+    },
+    {
+     "quantity": 1381,
+     "typeId": 16273
+    },
+    {
+     "quantity": 69,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16267,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 345,
+     "typeId": 16272
+    },
+    {
+     "quantity": 691,
+     "typeId": 16273
+    },
+    {
+     "quantity": 104,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16268,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 173,
+     "typeId": 16272
+    },
+    {
+     "quantity": 691,
+     "typeId": 16273
+    },
+    {
+     "quantity": 173,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 16269,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 483,
+     "typeId": 17887
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 17975,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 483,
+     "typeId": 17888
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 17976,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 483,
+     "typeId": 17889
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 17977,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 483,
+     "typeId": 16274
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 17978,
+   "volume": 1000.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 414,
+     "typeId": 17887
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28433,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 414,
+     "typeId": 16274
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28434,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 691,
+     "typeId": 16272
+    },
+    {
+     "quantity": 1381,
+     "typeId": 16273
+    },
+    {
+     "quantity": 69,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28435,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 483,
+     "typeId": 16274
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28436,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 345,
+     "typeId": 16272
+    },
+    {
+     "quantity": 691,
+     "typeId": 16273
+    },
+    {
+     "quantity": 104,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28437,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 414,
+     "typeId": 17889
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28438,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 1381,
+     "typeId": 16272
+    },
+    {
+     "quantity": 691,
+     "typeId": 16273
+    },
+    {
+     "quantity": 35,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28439,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 173,
+     "typeId": 16272
+    },
+    {
+     "quantity": 691,
+     "typeId": 16273
+    },
+    {
+     "quantity": 173,
+     "typeId": 16275
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28440,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 483,
+     "typeId": 17888
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28441,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 483,
+     "typeId": 17889
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28442,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 104,
+     "typeId": 16272
+    },
+    {
+     "quantity": 55,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 483,
+     "typeId": 17887
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28443,
+   "volume": 100.0
+  },
+  {
+   "materials": [
+    {
+     "quantity": 69,
+     "typeId": 16272
+    },
+    {
+     "quantity": 35,
+     "typeId": 16273
+    },
+    {
+     "quantity": 1,
+     "typeId": 16275
+    },
+    {
+     "quantity": 414,
+     "typeId": 17888
+    }
+   ],
+   "portionSize": 1,
+   "typeId": 28444,
+   "volume": 100.0
+  },
+  {
+   "materials": [],
+   "portionSize": 1,
+   "typeId": 28627,
+   "volume": 1000.0
+  },
+  {
+   "materials": [],
+   "portionSize": 1,
+   "typeId": 28628,
+   "volume": 1000.0
+  }
+ ],
+ "nota": "Cantidades de typeMaterials por portionSize, antes de skills. El SDE no contiene tiempo de refinado (el reprocesado es instantaneo en el juego), por eso no se incluye. Los tipos sin typeMaterials (materials vacio) no son reprocesables segun el SDE.",
+ "sde": {
+  "buildNumber": 3798390,
+  "releaseDate": "2026-12-08T11:07:20Z"
+ }
+}

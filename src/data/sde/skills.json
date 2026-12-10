@@ -1,0 +1,68 @@
+{
+ "formulas": {
+  "fabricacionMateriales": {
+   "formula": "max(runs, ceil(round(runs * base * (1 - ME/100) * bonoEstructura, 2)))",
+   "fuente": "documentación",
+   "nota": "Ninguna skill da ME: ME = investigacion del blueprint + estructura/rigs.",
+   "referencia": "EVE University, «Industry» (wiki.eveuniversity.org/Industry)"
+  },
+  "fabricacionTiempo": {
+   "formula": "base * (1 - TE/100) * (1 + Industry * nivel/100) * (1 + AdvancedIndustry * nivel/100) * bonosEstructuraRig",
+   "fuente": "SDE (valores por nivel de las skills) y documentación (TE, estructura, rigs)",
+   "nota": "Industry y AdvancedIndustry: valuePerLevel de skills[] (en % por nivel, negativo). TE y bonos de estructura/rig no estan en el SDE.",
+   "referencia": "EVE University, «Industry» (wiki.eveuniversity.org/Industry)"
+  },
+  "refinado": {
+   "formula": "rendimiento = base * (1 + rig * multSeguridad) * (1 + 0.055 si Tatara) * (1 + Reprocessing*n/100) * (1 + ReprocessingEfficiency*n/100) * (1 + IceProcessing*n/100) * (1 + implante)",
+   "fuente": "documentación",
+   "nota": "base de estructura 50 %; rigs, multSeguridad, bono Tatara e implantes no estan en el SDE. Cantidades de ice_yields.json = por portionSize, antes de skills.",
+   "referencia": "EVE University, «Reprocessing» (wiki.eveuniversity.org/Reprocessing)"
+  }
+ },
+ "sde": {
+  "buildNumber": 3798390,
+  "releaseDate": "2026-12-08T11:07:20Z"
+ },
+ "skills": [
+  {
+   "attributeId": 440,
+   "attributeName": "manufacturingTimeBonus",
+   "fuente": "SDE",
+   "typeId": 3380,
+   "unidad": "% por nivel",
+   "valuePerLevel": -4.0
+  },
+  {
+   "attributeId": 1961,
+   "attributeName": "advancedIndustrySkillIndustryJobTimeBonus",
+   "fuente": "SDE",
+   "typeId": 3388,
+   "unidad": "% por nivel",
+   "valuePerLevel": -3.0
+  },
+  {
+   "attributeId": 379,
+   "attributeName": "refiningYieldMutator",
+   "fuente": "SDE",
+   "typeId": 3385,
+   "unidad": "% por nivel",
+   "valuePerLevel": 3.0
+  },
+  {
+   "attributeId": 379,
+   "attributeName": "refiningYieldMutator",
+   "fuente": "SDE",
+   "typeId": 3389,
+   "unidad": "% por nivel",
+   "valuePerLevel": 2.0
+  },
+  {
+   "attributeId": 379,
+   "attributeName": "refiningYieldMutator",
+   "fuente": "SDE",
+   "typeId": 18025,
+   "unidad": "% por nivel",
+   "valuePerLevel": 2.0
+  }
+ ]
+}

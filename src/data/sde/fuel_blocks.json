@@ -1,0 +1,188 @@
+{
+ "fuelBlocks": [
+  {
+   "blocksPerRun": 40,
+   "blueprintTypeId": 4314,
+   "materials": [
+    {
+     "quantity": 4,
+     "typeId": 44
+    },
+    {
+     "quantity": 22,
+     "typeId": 3683
+    },
+    {
+     "quantity": 4,
+     "typeId": 3689
+    },
+    {
+     "quantity": 9,
+     "typeId": 9832
+    },
+    {
+     "quantity": 1,
+     "typeId": 9848
+    },
+    {
+     "quantity": 170,
+     "typeId": 16272
+    },
+    {
+     "quantity": 350,
+     "typeId": 16273
+    },
+    {
+     "quantity": 20,
+     "typeId": 16275
+    },
+    {
+     "quantity": 450,
+     "typeId": 17888
+    }
+   ],
+   "maxProductionLimit": 200,
+   "time": 900,
+   "typeId": 4051
+  },
+  {
+   "blocksPerRun": 40,
+   "blueprintTypeId": 4316,
+   "materials": [
+    {
+     "quantity": 4,
+     "typeId": 44
+    },
+    {
+     "quantity": 22,
+     "typeId": 3683
+    },
+    {
+     "quantity": 4,
+     "typeId": 3689
+    },
+    {
+     "quantity": 9,
+     "typeId": 9832
+    },
+    {
+     "quantity": 1,
+     "typeId": 9848
+    },
+    {
+     "quantity": 170,
+     "typeId": 16272
+    },
+    {
+     "quantity": 350,
+     "typeId": 16273
+    },
+    {
+     "quantity": 20,
+     "typeId": 16275
+    },
+    {
+     "quantity": 450,
+     "typeId": 17889
+    }
+   ],
+   "maxProductionLimit": 200,
+   "time": 900,
+   "typeId": 4246
+  },
+  {
+   "blocksPerRun": 40,
+   "blueprintTypeId": 4315,
+   "materials": [
+    {
+     "quantity": 4,
+     "typeId": 44
+    },
+    {
+     "quantity": 22,
+     "typeId": 3683
+    },
+    {
+     "quantity": 4,
+     "typeId": 3689
+    },
+    {
+     "quantity": 9,
+     "typeId": 9832
+    },
+    {
+     "quantity": 1,
+     "typeId": 9848
+    },
+    {
+     "quantity": 170,
+     "typeId": 16272
+    },
+    {
+     "quantity": 350,
+     "typeId": 16273
+    },
+    {
+     "quantity": 450,
+     "typeId": 16274
+    },
+    {
+     "quantity": 20,
+     "typeId": 16275
+    }
+   ],
+   "maxProductionLimit": 200,
+   "time": 900,
+   "typeId": 4247
+  },
+  {
+   "blocksPerRun": 40,
+   "blueprintTypeId": 4313,
+   "materials": [
+    {
+     "quantity": 4,
+     "typeId": 44
+    },
+    {
+     "quantity": 22,
+     "typeId": 3683
+    },
+    {
+     "quantity": 4,
+     "typeId": 3689
+    },
+    {
+     "quantity": 9,
+     "typeId": 9832
+    },
+    {
+     "quantity": 1,
+     "typeId": 9848
+    },
+    {
+     "quantity": 170,
+     "typeId": 16272
+    },
+    {
+     "quantity": 350,
+     "typeId": 16273
+    },
+    {
+     "quantity": 20,
+     "typeId": 16275
+    },
+    {
+     "quantity": 450,
+     "typeId": 17887
+    }
+   ],
+   "maxProductionLimit": 200,
+   "time": 900,
+   "typeId": 4312
+  }
+ ],
+ "sde": {
+  "buildNumber": 3798390,
+  "releaseDate": "2026-12-08T11:07:20Z"
+ }
+}
