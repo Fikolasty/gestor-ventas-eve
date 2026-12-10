@@ -84,7 +84,7 @@ html.light #verdict .v-plan-name{color:#ad4b27}
 .eve-sk{display:flex;align-items:center;gap:8px;margin:7px 0 4px;max-width:330px}
 .eve-sk-pips{display:flex;gap:4px;flex:1}
 .eve-sk-pip{width:19px;height:15px;border:0;border-radius:2px;background:#747776;opacity:.7;padding:0}
-.eve-sk-pip.trained{background:#f0f0ec;opacity:1}
+.eve-sk-pip.trained{background:#f0f0f0;opacity:1}
 .eve-sk-pip.locked{width:5px;height:4px;margin:6px 7px;background:#757777}
 .eve-sk-pip:hover{outline:1px solid var(--ion)}
 .eve-sk-rank{min-width:30px;color:var(--mut);font-size:.8rem}
@@ -153,7 +153,7 @@ html.light #verdict .v-plan-name{color:#ad4b27}
 .rep-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 14px}
 .rep-tab{height:32px;min-width:34px;padding:0 10px;border-radius:7px;border:1px solid var(--line2);background:rgba(25,25,25,.8);color:var(--mut);font-weight:700;cursor:pointer}
 .rep-tab:hover{color:var(--txt);border-color:var(--ion)}
-.rep-tab[aria-pressed="true"]{background:var(--ion);border-color:var(--ion);color:#211d1a}
+.rep-tab[aria-pressed="true"]{background:var(--ion);border-color:var(--ion);color:#1e1e1e}
 #vRepList>.rep-it[hidden]{display:none!important}
 
 
@@ -299,7 +299,7 @@ html.light #verdict .v-plan-name{color:#ad4b27}
 @media(max-width:650px){#verdict .v-finance-item{flex-basis:100%;border-right:0;border-bottom:1px solid var(--line2);padding:4px 0 10px}#verdict .v-finance-item:last-child{border-bottom:0}}
 
 /* Shared compact disclosure row for the steps breakdown. */
-#bDeep.step-toggle{width:100%;min-height:76px;display:flex!important;flex-direction:row!important;align-items:center!important;gap:14px;text-align:left;padding:14px 18px;border:1px solid rgba(217,119,87,.65);border-left:3px solid var(--ion);border-radius:12px;background:rgba(25,23,22,.87)}
+#bDeep.step-toggle{width:100%;min-height:76px;display:flex!important;flex-direction:row!important;align-items:center!important;gap:14px;text-align:left;padding:14px 18px;border:1px solid rgba(217,119,87,.65);border-left:3px solid var(--ion);border-radius:12px;background:rgba(24,24,24,.87)}
 #bDeep .step-toggle-icon{display:block;flex:0 0 21px;width:21px;height:21px;color:var(--ion)}
 #bDeep .step-toggle-copy{display:flex;flex:1 1 auto;min-width:0;flex-direction:column;gap:5px}
 #bDeep .step-toggle-copy strong{color:var(--txt);font-size:.96rem;font-weight:750;line-height:1.25}
@@ -394,7 +394,7 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:29px!important
 @media(max-width:650px){#ledger>summary{gap:7px;flex-wrap:wrap}#ledger>summary .status.cta{margin-left:auto!important}}
 
 /* Barra de módulos 2026: distribución editorial compacta, HOME ópticamente centrado. */
-#mmTabs.mm-modnav{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:nowrap;min-height:68px;padding:9px 15px 9px 22px;border:1px solid rgba(231,223,211,.16);border-radius:16px;background:linear-gradient(125deg,rgba(34,32,31,.98),rgba(18,18,19,.98));box-shadow:0 12px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045)}
+#mmTabs.mm-modnav{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:nowrap;min-height:68px;padding:9px 15px 9px 22px;border:1px solid rgba(231,223,211,.16);border-radius:16px;background:linear-gradient(125deg,rgba(33,33,33,.98),rgba(18,18,19,.98));box-shadow:0 12px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045)}
 #mmTabs .mm-home{flex:0 0 44px;display:grid;place-items:center;align-self:center;width:44px;height:44px;margin:0;padding:0;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#d4ccc2;transition:color .16s ease,transform .16s ease}
 #mmTabs .mm-home .ic{width:23px;height:23px}
 #mmTabs .mm-home:hover{color:var(--ion);transform:translateY(-1px);opacity:1}
@@ -479,7 +479,7 @@ select{appearance:none;-webkit-appearance:none;padding-inline-end:29px!important
 @media(max-width:440px){#settings .st-tools{justify-content:center;gap:8px}#settings .st-tools .st-tool-btn{padding:7px 9px;font-size:.78rem}}
 
 /* Minimal signed-in character dropdown */
-#mmTabs .eve-identity-menu{width:180px;max-width:calc(100vw - 36px);padding:5px;border-radius:9px;top:calc(100% + 5px);background:#211e1d}
+#mmTabs .eve-identity-menu{width:180px;max-width:calc(100vw - 36px);padding:5px;border-radius:9px;top:calc(100% + 5px);background:#1f1f1f}
 #mmTabs .eve-identity-menu #eveLogout{margin:0;width:100%;min-height:32px;padding:6px 10px;text-align:center;font-size:.77rem;font-weight:600;line-height:1.2;border-radius:6px;background:transparent;border:0}
 #mmTabs .eve-identity-menu #eveLogout:hover{background:rgba(210,135,103,.12);color:#eeb399}
 #mmTabs .eve-identity-menu .eve-login-status[hidden]{display:none!important}
@@ -585,7 +585,7 @@ body.side-c #mmTabs .mm-route .route-b>span{display:inline-flex!important}
 #mmTabs .mm-route .mm-route-left,#mmTabs .mm-route .mm-route-right{position:relative;z-index:1;white-space:nowrap;transition:color .16s}
 #mmTabs .mm-route .mm-route-left{color:var(--txt)}
 #mmTabs .mm-route .mm-route-right{color:var(--mut)}
-#mmTabs .mm-route .mm-route-knob{position:absolute;left:5px;top:4px;width:calc(50% - 7px);height:30px;border-radius:999px;background:#54504b;transition:transform .18s,background .18s;z-index:0}
+#mmTabs .mm-route .mm-route-knob{position:absolute;left:5px;top:4px;width:calc(50% - 7px);height:30px;border-radius:999px;background:#515151;transition:transform .18s,background .18s;z-index:0}
 #mmTabs .mm-route .route-b[aria-pressed=true]{border-color:rgba(217,119,87,.55)!important;background:rgba(217,119,87,.12)!important}
 #mmTabs .mm-route .route-b[aria-pressed=true] .mm-route-knob{transform:translateX(calc(100% + 4px));background:var(--clay,#d97757)}
 #mmTabs .mm-route .route-b[aria-pressed=true] .mm-route-right{color:#fff}
@@ -593,7 +593,7 @@ body.side-c #mmTabs .mm-route .route-b>span{display:inline-flex!important}
 #mmTabs .mm-route #shipLab,#mmTabs .mm-route #rtM{margin:0}
 #mmTabs .mm-theme{display:inline-flex;align-items:center;gap:7px;margin-left:auto}
 #mmTabs .mm-theme input:checked+.sw-t{background:var(--clay);border-color:var(--clay)}
-#mmTabs .mm-theme input:not(:checked)+.sw-t{background:#3a3937}
+#mmTabs .mm-theme input:not(:checked)+.sw-t{background:#3a3a3a}
 html.light #mmTabs .mm-icon-action,html.light #mmTabs .mm-mod{color:#4b4742}
 @media(max-width:900px){#mmTabs .eve-identity{margin-right:0}#mmTabs .mm-theme{margin-left:0}#mmTabs.mm-modnav{justify-content:center}#mmTabs .mm-route .route-b{width:175px}}
 
@@ -700,7 +700,7 @@ body.mm-skills #heroIntro,body.mm-skills #salesBody{display:none!important}
 .top #evePilotName{max-width:140px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .top .eve-identity-arrow{width:6px;height:6px;flex:none;border-right:2px solid var(--ion);border-bottom:2px solid var(--ion);transform:rotate(45deg)}
 .top .eve-identity-button[aria-expanded=true] .eve-identity-arrow{transform:rotate(225deg)}
-.top .eve-identity-menu{position:absolute;top:calc(100% + 5px);right:0;left:auto;z-index:120;width:180px;max-width:calc(100vw - 36px);padding:5px;border-radius:9px;border:1px solid var(--line);background:#211e1d;box-shadow:0 15px 40px rgba(0,0,0,.5)}
+.top .eve-identity-menu{position:absolute;top:calc(100% + 5px);right:0;left:auto;z-index:120;width:180px;max-width:calc(100vw - 36px);padding:5px;border-radius:9px;border:1px solid var(--line);background:#1f1f1f;box-shadow:0 15px 40px rgba(0,0,0,.5)}
 .top .eve-identity-menu[hidden],.top .eve-login-status[hidden]{display:none!important}
 .top .eve-identity-menu #eveLogout{width:100%;min-height:32px;padding:6px 10px;text-align:center;font:.77rem/1.2 var(--f-ui);background:transparent;border:0;border-radius:6px;color:var(--txt);cursor:pointer}
 .top .eve-identity-menu #eveLogout:hover{background:rgba(210,135,103,.12);color:#eeb399}
@@ -722,7 +722,7 @@ body.mm-skills #heroIntro,body.mm-skills #salesBody{display:none!important}
 
 /* v1.0.95: route direction is the only control in the top navigation.
    Shipping and import margin retain their original IDs and event handlers. */
-.mm-import-controls{margin:12px 0 0;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(120deg,rgba(34,32,31,.96),rgba(18,18,19,.95));border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.14)}
+.mm-import-controls{margin:12px 0 0;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(120deg,rgba(33,33,33,.96),rgba(18,18,19,.95));border:1px solid var(--line2);border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.14)}
 .mm-import-controls[hidden],.mm-import-actions>[hidden]{display:none!important}
 .mm-import-intro{min-width:0;display:flex;flex-direction:column;gap:3px}
 .mm-import-intro strong{display:flex;align-items:center;gap:7px;font-size:.85rem;line-height:1.35;font-weight:750;letter-spacing:.035em;color:var(--txt)}
@@ -789,7 +789,7 @@ html.light #mmTabs.mm-modnav .mm-modgroup{
   border-color:rgba(75,58,44,.17);
 }
 html.light #mmTabs.mm-modnav .mm-modgroup .mm-mod{
-  color:#302923!important;
+  color:#2a2a2a!important;
   opacity:1!important;
   filter:none!important;
   background:transparent!important;

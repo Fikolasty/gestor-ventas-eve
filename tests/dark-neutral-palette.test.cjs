@@ -46,3 +46,14 @@ test('background.b64 es WebP y pesa menos que el JPEG anterior', () => {
   assert.ok(fs.readFileSync(p, 'utf8').startsWith('data:image/webp;base64,'));
   assert.ok(fs.statSync(p).size < 524423);
 });
+
+test('minería, JS y vista previa de Skills tampoco conservan el gris cálido oscuro', () => {
+  const bad = /#262624|#30302e|#353533|#1e1d1c|#9c9a92|#6d6b67|#2b2a28|#3a3937|rgba\(\s*36\s*,\s*35\s*,\s*33\s*,|rgba\(\s*222\s*,\s*220\s*,\s*209\s*,/i;
+  const files = ['src/mining.css', 'src/skills_preview.html', 'src/js/ui/selling-results.js', 'src/shell.html', 'build.py'];
+  for (const f of files) {
+    read(f).split('\n').forEach((line, i) => {
+      if (/html\.light|mm-light/.test(line)) return; // el tema claro conserva sus valores
+      assert.ok(!bad.test(line), f + ':' + (i + 1) + ' contiene un gris cálido');
+    });
+  }
+});

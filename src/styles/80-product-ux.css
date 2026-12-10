@@ -2703,7 +2703,7 @@ body .top.mm-ho-root .mm-profile-row #evePilotName{
   max-width:138px!important;min-height:36px!important;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
   padding:0 13px!important;background:var(--clay)!important;
-  border-radius:8px!important;color:#191715!important;
+  border-radius:8px!important;color:#171717!important;
   font:700 12px/1.25 var(--f-ui)!important
 }
 /* Switching Settings or Guide hides only the Sales view, never its data.

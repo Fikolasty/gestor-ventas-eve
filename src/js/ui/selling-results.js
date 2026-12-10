@@ -121,13 +121,13 @@ function clearViews(){
 function paintWhereSold(P,none){
   const rowsIn=P.rows;
   // v1.0.22: dónde se vende (parte del ISK de cada acción del plan)
-  {const DC={null:'#5cba86',rNull:'#3f8f63',fN:'#5cba86',bb:'#7fc4b8',disc:'#9c9a92',jOrd:'#d97757',fJ:'#d97757',jInst:'#e0a84f',fJI:'#e0a84f',cOrd:'#689bcd',cInst:'#78a8d6',rJita:'#b5583a'};
+  {const DC={null:'#5cba86',rNull:'#3f8f63',fN:'#5cba86',bb:'#7fc4b8',disc:'#909090',jOrd:'#d97757',fJ:'#d97757',jInst:'#e0a84f',fJI:'#e0a84f',cOrd:'#689bcd',cInst:'#78a8d6',rJita:'#b5583a'};
    const sums={};rowsIn.forEach(r=>{if(r.best)sums[r.best]=(sums[r.best]||0)+Math.max(0,r.g[r.best]-r.prod);});
    const ks=Object.keys(sums).sort((a,b)=>sums[b]-sums[a]),tot=ks.reduce((a,k)=>a+sums[k],0),box=$('ovDest');box.textContent='';
    $('ovDestW').hidden=none||!(tot>0);
    if(tot>0){const bar=el('div','ov-bar'),lg=el('div','ov-leg');
-     ks.forEach(k=>{const v=sums[k],i=el('i');i.style.width=(v/tot*100)+'%';i.style.background=DC[k]||'#9c9a92';i.title=(PLAN_L[k]||k)+': '+fmt(v);bar.append(i);
-       const n=rowsIn.filter(r=>r.best===k).length,d=el('div'),sw=el('span','ov-sw');sw.style.background=DC[k]||'#9c9a92';
+     ks.forEach(k=>{const v=sums[k],i=el('i');i.style.width=(v/tot*100)+'%';i.style.background=DC[k]||'#909090';i.title=(PLAN_L[k]||k)+': '+fmt(v);bar.append(i);
+       const n=rowsIn.filter(r=>r.best===k).length,d=el('div'),sw=el('span','ov-sw');sw.style.background=DC[k]||'#909090';
        d.append(sw,el('b',null,v/tot>0&&v/tot<.005?'<1%':pct(v/tot)+'%'),el('small',null,distributionRouteLabel(k)+' · '+n+(n===1?' Item':' Items')));lg.append(d);});
      box.append(bar,lg);}}
 }
@@ -384,7 +384,7 @@ function paintVerdict(P){
    $('vsRel').textContent=relP>0?fmt(relP):'0 ISK';$('vsRelW').hidden=!(C.relists>0)||!(relP>0);
    // v1.0.22: de dónde sale tu ISK: valor de venta → lo que te queda + cada descuento (suman el total)
    const ship=SH()&&P.Vs>0?P.shipCost:0,prod=P.rows.reduce((a,r)=>a+(r.best?r.prod:0),0),compression=P.rows.reduce((a,r)=>a+(['cOrd','cInst'].includes(r.best)?r.comp?.cost||0:0),0);
-   const segs=[['Te queda',P.best,'#5cba86','net'],['Sales Tax',tax,'#e8746c','cost'],['Broker'+(bN>0&&Gn>0?' y SCC':''),brk,'#e0a84f','cost'],['Relists',rel,'#c98bd8','cost'],['Envío',ship,'#6aa8d8','cost'],['Compresión',compression,'#a49ed8','cost'],['Producción',prod,'#9c9a92','cost']].filter(x=>x[1]>0.5);
+   const segs=[['Te queda',P.best,'#5cba86','net'],['Sales Tax',tax,'#e8746c','cost'],['Broker'+(bN>0&&Gn>0?' y SCC':''),brk,'#e0a84f','cost'],['Relists',rel,'#c98bd8','cost'],['Envío',ship,'#6aa8d8','cost'],['Compresión',compression,'#a49ed8','cost'],['Producción',prod,'#909090','cost']].filter(x=>x[1]>0.5);
    const sum=segs.reduce((a,x)=>a+x[1],0),fb=$('ovFlow');fb.textContent='';
    paintPlanDonut(segs,sum,P);
    if(!none){
