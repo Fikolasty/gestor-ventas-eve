@@ -1,7 +1,7 @@
 # Market Moves+ — last verified CI build
 
-- Source commit: `8891f0b1936472f35c5556e7774d9842a057bbe4`
-- Workflow run: `48420090283`
+- Source commit: `1aede284590ee9da8d1218fad78fdd3d07230128`
+- Workflow run: `48454694057`
 - Version: `1.0.236`
 - Verified before publication: Python source assembly, Node syntax, SIGMA Freight formula regression, build, Chromium Light/Dark contrast and Login/Iniciar sesión checks.
 - Limitation: automated headless checks do not replace human visual review of every view or live ESI/SSO.
