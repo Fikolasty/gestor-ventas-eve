@@ -30,8 +30,15 @@ OVERFLOW = """()=>{
   const icons=[...card.querySelectorAll('.mn-ice-icon')].map(el=>{const r=el.getBoundingClientRect();return [r.width,r.height];});
   const cols=[...card.querySelectorAll('.mn-ice-products li')].map(li=>[...li.children].map(c=>Math.round(c.getBoundingClientRect().x)));
   const qtyRight=[...card.querySelectorAll('.mn-ice-qty')].map(el=>Math.round(el.getBoundingClientRect().right));
+  // REVISION-1-1 P1: el nombre del hielo (los más largos del SDE) cabe entero en el selector,
+  // descontando el relleno (el derecho ya reserva la flecha).
+  const type=card.querySelector('#mnIceType'),cs=getComputedStyle(type);
+  const ctx=document.createElement('canvas').getContext('2d');
+  ctx.font=[cs.fontStyle,cs.fontWeight,cs.fontSize,cs.fontFamily].join(' ');
+  const longest=Math.max(...[...type.options].map(o=>ctx.measureText(o.text).width));
+  const room=type.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
   return {cut,page:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-    chip:chip.width,row:row.width,icons,cols,qtyRight};
+    chip:chip.width,row:row.width,icons,cols,qtyRight,longest,room};
 }"""
 
 
@@ -223,6 +230,92 @@ class MiningIceBrowserTests(unittest.TestCase):
             self.page.wait_for_timeout(250)
         self.assertTrue(expected <= set(self.market), (valuation, sorted(set(self.market))))
 
+    def valuation(self, name):
+        self.page.evaluate("""n=>{const s=document.querySelector('#mnRoot .mn-item');s.value=n;
+          s.dispatchEvent(new Event('change',{bubbles:true}));}""", name)
+
+    def wait_quotes(self, expected):
+        for _ in range(80):
+            if expected <= set(self.market):
+                break
+            self.page.wait_for_timeout(250)
+        self.assertTrue(expected <= set(self.market), sorted(set(self.market)))
+
+    def test_valuation_change_requotes_refined_products_and_keeps_card_ice(self):
+        """REVISION-1-1 P1: cambiar el hielo de valoración en refinado pide sus productos, y la
+        tarjeta conserva su propio hielo aunque el usuario no haya tocado su selector."""
+        self.boot()
+        # Base de la tarifa de refinería (precios manuales de Ajustes); el ESI simulado da el resto.
+        self.page.evaluate("""()=>{for(const n of ['Heavy Water','Liquid Ozone','Strontium Clathrates','Helium Isotopes',
+          'Hydrogen Isotopes','Oxygen Isotopes','Nitrogen Isotopes'])S.minMan[n]=1000;}""")
+        self.page.evaluate("""()=>{for(const [q,v] of [['select[data-scenario-key="met"]','isk'],['.mn-ice-market','refine']]){
+          const s=document.querySelector('#mnRoot '+q);s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));}}""")
+        self.material("ice")
+        self.valuation("Krystallos")
+        self.wait_quotes({16272, 16273, 16275})
+        self.assertNotIn(16274, self.market)
+        expect(self.page.locator("#mnRoot .mn-pst")).to_contain_text("Refinado vendido en HY")
+        card = self.page.locator("#mnRoot .mn-ice-time")
+        expect(card).to_be_visible()
+        expect(card.locator("#mnIceType")).to_have_value("16269")
+        products = card.locator(".mn-ice-name").all_inner_texts()
+        self.valuation("Clear Icicle")
+        self.wait_quotes({16274})
+        expect(self.page.locator("#mnRoot .mn-pst")).to_contain_text("Refinado vendido en HY")
+        expect(self.page.locator("#mnRoot .mn-pst")).not_to_contain_text("Faltan")
+        expect(card.locator("#mnIceType")).to_have_value("16269")
+        self.assertEqual(card.locator(".mn-ice-name").all_inner_texts(), products)
+        self.page.wait_for_function(
+            "()=>JSON.parse(localStorage.getItem('marketMoves.miningPlan.v1')||'{}').values?.iceType===16269")
+
+    def test_unit_switch_changes_amount_and_unit_together(self):
+        """REVISION-1-1 P1: una conversión fuera de rango o una entrada inválida no cambian la unidad."""
+        self.boot()
+        card = self.ice_state()
+        amount = card.locator("#mnIceAmount")
+        unit_m3, unit_u = card.locator('.mn-ice-units [data-unit="m3"]'), card.locator('.mn-ice-units [data-unit="u"]')
+        amount.fill("1000001")
+        expect(card.locator(".mn-ice-result>div:nth-child(2) dd")).to_have_text("1,000,001,000 m³ · 1,000,001 u")
+        unit_m3.click()
+        expect(unit_u).to_have_attribute("aria-pressed", "true")
+        expect(unit_m3).to_have_attribute("aria-pressed", "false")
+        expect(amount).to_have_value("1000001")
+        expect(card.locator(".mn-ice-result>div:nth-child(2) dd")).to_have_text("1,000,001,000 m³ · 1,000,001 u")
+        amount.fill("1.5")
+        expect(amount).to_have_attribute("aria-invalid", "true")
+        unit_m3.click()
+        expect(unit_u).to_have_attribute("aria-pressed", "true")
+        expect(amount).to_have_attribute("aria-invalid", "true")
+        expect(amount).to_have_value("1.5")
+        expect(card.locator(".mn-ice-hours")).to_have_text("—")
+        amount.fill("7")
+        expect(amount).to_have_attribute("aria-invalid", "false")
+        unit_m3.click()
+        expect(unit_m3).to_have_attribute("aria-pressed", "true")
+        expect(amount).to_have_value("7000")
+
+    def test_settings_reconcile_after_invalid_text_and_empty_enter_shows_inherited(self):
+        """REVISION-1-1 P1: tras un texto inválido el campo vuelve a seguir a Ajustes, y vaciarlo con
+        Enter escribe el sistema heredado sin perder el foco."""
+        self.boot("HY-RWO")
+        field = self.page.locator("#mnMiningSystem")
+        field.fill("XYZ-NOPE")
+        field.press("Enter")
+        expect(self.note()).to_have_text("No Encontrado")
+        field.blur()
+        self.set_settings("30000142")
+        expect(field).to_have_value("Jita")
+        expect(self.note()).to_have_text("Jita · Highsec · The Forge")
+        field.fill("")
+        field.press("Enter")
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "mnMiningSystem")
+        expect(field).to_have_value("Jita")
+        field.blur()
+        self.set_settings("HY-RWO")
+        expect(field).to_have_value("HY-RWO")
+        self.page.wait_for_function(
+            "()=>JSON.parse(localStorage.getItem('marketMoves.miningPlan.v1')||'{}').values?.miningSystem===null")
+
     def test_layout_matrix_and_light_dark_parity(self):
         self.boot("HY-RWO")
         self.ice_state()
@@ -243,6 +336,7 @@ class MiningIceBrowserTests(unittest.TestCase):
                     self.assertTrue(all(i == [32, 32] for i in data["icons"]), (where, data["icons"]))
                     self.assertEqual(len({tuple(c) for c in data["cols"]}), 1, (where, data["cols"]))
                     self.assertEqual(len(set(data["qtyRight"])), 1, (where, data["qtyRight"]))
+                    self.assertLessEqual(data["longest"], data["room"], where)
                     boxes[theme] = self.page.evaluate(LAYOUT)
                     if width == 1440:
                         self.page.locator("#mnIceMiners").focus()

@@ -3558,6 +3558,8 @@ Pedido explícito del propietario; solo layout de Planeación. Ninguna fórmula,
 | Evidencia local | Capturas 1440 px es/en × Dark/Light en `.qa-previews/mineria-sistema-hielo/` (no versionadas) |
 | Revisor | Pendiente (QA/asesor distinto del programador); sin él la certificación queda BLOCKED |
 
+**Correcciones de la revisión 1 (P1):** cambiar el hielo de valoración con «Refinar» pide también los precios de sus productos (OQ-027); el hielo de la tarjeta se fija una sola vez al montarla y ya no sigue a la valoración; cantidad y unidad cambian juntas (una conversión fuera de rango o una entrada inválida no cambian la unidad); sin selección manual, Ajustes descarta un texto inválido pendiente y vaciar el campo con Enter escribe el sistema heredado. La rejilla de la tarjeta depende de su ancho (`@container`): 1 columna con el selector de hielo a ancho completo, 2 columnas desde 600 px y Tipo De Hielo a 1,5 fr desde 1 000 px; controles a 14 px (13 px en una columna) para que el nombre más largo del SDE se vea entero. La matriz del navegador mide ese nombre contra el hueco del selector. Pruebas nuevas en `tests/browser_mining_ice208.py`.
+
 **Limitaciones:** el tiempo es el promedio del modelo, no una simulación de ciclos; Skills III hereda su aviso de estimación. Hay dos selectores de hielo (valoración ISK y tiempo); el de tiempo toma del primero solo su valor inicial.
 
 **Estado:** candidata local, no publicada.
