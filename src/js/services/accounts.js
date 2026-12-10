@@ -146,6 +146,13 @@ const Accounts=(()=>{
       const d=read(),cur=d.chars[id];
       if(cur&&cur.gen===gen&&cur.refresh===used){cur.refresh=null;write(d);}
     }
+    // REVISION-3-2 P1: EVE rotated the refresh but its signature could not be checked yet: the record keeps the new
+    // one, still unverified, and the next renewal checks it again; if it cannot be stored, the record goes Sin Acceso.
+    function rotate(id,gen,used,next){
+      if(typeof next!=='string'||!next||next===used)return;
+      try{const d=read(),cur=d.chars[id];if(cur&&cur.gen===gen&&cur.refresh===used){cur.refresh=next;write(d);}}
+      catch(e){try{lose(id,gen,used);}catch(err){/* Storage refuses every write: the timeout is still reported. */}}
+    }
     async function refreshLocked(id,memo){
       const c=read().chars[id];
       if(!c||c.refresh==null)return {status:'no-access'};
@@ -167,7 +174,7 @@ const Accounts=(()=>{
         if(!jwt||!claimsOk(jwt.payload,id,client,now())){lose(id,c.gen,used);return {status:'invalid'};}
         if(!c.verified){
           // A JWKS lookup that never ends is a network failure, not a bad signature: the record keeps its access.
-          let signed=false;try{signed=!!verifyJwt&&!!await deadline(()=>verifyJwt(token,{signature:true}));}catch(e){if(e?.timeout)throw e;signed=false;}
+          let signed=false;try{signed=!!verifyJwt&&!!await deadline(()=>verifyJwt(token,{signature:true}));}catch(e){if(e?.timeout){rotate(id,c.gen,used,tokens.refresh_token);throw e;}signed=false;}
           if(!signed){lose(id,c.gen,used);return {status:'invalid'};}
         }
         const d=read(),cur=d.chars[id];

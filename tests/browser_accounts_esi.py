@@ -314,6 +314,20 @@ class AccountsTests(unittest.TestCase):
   self.assertEqual(p.evaluate(levels),[2,1],'B is timed with the manual levels, never those of A')
   self.assertEqual(p.evaluate(time_),manual)
 
+ def test_inventory_consent_for_a_sin_acceso_record_never_imports_the_stock_of_b(self):
+  # REVISION-3-2 P0: A is active «Sin Acceso»; Production fixes A once for the draft and the consent. Another page
+  # makes B (with assets) active before the return: A's token never imports B's inventory into the saved system.
+  self.seed([record(A,None,BASE),record(B,'rb',BASE)]);p=self.page
+  p.evaluate("()=>{togglePanel('settings',false);selectAppModule('production');ProductionUI.setTab('materials');ProductionUI.render()}")
+  p.locator('#fp-materials [data-import-fetch]').click()
+  p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.production.authDraft')).char"),A,'the draft names A')
+  self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"),A,'the consent is for A')
+  p.evaluate(f"()=>{{const d=JSON.parse(localStorage.getItem('{KEY}'));d.active={B};localStorage.setItem('{KEY}',JSON.stringify(d));}}")
+  self.callback(A,BASE,'ra2');self.wait_session(B);p.wait_for_timeout(800)
+  self.assertEqual(p.evaluate("window.mmProductionInventoryAuth.identity().id"),B)
+  self.assertFalse([u for u in self.requests if f'/characters/{B}/assets/' in u],'B\'s inventory is never imported')
+
  def test_a_record_forgotten_and_connected_again_in_another_page_replaces_the_old_token(self):
   # REVISION-2-2 P1: page 1 handles the storage events only after page 2 forgot A and connected it again.
   # Every storage listener of page 1 is wrapped so the test can hold its events and deliver them later.

@@ -208,7 +208,10 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
    'checklist v1 unknown price field':{custom:{pi:{cheap:5}}},'checklist v1 unknown custom':{custom:{haul:{order:5}}},
    'checklist v1 bad blueprint price':{custom:{bp:'x'}},
    // REVISION-2-2 P1: the seven old steps and one key more; the reader would drop it on restore.
-   'checklist v1 seven steps and an extra key':{done:{pi:'make',ice:'order',ozone:'order',haul:true,stock:true,jobs:true,sell:true,extra:true}}}).map(([name,plan])=>
+   'checklist v1 seven steps and an extra key':{done:{pi:'make',ice:'order',ozone:'order',haul:true,stock:true,jobs:true,sell:true,extra:true}},
+   // REVISION-3-2 P1: an explicit null is not an absent field; the reader would restore an empty default checklist.
+   'checklist v1 null done, over and custom':{done:null,over:null,custom:null},'checklist v1 null done':{done:null},
+   'checklist v1 null over':{over:null},'checklist v1 null custom':{custom:null}}).map(([name,plan])=>
    [name,JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:1,...plan}}})}})])),
   ...Object.fromEntries(Object.entries({'jobs v1 unexpected field':{...JSON.parse(APP['mm.production.jobs.v1']),extra:1},
    'jobs v1 with a split':{...JSON.parse(APP['mm.production.jobs.v1']),split:[2]},
@@ -418,9 +421,10 @@ test('a stalled token request, body or JWKS lookup releases the lock and keeps t
  const phases={
   headers:{fetch:never},
   body:{fetch:async()=>({ok:true,status:200,json:never})},
-  jwks:{fetch:server({R0:{id:1,next:'R1'}}).fetch,verifyJwt:never,verified:false}
+  // REVISION-3-2 P1: EVE already rotated R0 to R1 here, so the record keeps its access with R1, never with R0.
+  jwks:{fetch:server({R0:{id:1,next:'R1'}}).fetch,verifyJwt:never,verified:false,kept:'R1'}
  };
- for(const [phase,{fetch,verifyJwt,verified=true}] of Object.entries(phases)){
+ for(const [phase,{fetch,verifyJwt,verified=true,kept='R0'}] of Object.entries(phases)){
   const st=memory({[KEY]:doc([{id:1,refresh:'R0',verified}])}),locks=fakeLocks();
   const a=tab(st,{locks,fetch,timeoutMs:40,...(verifyJwt?{verifyJwt}:{})}),b=tab(st,{locks});
   const started=Date.now();
@@ -428,8 +432,28 @@ test('a stalled token request, body or JWKS lookup releases the lock and keeps t
   assert.ok(Date.now()-started<2000,phase);
   assert.equal((await b.clearCache()).status,'ok',phase+': the lock is free');
   const c=JSON.parse(st.getItem(KEY)).chars[1];
-  assert.equal(c.refresh,'R0',phase+': the record keeps its access');assert.equal(c.verified,verified,phase);
+  assert.equal(c.refresh,kept,phase+': the record keeps its access');assert.equal(c.verified,verified,phase);
  }
+});
+
+test('a rotated refresh whose signature check times out is kept, and the retry signs in with it',async()=>{
+ // REVISION-3-2 P1: an imported record (unverified); the first POST rotates R0 to R1 and the JWKS lookup stalls.
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0',verified:false}])}),srv=server({R0:{id:1,next:'R1'}});
+ await assert.rejects(tab(st,{srv,timeoutMs:40,verifyJwt:()=>new Promise(()=>{})}).refresh(1),/timeout/i);
+ const c=JSON.parse(st.getItem(KEY)).chars[1];
+ assert.equal(c.refresh,'R1','the consumed R0 is never left as the access');assert.equal(c.verified,false,'still to be verified');
+ let checked=0;
+ const r=await tab(st,{srv,verifyJwt:async(t,o)=>{checked++;assert.equal(o.signature,true);return true;}}).refresh(1);
+ assert.equal(r.status,'ok','the retry keeps access instead of «Reconectar»');assert.deepEqual(srv.posts,['R0','R1']);
+ assert.equal(checked,1,'the signature is checked on the retry');assert.equal(JSON.parse(st.getItem(KEY)).chars[1].verified,true);
+});
+
+test('a rotated refresh that cannot be stored after a JWKS timeout leaves the record without access',async()=>{
+ // REVISION-3-2 P1: storage refuses to write R1: R0 (already consumed by EVE) is never left marked as access.
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0',verified:false}])}),srv=server({R0:{id:1,next:'R1'}}),set=st.setItem;
+ st.setItem=(k,v)=>{if(k===KEY&&String(v).includes('"R1"'))throw Error('QuotaExceededError');set(k,v);};
+ await assert.rejects(tab(st,{srv,timeoutMs:40,verifyJwt:()=>new Promise(()=>{})}).refresh(1),/timeout/i);
+ assert.equal(JSON.parse(st.getItem(KEY)).chars[1].refresh,null,'«Sin Acceso»: the row shows «Reconectar»');
 });
 
 test('app data with every optional field is accepted (plan name and repeat, Result price of my system)',async()=>{

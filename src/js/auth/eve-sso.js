@@ -202,10 +202,15 @@
     throw Error('Inventory unavailable');
   }
   const inventoryRequest=(suffix,body)=>productionRead('characters/'+session?.id+'/assets/'+suffix,assetsScope,body);
+  const inventoryTarget=()=>session?.id??accounts.read().active??null;
   window.mmProductionInventoryAuth=Object.freeze({
     identity:()=>session?{id:session.id,name:session.name,assets:session.scopes.includes(assetsScope),structures:session.scopes.includes(structureScope)}:null,
-    authorize:async()=>{const active=accounts.read().active;if(!session&&active!=null){try{await renew();}catch(e){/* Consent can establish a new session. */}}
-      const char=session?.id??accounts.read().active;return startLogin({char,scopes:accounts.scopesFor(char)});},
+    // REVISION-3-2 P0: the character is fixed once (by the caller with target, or here on entry) and is never
+    // read again after the renewal: the consent goes to that one even if another page changes the active record.
+    target:inventoryTarget,
+    authorize:async(char=inventoryTarget())=>{if(!Number.isSafeInteger(char))char=null;
+      if(!session&&char!=null&&char===accounts.read().active){try{await renew();}catch(e){/* Consent can establish a new session. */}}
+      return startLogin({char,scopes:accounts.scopesFor(char)});},
     structure:id=>{if(!Number.isSafeInteger(id)||id<=0)throw Error('Invalid structure ID');return productionRead('universe/structures/'+id+'/?compatibility_date=2026-10-01',structureScope);},
     assets:page=>{if(!Number.isSafeInteger(page)||page<1)throw Error('Invalid page');return inventoryRequest('?compatibility_date=2026-10-01&page='+page);},
     names:ids=>{if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>!Number.isSafeInteger(id)||id<=0))throw Error('Invalid asset IDs');return inventoryRequest('names/?compatibility_date=2026-10-01',ids);}

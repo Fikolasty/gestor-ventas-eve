@@ -178,7 +178,8 @@ function readChecklistPlan(raw){
 function checklistV1Valid(data){
  if(!checklistObject(data)||data.v!==1||Object.keys(data).some(k=>!['v','done','mode','includeBp','over','custom'].includes(k)))return false;
  if(data.mode!==undefined&&!['profit','fast'].includes(data.mode)||data.includeBp!==undefined&&typeof data.includeBp!=='boolean')return false;
- const done=data.done??{},over=data.over??{},custom=data.custom??{};
+ // REVISION-3-2 P1: only an absent field defaults to empty; an explicit null is a value the reader would discard.
+ const done=data.done===undefined?{}:data.done,over=data.over===undefined?{}:data.over,custom=data.custom===undefined?{}:data.custom;
  if(![done,over,custom].every(checklistObject))return false;
  const ids=Object.keys(done),prefix=CHECKLIST_V1_STEPS.slice(0,ids.length);
  // REVISION-2-2 P1: exactly a prefix of the seven steps; any other key is one the reader drops.

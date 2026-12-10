@@ -229,9 +229,11 @@ const ProductionUI=(()=>{
  }
  const inventoryRoot=document.getElementById('production');
  function authorizeInventory(){
-  // Save the request, not the fetched assets, across the consent redirect.
-  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char:importAuth()?.identity()?.id??null,skillManual}));}catch(e){}
-  importAuth()?.authorize();
+  // Save the request, not the fetched assets, across the consent redirect. REVISION-3-2 P0: the character is fixed
+  // once (also an active record «Sin Acceso») and the same one names the draft and the consent.
+  const auth=importAuth(),char=auth?.target?.()??null;
+  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char,skillManual}));}catch(e){}
+  auth?.authorize(char);
  }
  inventoryRoot.addEventListener('click',e=>{
   if(e.target.closest('[data-import-structures]'))authorizeInventory();
