@@ -1,1 +1,1 @@
-# Market Moves+ — CI publication blocked\n\n- Source: \`1aede284590ee9da8d1218fad78fdd3d07230128\`\n- Run: \`48454694057\`\n- Expected version: \`1.0.236\`\n- Failed gates: browser_checks: failure\n\nPublication was stopped. See the workflow run for error details.\n
+# Market Moves+ — CI publication blocked\n\n- Source: \`d9b3dd02d0be5a88f0d84388a274d51ef373c793\`\n- Run: \`48511081849\`\n- Expected version: \`1.0.236\`\n- Failed gates: browser_checks: failure\n\nPublication was stopped. See the workflow run for error details.\n
