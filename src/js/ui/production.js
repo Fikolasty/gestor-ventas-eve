@@ -82,6 +82,8 @@ const ProductionUI=(()=>{
  let importBusy=false,importError='',inventory=null,importSerial=0,resumeImport=false,resumeChar=null,draftOther=false;
  // Manual Industry levels a character's levels replaced; they also travel in the consent draft (REVISION-2-1 P0).
  let skillManual={};
+ // Levels of the draft's character waiting for that character to be the active identity again (REVISION-2-2 P0).
+ let draftSkills=null;
  let catalog=null,inventoryQuery=null,inventoryStation=null,importPilot=null,configuredSystem=null,defaultSystem=null;
  const inventoryOverrides=new Set();
  const materialIds=[...new Set(fuels.flatMap(f=>f.materials.map(m=>m.id)))];
@@ -290,6 +292,10 @@ const ProductionUI=(()=>{
  });
  window.addEventListener('mm-eve-identity',()=>{
   const pilot=importAuth()?.identity(),id=pilot?.id??null;
+  if(draftSkills&&id!=null){
+   const draft=draftSkills;draftSkills=null;
+   if(id===draft.char){Object.assign(skillManual,draft.manual);Object.assign(state,draft.esi);if(active)render();}
+  }
   if(importPilot!==id)draftOther=false;
   if(importPilot!==id||!pilot?.assets){
    importSerial++;importBusy=false;catalog=null;inventory=null;inventoryStation=null;defaultSystem=null;siteDraft.system=null;siteDraft.station=null;inventoryQuery=resumeImport?inventoryQuery:null;
@@ -311,8 +317,12 @@ const ProductionUI=(()=>{
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
-    // The applied levels came back with the state: their manual values come back too, so a later switch restores them.
-    for(const key of ['industry','advanced'])if(Number.isInteger(draft.skillManual?.[key])&&draft.skillManual[key]>=0&&draft.skillManual[key]<=5)skillManual[key]=draft.skillManual[key];
+    // REVISION-2-2 P0: levels applied from a character came back with the state. The manual ones go first; the
+    // character's return only when that character is the active identity again (another tab may have changed it).
+    const manual={},esi={};
+    for(const key of ['industry','advanced'])if(Number.isInteger(draft.skillManual?.[key])&&draft.skillManual[key]>=0&&draft.skillManual[key]<=5){
+     esi[key]=state[key];manual[key]=state[key]=draft.skillManual[key];}
+    draftSkills=Object.keys(manual).length&&resumeChar!=null?{char:resumeChar,esi,manual}:null;
     queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
    }
   }
@@ -1394,7 +1404,8 @@ const ProductionUI=(()=>{
   }
  });
  // A level typed after applying a character's levels is manual from then on.
- root.addEventListener('change',e=>{const key=e.target.dataset?.state;if(key==='industry'||key==='advanced')delete skillManual[key];},true);
+ root.addEventListener('change',e=>{const key=e.target.dataset?.state;if(key!=='industry'&&key!=='advanced')return;
+  delete skillManual[key];if(draftSkills){delete draftSkills.esi[key];delete draftSkills.manual[key];}},true);
  let pilotSkills=null;
  // null = the character changed or left: its levels go and the manual ones come back.
  window.mmProductionSkills=skills=>{pilotSkills=skills?new Map(skills.map(x=>[x.skill_id,x.active_skill_level])):null;

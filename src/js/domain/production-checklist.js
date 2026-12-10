@@ -181,6 +181,8 @@ function checklistV1Valid(data){
  const done=data.done??{},over=data.over??{},custom=data.custom??{};
  if(![done,over,custom].every(checklistObject))return false;
  const ids=Object.keys(done),prefix=CHECKLIST_V1_STEPS.slice(0,ids.length);
+ // REVISION-2-2 P1: exactly a prefix of the seven steps; any other key is one the reader drops.
+ if(ids.length>CHECKLIST_V1_STEPS.length||!ids.every(id=>prefix.includes(id)))return false;
  if(!prefix.every(id=>Object.hasOwn(done,id)&&checklistStepValue(id,done[id],CHECKLIST_V1_BUY)))return false;
  if(!Object.entries(over).every(([id,v])=>CHECKLIST_V1_BUY.includes(id)&&!Object.hasOwn(done,id)&&CHECKLIST_OPTIONS.includes(v)))return false;
  const prices=entry=>checklistObject(entry)&&Object.entries(entry).every(([k,v])=>CHECKLIST_EDITABLE.includes(k)&&checklistIsk(v));

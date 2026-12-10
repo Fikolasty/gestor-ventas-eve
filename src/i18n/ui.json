@@ -4179,6 +4179,10 @@
     "es": "Almacenamiento Lleno",
     "en": "Storage Full"
   },
+  "sso.accounts.staleConsent": {
+    "es": "Permiso Desactualizado",
+    "en": "Outdated Consent"
+  },
   "sso.accounts.importConfirm": {
     "es": "¿Reemplazar planes, ajustes y personajes de este navegador con el respaldo?",
     "en": "Replace this browser’s plans, settings and characters with the backup?"

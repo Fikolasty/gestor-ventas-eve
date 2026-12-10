@@ -160,12 +160,13 @@
   [$e('eveConnect'),$e('eveProfileConnect')].forEach(b=>b.addEventListener('click',()=>{closeMenu();startLogin({char:null,scopes:accounts.scopesFor(accounts.read().active)});}));
   $e('eveAddCharacter').addEventListener('click',()=>startLogin({char:null,scopes:accounts.scopesFor(null)}));
   // intent.char: the character this consent is for (null = any). Every request is base ∪ granted ∪ new.
+  // intent.rev: revision of the records when it started; a newer change discards it on return (OQ-032).
   async function startLogin(intent={}){
     const client=EVE_CLIENT_ID;
     if(!client){alert(tx('sso.missingClient'));return;}
     const char=Number.isSafeInteger(intent?.char)?intent.char:null;
     const scopes=Array.isArray(intent?.scopes)&&intent.scopes.length?esiScopeUnion(intent.scopes):accounts.scopesFor(char);
-    try{const verifier=rand(48),state=rand(24);sessionStorage.setItem(key,JSON.stringify({verifier,state,client,redirect:base,route:location.hash,at:Date.now(),intent:{char,scopes}}));
+    try{const verifier=rand(48),state=rand(24);sessionStorage.setItem(key,JSON.stringify({verifier,state,client,redirect:base,route:location.hash,at:Date.now(),intent:{char,scopes,rev:accounts.revision()}}));
       const u=new URL('https://login.eveonline.com/v2/oauth/authorize');u.searchParams.set('response_type','code');u.searchParams.set('client_id',client);u.searchParams.set('redirect_uri',base);u.searchParams.set('scope',scopes.join(' '));u.searchParams.set('state',state);u.searchParams.set('code_challenge',await challenge(verifier));u.searchParams.set('code_challenge_method','S256');location.assign(u.href);
     }catch(err){const message=tx('sso.loginOpenFailed',{error:err?.message||String(err)});openProfile();status(message);console.error('EVE SSO redirect failed',err);}
   }
@@ -235,7 +236,15 @@
   function dropSession(){
     // REVISION-1-2 P1: a profile update of the previous character never blocks the next one's sync.
     sessionEpoch++;syncButton.disabled=false;esiProcessingSkills=null;restoreManual();readSkills(false);SkillUI.setPilot(null);
-    window.mmProductionSkills?.(null);window.mmOmegaSkills?.(null);session=null;marketAlliance='';refreshMarketControls();syncNullRouteLabels();refreshUI();
+    window.mmProductionSkills?.(null);window.mmOmegaSkills?.(null);session=null;
+    if(setAlliance('')&&typeof refresh==='function')refresh();refreshUI();
+  }
+  // REVISION-2-2 P1: the manual prices typed for one market never price another. Whenever the automatic market
+  // changes with the character (switch, no alliance, failed lookup), they go, as when the user picks a market.
+  function setAlliance(name){
+    const previousHub=activeNullMarket();marketAlliance=name;
+    const changed=activeNullMarket()!==previousHub;if(changed)S.refinedMan.null=Object.create(null);
+    refreshMarketControls();syncNullRouteLabels();return changed;
   }
   // Session for the active record: refresh → alliance → sync.
   async function activate(){
@@ -250,10 +259,10 @@
     try{
       const info=await fetch('https://esi.evetech.net/latest/characters/'+session.id+'/?compatibility_date=2026-10-01').then(r=>{if(!r.ok)throw Error('Character ESI '+r.status);return r.json();});
       if(epoch!==sessionEpoch||session?.id!==pilotId)return;
-      if(!info.alliance_id){marketAlliance='';refreshMarketControls();syncNullRouteLabels();return;}
+      if(!info.alliance_id){if(setAlliance('')&&typeof refresh==='function')refresh();return;}
       const alliance=await fetch('https://esi.evetech.net/latest/alliances/'+info.alliance_id+'/?compatibility_date=2026-10-01').then(r=>{if(!r.ok)throw Error('Alliance ESI '+r.status);return r.json();});
       if(epoch!==sessionEpoch||session?.id!==pilotId)return;
-      const previousHub=activeNullMarket();marketAlliance=alliance.name||'';if(activeNullMarket()!==previousHub)S.refinedMan.null=Object.create(null);refreshMarketControls();syncNullRouteLabels();
+      setAlliance(alliance.name||'');
       if(marketChoice==='auto'&&typeof refresh==='function')refresh();
     }catch(e){console.warn('Unable to detect market affiliation',e);}
   }
@@ -426,10 +435,12 @@
       const id=Number(String(pilot.sub||'').match(/^CHARACTER:EVE:(\d+)$/)?.[1]),name=pilot.name;
       if(!Number.isSafeInteger(id)||!name)throw Error('Identidad de personaje no verificada.');
       const want=Number.isSafeInteger(req.intent?.char)?req.intent.char:null,scopes=scopesOf(tokens.access_token);
-      const result=await accounts.login({id,name,refresh:tokens.refresh_token||null,scopes},{char:want});
-      // C2: the token of another character, or one that would narrow an existing record, is discarded.
-      if(result.status==='other'||result.status==='already'){
-        const message=tx(result.status==='other'?'sso.accounts.otherCharacter':'sso.accounts.alreadyConnected');
+      const rev=Number.isSafeInteger(req.intent?.rev)?req.intent.rev:undefined;
+      const result=await accounts.login({id,name,refresh:tokens.refresh_token||null,scopes},{char:want,rev});
+      // C2: the token of another character, or one that would narrow an existing record, is discarded;
+      // so is a consent older than the last change of the records (OQ-032).
+      if(['other','already','stale'].includes(result.status)){
+        const message=tx({other:'sso.accounts.otherCharacter',already:'sso.accounts.alreadyConnected',stale:'sso.accounts.staleConsent'}[result.status]);
         openProfile();status(message);await activate();status(message);return;
       }
       if(result.status!=='ok')throw Error('Character limit');

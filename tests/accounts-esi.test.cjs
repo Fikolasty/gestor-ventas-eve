@@ -206,7 +206,9 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
    'checklist v1 bad value':{done:{pi:true}},'checklist v1 over of a done step':{done:{pi:'make'},over:{pi:'order'}},
    'checklist v1 over unknown step':{over:{haul:'make'}},'checklist v1 bad price':{custom:{pi:{order:-1}}},
    'checklist v1 unknown price field':{custom:{pi:{cheap:5}}},'checklist v1 unknown custom':{custom:{haul:{order:5}}},
-   'checklist v1 bad blueprint price':{custom:{bp:'x'}}}).map(([name,plan])=>
+   'checklist v1 bad blueprint price':{custom:{bp:'x'}},
+   // REVISION-2-2 P1: the seven old steps and one key more; the reader would drop it on restore.
+   'checklist v1 seven steps and an extra key':{done:{pi:'make',ice:'order',ozone:'order',haul:true,stock:true,jobs:true,sell:true,extra:true}}}).map(([name,plan])=>
    [name,JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:1,...plan}}})}})])),
   ...Object.fromEntries(Object.entries({'jobs v1 unexpected field':{...JSON.parse(APP['mm.production.jobs.v1']),extra:1},
    'jobs v1 with a split':{...JSON.parse(APP['mm.production.jobs.v1']),split:[2]},
@@ -303,7 +305,8 @@ test('6 · forgetting a character keeps every plan and setting and promotes the 
  assert.deepEqual(JSON.parse(st.getItem(CACHE_KEY)).chars,{2:{b:2}});
  await tab(st).clearCache();assert.deepEqual(JSON.parse(st.getItem(CACHE_KEY)),{version:1,chars:{}});
  st.setItem('foreign.key','x');await tab(st).clearAll();
- assert.deepEqual([...st.map.keys()],['foreign.key'],'Clear All only removes the whitelist');
+ // OQ-032 (accepted by the owner): the record revision survives Clear All, so no older consent recreates a record.
+ assert.deepEqual([...st.map.keys()].sort(),[Accounts.REV_KEY,'foreign.key'].sort(),'Clear All only removes the whitelist');
 });
 
 test('7 · identity: consent for A returning B, existing B with more scopes, wrong sub, bad signature',async()=>{
@@ -359,6 +362,44 @@ test('9 · the old single session migrates once to the first active record',asyn
  await tab(foreign).migrate();assert.equal(foreign.getItem(KEY),null);assert.equal(foreign.getItem(LEGACY_KEY),null);
 });
 
+test('10 · a record forgotten or cleared and connected again never repeats its generation (REVISION-2-2 P1)',async()=>{
+ const srv=server({R9:{id:1,next:'R10'}}),st=memory({[KEY]:doc([{id:1,refresh:'R0'}])}),a=tab(st,{srv}),b=tab(st,{srv});
+ const login=refresh=>b.login({id:1,name:'Pilot 1',refresh,scopes:BASE},{char:null});
+ const first=a.read().chars[1].gen;
+ await b.forget(1);assert.equal((await login('R9')).status,'ok');
+ const second=a.read().chars[1].gen;
+ assert.notEqual(second,first,'another tab holding the first record sees a different generation');
+ // An ordinary rotation keeps the generation: the other tab keeps its access token.
+ assert.equal((await a.refresh(1)).status,'ok');
+ assert.equal(a.read().chars[1].refresh,'R10');assert.equal(a.read().chars[1].gen,second);
+ await b.clearAll();assert.equal((await login('R11')).status,'ok');
+ const third=a.read().chars[1].gen;
+ assert.ok(third!==first&&third!==second,'nor after Clear All');
+});
+
+test('11 · OQ-032: a consent started before a newer change of the records is discarded',async()=>{
+ const WALLET='esi-wallet.read_character_wallet.v1';
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'}])}),a=tab(st),b=tab(st);
+ const consent=(scopes,refresh,intent)=>a.login({id:1,name:'Pilot 1',refresh,scopes},intent);
+ // Planos asked first, Billetera after; Billetera comes back first, then the old Planos consent.
+ const planos=a.revision(),billetera=a.revision();
+ assert.equal((await consent([...BASE,WALLET],'W',{char:1,rev:billetera})).status,'ok');
+ const before=st.snapshot();
+ assert.equal((await consent([...BASE,BLUEPRINTS],'P',{char:1,rev:planos})).status,'stale');
+ assert.equal(st.snapshot(),before,'the newer record stays as it was');
+ // A rotation is not a newer change: a consent started before it still applies.
+ const rt=memory({[KEY]:doc([{id:1,refresh:'R0'}])}),rtab=tab(rt,{srv:server({R0:{id:1,next:'R1'}})}),started=rtab.revision();
+ assert.equal((await rtab.refresh(1)).status,'ok');assert.equal(rtab.revision(),started);
+ assert.equal((await rtab.login({id:1,name:'Pilot 1',refresh:'N',scopes:BASE},{char:1,rev:started})).status,'ok');
+ // Clear All in another tab: the consent never recreates the record.
+ const cleared=a.revision();
+ await b.clearAll();
+ assert.equal((await consent(BASE,'Z',{char:null,rev:cleared})).status,'stale');
+ assert.equal(st.getItem(KEY),null);
+ // A draft saved before this version carries no revision: it applies as before.
+ assert.equal((await consent(BASE,'Y',{char:null})).status,'ok');
+});
+
 test('refresh of a record without access never POSTs',async()=>{
  const st=memory({[KEY]:doc([{id:1,refresh:null}])}),srv=server({});
  assert.equal((await tab(st,{srv}).refresh(1)).status,'no-access');
@@ -402,6 +443,8 @@ test('app data with every optional field is accepted (plan name and repeat, Resu
  const v1Plan={v:1,done:{pi:'make',ice:'order',ozone:'order',haul:true},mode:'fast',includeBp:true,over:{},custom:{ice:{order:5},ozone:{order:3},pi:{local:7},bp:9}};
  assert.equal(validators['mm.production.checklist.v1'](JSON.stringify({v:1,plans:{[recipe.id]:v1Plan}})),true,'v:1 checklist migration');
  assert.equal(validators['mm.production.checklist.v1'](JSON.stringify({v:1,plans:{[recipe.id]:{v:1,done:{pi:'make',ice:'order'},over:{ozone:'contract'}}}})),true,'ice frozen while ozone was pending');
+ const seven={pi:'make',ice:'order',ozone:'order',haul:true,stock:true,jobs:true,sell:true};
+ assert.equal(validators['mm.production.checklist.v1'](JSON.stringify({v:1,plans:{[recipe.id]:{v:1,done:seven}}})),true,'v:1 checklist with the seven steps done');
  assert.equal(validators['mm.production.jobs.v1'](APP['mm.production.jobs.v1']),true,'v:1 batch');
  assert.equal(validators['mm.production.jobs.v1'](JSON.stringify({v:2,id:'b',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:3,split:[2,1],perJob:3600,perChar:[3600,3000],repeat:2,startedAt:1,marks:{1:'cancel'}})),true,'v:2 batch');
  for(const [k,v] of Object.entries(values))assert.equal(validators[k](v),true,k);

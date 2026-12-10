@@ -37,8 +37,10 @@ function stSaveNow(){if(stBusy)return;const o={v:1,f:{},ui:{light:!$('themeLight
 function stSave(){clearTimeout(stT);stT=setTimeout(stSaveNow,250);}
 // C5: before an import or «Borrar Todo» reloads the page, no pending or pagehide save may write Settings again,
 // and neither may Mining's (REVISION-1-1 P1): it listens to mm-storage-freeze / mm-storage-thaw.
-function stFreeze(){clearTimeout(stT);stT=0;stBusy=true;window.dispatchEvent(new Event('mm-storage-freeze'));}
-function stThaw(){stBusy=false;window.dispatchEvent(new Event('mm-storage-thaw'));}
+// REVISION-2-2 P1: a refused operation (storage full) thaws them again, and an edit still pending is saved then.
+let stHeld=false;
+function stFreeze(){stHeld=stHeld||!!stT;clearTimeout(stT);stT=0;stBusy=true;window.dispatchEvent(new Event('mm-storage-freeze'));}
+function stThaw(){stBusy=false;if(stHeld){stHeld=false;stSave();}window.dispatchEvent(new Event('mm-storage-thaw'));}
 function stRestore(){let o=null;try{o=JSON.parse(localStorage.getItem(ST_KEY)||'null');}catch(e){}
   if(!o||!o.f)return;stBusy=true;
   try{stFields().forEach(e=>{if(!(e.id in o.f))return;const v=o.f[e.id];

@@ -48,6 +48,8 @@ class AccountsTests(unittest.TestCase):
   self.hold_esi=set();self.held_esi=[]
   self.failing={B:{'standings'}}
   self.implants={A:[27169],B:[]}
+  # character -> alliance name (none = no alliance); refresh tokens POSTed, in order.
+  self.alliance={};self.posted=[]
   self.context.route('**/*',self.route)
   self.page=self.open()
  def tearDown(self):
@@ -69,7 +71,7 @@ class AccountsTests(unittest.TestCase):
    form=parse_qs(r.request.post_data or '')
    if form.get('grant_type')==['authorization_code']:
     token,refresh=self.code;r.fulfill(json={'access_token':token,'expires_in':1200,'refresh_token':refresh});return
-   refresh=form.get('refresh_token',[''])[0]
+   refresh=form.get('refresh_token',[''])[0];self.posted.append(refresh)
    if refresh in self.hold_refresh:self.held.append((r,refresh));return
    self.answer_refresh(r,refresh);return
   if '.well-known/oauth-authorization-server' in u:r.fulfill(json={'jwks_uri':'https://login.eveonline.com/test/jwks'});return
@@ -81,7 +83,13 @@ class AccountsTests(unittest.TestCase):
    character,kind=int(m.group(1)),m.group(2)
    if (character,kind) in self.hold_esi:self.held_esi.append((r,character,kind));return
    self.answer_esi(r,character,kind);return
-  if re.search(r'/characters/\d+/\?',u):r.fulfill(json={'name':'x','corporation_id':1});return
+  m=re.search(r'/characters/(\d+)/\?',u)
+  if m:
+   character=int(m.group(1))
+   if 'character' in self.failing.get(character,set()):r.fulfill(status=500,json={'error':'synthetic'});return
+   r.fulfill(json={'name':'x','corporation_id':1,**({'alliance_id':character} if character in self.alliance else {})});return
+  m=re.search(r'/alliances/(\d+)/',u)
+  if m:r.fulfill(json={'name':self.alliance[int(m.group(1))]});return
   if '/universe/ids/' in u:
    names=json.loads(r.request.post_data or '[]')
    r.fulfill(json={'inventory_types':[{'name':n,'id':IDS.get(n,34)} for n in names]});return
@@ -139,10 +147,11 @@ class AccountsTests(unittest.TestCase):
   }""",[{'iss':'https://login.eveonline.com','aud':[CLIENT,'EVE Online'],'exp':int(time.time())+1200,'scp':scopes,
          'sub':f'CHARACTER:EVE:{character}','name':NAMES[character]}])
   self.jwk=out['jwk'];return out['token']
- def callback(self,character,scopes,refresh):
-  state=self.page.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).state")
+ def callback(self,character,scopes,refresh,page=None):
+  page=page or self.page
+  state=page.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).state")
   self.code=(self.sign(character,scopes),refresh);self.refreshes[refresh]=(character,scopes,None)
-  self.page.goto('https://mm.test/index.html?code=synthetic&state='+state,wait_until='domcontentloaded')
+  page.goto('https://mm.test/index.html?code=synthetic&state='+state,wait_until='domcontentloaded')
  def values(self,page=None):
   return (page or self.page).evaluate("['refImp','cStdFac','cStdCorp','skAcc'].map(id=>[$(id).value,$(id).dataset.mmSettingSource||$(id).dataset.mmSkillSource||'manual'])")
 
@@ -262,7 +271,7 @@ class AccountsTests(unittest.TestCase):
   self.assertEqual(p.evaluate(levels),[5,4],'A applied its levels')
   self.assertLess(p.evaluate(time_),manual)
   self.use(B)
-  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never A\'s')
+  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never those of A')
   self.assertEqual(p.evaluate(time_),manual)
   # A level typed after applying ESI is the user's: it stays when the character changes again.
   p.evaluate(show);p.locator('[data-production-skills]').click();self.assertEqual(p.evaluate(levels),[1,1])
@@ -285,8 +294,104 @@ class AccountsTests(unittest.TestCase):
   self.callback(A,[SKILL,STANDINGS]+[ASSETS,STRUCTURES],'ra2');self.wait_session(A)
   self.assertEqual(p.evaluate(levels),[5,4],'the draft brings back A\'s applied levels')
   self.use(B)
-  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never A\'s')
+  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never those of A')
   self.assertEqual(p.evaluate(time_),manual)
+
+ def test_consent_back_after_another_page_made_b_active_keeps_the_manual_production_skills(self):
+  # REVISION-2-2 P0: A applied its levels and asked for consent; meanwhile another page made B the active record.
+  self.refreshes['ra']=(A,[SKILL,STANDINGS],None)
+  self.seed([record(A,'ra',[SKILL,STANDINGS]),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
+  levels="[ProductionUI.state.industry,ProductionUI.state.advanced]";time_="ProductionUI.calculate().seconds"
+  p.evaluate("""()=>{ProductionUI.state.industry=2;ProductionUI.state.advanced=1;togglePanel('settings',false);
+   selectAppModule('production');ProductionUI.setTab('plan');document.querySelector('#fp-industry-profile').open=true;ProductionUI.render()}""")
+  manual=p.evaluate(time_)
+  p.locator('[data-production-skills]').click();self.assertEqual(p.evaluate(levels),[5,4],'A applied its levels')
+  p.evaluate("ProductionUI.setTab('materials')");p.locator('#fp-materials [data-import-fetch]').click()
+  p.wait_for_function("()=>sessionStorage.getItem('mm.production.authDraft')")
+  p.evaluate(f"()=>{{const d=JSON.parse(localStorage.getItem('{KEY}'));d.active={B};localStorage.setItem('{KEY}',JSON.stringify(d));}}")
+  self.callback(A,[SKILL,STANDINGS,ASSETS,STRUCTURES],'ra2');self.wait_session(B)
+  self.assertEqual(p.evaluate("window.mmProductionInventoryAuth.identity().id"),B)
+  self.assertEqual(p.evaluate(levels),[2,1],'B is timed with the manual levels, never those of A')
+  self.assertEqual(p.evaluate(time_),manual)
+
+ def test_a_record_forgotten_and_connected_again_in_another_page_replaces_the_old_token(self):
+  # REVISION-2-2 P1: page 1 handles the storage events only after page 2 forgot A and connected it again.
+  # Every storage listener of page 1 is wrapped so the test can hold its events and deliver them later.
+  self.page.add_init_script("""(()=>{window.__held=null;const add=window.addEventListener;
+   window.addEventListener=function(type,fn,opt){
+    if(type==='storage'){const inner=fn;fn=function(e){if(window.__held){if(!window.__held.includes(e))window.__held.push(e);return;}
+     return typeof inner==='function'?inner.call(this,e):inner.handleEvent(e);};}
+    return add.call(this,type,fn,opt);};})()""")
+  self.seed([record(A,'ra',BASE+[IMPLANTS])]);self.wait_session(A);p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  self.assertTrue(p1.evaluate("window.mmProductionInventoryAuth.identity().assets"))
+  p1.evaluate("window.__held=[]")
+  self.open_profile(p2);p2.locator(f'#eveAccountsTable [data-row="{A}"] [data-act="forget"]').click()
+  p2.wait_for_function(f"()=>!JSON.parse(localStorage.getItem('{KEY}')).chars['{A}']")
+  p2.evaluate("$('eveProfileConnect').click()");p2.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  # The new consent has no inventory access: nothing of the old token may survive in page 1.
+  self.callback(A,[SKILL,STANDINGS],'ra-new',page=p2);self.wait_session(A,p2)
+  self.assertGreater(p1.evaluate("window.__held.length"),1)
+  p1.evaluate("""()=>{const held=window.__held;window.__held=null;
+   for(const e of held)window.dispatchEvent(new StorageEvent('storage',{key:e.key,oldValue:e.oldValue,newValue:e.newValue,url:e.url}));}""")
+  p1.wait_for_function("()=>window.mmProductionInventoryAuth.identity()?.assets===false")
+  self.wait_session(A,p1)
+  # An ordinary rotation in page 2 keeps page 1's access token: page 1 never renews.
+  self.refreshes['ra-new']=(A,[SKILL,STANDINGS],'ra-rot');start=len(self.posted)
+  p2.evaluate("window.__realNow??=Date.now;Date.now=()=>window.__realNow()+3600000;$('eveSync').click()")
+  p2.wait_for_function(f"()=>JSON.parse(localStorage.getItem('{KEY}')).chars['{A}'].refresh==='ra-rot'")
+  p1.wait_for_timeout(800)
+  self.assertEqual(self.posted[start:],['ra-new'],'only page 2 renewed')
+  self.assertEqual(p1.evaluate("window.mmProductionInventoryAuth.identity()?.id"),A,'page 1 keeps its session')
+
+ def test_the_automatic_market_follows_the_character_and_drops_the_previous_market_prices(self):
+  # REVISION-2-2 P1: a manual price typed for UALX-3 (BRAVE) never prices HY-RWO.
+  self.alliance={A:'Brave Collective'}
+  self.seed([record(A,'ra',BASE),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
+  hub="activeNullMarket()";prices="Object.keys(S.refinedMan.null)"
+  self.assertEqual(p.evaluate(hub),'UALX-3')
+  p.evaluate("S.refinedMan.null.tritanium=123")
+  self.use(B)
+  self.assertEqual(p.evaluate(hub),'HY-RWO','B has no alliance');self.assertEqual(p.evaluate(prices),[])
+  # Same with a failed alliance lookup.
+  self.use(A);self.assertEqual(p.evaluate(hub),'UALX-3');p.evaluate("S.refinedMan.null.tritanium=123")
+  self.failing[B]={'standings','character'};self.use(B)
+  self.assertEqual(p.evaluate(hub),'HY-RWO');self.assertEqual(p.evaluate(prices),[])
+
+ def test_a_refused_clear_all_or_import_keeps_the_pending_settings_edit(self):
+  # REVISION-2-2 P1: storage full refuses the operation; the edit made just before it is still saved.
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);self.open_profile();p=self.page
+  p.evaluate("""()=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+   if(k==='mm.backup.restoring')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v);};}""")
+  full="()=>document.querySelector('#eveLoginStatus').textContent==='Almacenamiento Lleno'"
+  saved=lambda:json.loads(p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')") or '{"f":{}}')['f'].get('cMargin')
+  p.evaluate("()=>{const e=$('cMargin');e.value='61';e.dispatchEvent(new Event('input',{bubbles:true}));$('eveClearAll').click();}")
+  p.wait_for_function(full);p.wait_for_timeout(600)
+  self.assertEqual(saved(),'61','after a refused Clear All')
+  p.evaluate("$('eveLoginStatus').textContent=''")
+  # The edit lands right before the import handler reads the file.
+  p.evaluate("""()=>document.querySelector('[data-backup-file]').addEventListener('change',()=>{const e=$('cMargin');e.value='62';
+   e.dispatchEvent(new Event('input',{bubbles:true}));},{capture:true,once:true})""")
+  self.import_file(json.dumps({'version':1,'app':'market-moves','exportedAt':'2026-12-10T10:00:00.000Z','plans':{},'settings':{'mm.nullMarket.v1':'UALX-3'}}))
+  p.wait_for_function(full);p.wait_for_timeout(600)
+  self.assertEqual(saved(),'62','after a refused import')
+  p.reload(wait_until='domcontentloaded');self.wait_session(A)
+  self.assertEqual(p.evaluate("$('cMargin').value"),'62','after reload')
+
+ def test_a_consent_older_than_clear_all_in_another_page_never_recreates_the_record(self):
+  # OQ-032 (revision accepted by the owner): page 1 asks EVE for Planos; page 2 runs «Borrar Todo» meanwhile.
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);self.open_profile();p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  self.switch(A,'blueprints').click();p1.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.open_profile(p2)
+  with p1.expect_navigation(timeout=WAIT):
+   with p2.expect_navigation(timeout=WAIT):p2.locator('#eveClearAll').click()
+  p1.wait_for_load_state('domcontentloaded')
+  self.assertIsNone(p1.evaluate(f"localStorage.getItem('{KEY}')"))
+  self.callback(A,BASE+[BLUEPRINTS],'ra2')
+  p1.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Permiso Desactualizado'")
+  p1.wait_for_timeout(500)
+  self.assertIsNone(p1.evaluate(f"localStorage.getItem('{KEY}')"),'the old consent never recreates the record')
 
  def test_custom_jita_broker_survives_sync_switch_and_reload(self):
   # REVISION-1-2 P1: a typed 4 % Jita broker (Broker Relations and standings at zero) is the manual value.
@@ -323,12 +428,13 @@ class AccountsTests(unittest.TestCase):
   p1.evaluate("""()=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
    if(k==='mm.backup.restoring')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v);};}""")
   edit="v=>{const e=$('cMargin');e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}"
-  p2.evaluate(edit,'66')
   self.open_profile(p1);p1.locator('#eveClearAll').click()
   p1.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Almacenamiento Lleno'")
   p1.wait_for_timeout(600)
   self.assertEqual(self.doc(p1)['chars'][str(A)]['refresh'],'ra','nothing was cleared')
   self.assertEqual(p1.evaluate("document.querySelector('#evePilotName').textContent"),NAMES[A],'no reload')
+  # The other page was never told to freeze (REVISION-2-2: a save pending in this page is written once it thaws).
+  p2.evaluate(edit,'66');p2.wait_for_timeout(600)
   self.assertIn('66',p1.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"),'the other page saved normally')
   p1.evaluate(edit,'55');p1.wait_for_timeout(600)
   self.assertIn('55',p1.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"),'this page thawed its saves')

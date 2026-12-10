@@ -6,6 +6,10 @@ const Accounts=(()=>{
   const KEY='mm.eve.accounts.v1',CACHE_KEY='mm.esi.cache.v1',LEGACY_KEY='mm.eve.session.v1',LOCK='mm.eve.accounts';
   // Transient: present only while an import or «Borrar Todo» rewrites storage (never holds data).
   const RESTORE_KEY='mm.backup.restoring';
+  // OQ-032 (accepted by the owner, REVISION-2-2): revision of the records. It rises with every new generation,
+  // Forget and Clear All, never with a rotation, and survives Clear All: a generation is never repeated for an ID
+  // and a consent started before a newer change is discarded. A bare integer, never exported.
+  const REV_KEY='mm.eve.accounts.rev';
   // The Plan Omega library exists only in the local candidate build (D5) and is not part of the published backup.
   const PLAN_KEYS=Object.freeze(['mm.production.plan.v1','mm.production.result.v1','mm.production.checklist.v1',
     'mm.production.jobs.v1','marketMoves.miningPlan.v1']);
@@ -97,6 +101,14 @@ const Accounts=(()=>{
       return {version:1,client,active:charId(d.active)&&chars[d.active]?d.active:null,chars};
     }
     const write=doc=>storage.setItem(KEY,JSON.stringify(doc));
+    // Records written before the revision existed: their generations count as revisions already used.
+    function revision(){
+      let stored=0;try{stored=Number(storage.getItem(REV_KEY));}catch(e){}
+      const gens=Object.values(read().chars).map(c=>c.gen);
+      return Math.max(Number.isSafeInteger(stored)&&stored>0?stored:0,0,...gens);
+    }
+    // Inside the lock, before the write it accounts for: a write that fails afterwards only skips a number.
+    function bump(){const next=revision()+1;storage.setItem(REV_KEY,String(next));return next;}
     // One lock for every write of the records: refresh (with its POST), login, remove, forget, use, clear and import.
     let chain=Promise.resolve();
     function withLock(fn){
@@ -169,16 +181,18 @@ const Accounts=(()=>{
       const d=read(),id=identity.id,want=intent?.char??null,c=d.chars[id];
       if(!charId(id))return {status:'invalid'};
       if(want!=null&&want!==id)return {status:'other'};
+      // OQ-032: the records changed after this consent started (a newer consent, Quitar, Olvidar, Borrar Todo).
+      if(Number.isSafeInteger(intent?.rev)&&intent.rev!==revision())return {status:'stale'};
       if(want==null&&c&&!c.scopes.every(s=>identity.scopes.includes(s)))return {status:'already'};
       if(!c&&Object.keys(d.chars).length>=MAX_CHARS)return {status:'full'};
       d.chars[id]={id,name:String(identity.name).slice(0,64),refresh:typeof identity.refresh==='string'&&identity.refresh?identity.refresh:null,
-        scopes:[...identity.scopes],gen:(c?.gen||0)+1,verified:true,addedAt:c?.addedAt??now()};
+        scopes:[...identity.scopes],gen:bump(),verified:true,addedAt:c?.addedAt??now()};
       if(d.active==null)d.active=id;
       write(d);return {status:'ok',doc:d,char:{...d.chars[id]}};
     });
     const removePermission=(id,scope)=>withLock(()=>{
       const d=read(),c=d.chars[id];if(!c)return null;
-      c.refresh=null;c.gen++;c.scopes=c.scopes.filter(s=>s!==scope);write(d);
+      c.refresh=null;c.gen=bump();c.scopes=c.scopes.filter(s=>s!==scope);write(d);
       return ordered([...base,...c.scopes]);
     });
     function dropCache(id){
@@ -188,7 +202,7 @@ const Accounts=(()=>{
     }
     const forget=id=>withLock(()=>{
       const d=read();if(!d.chars[id])return {status:'missing',doc:d,wasActive:false};
-      const wasActive=d.active===id;delete d.chars[id];
+      const wasActive=d.active===id;bump();delete d.chars[id];
       if(wasActive)d.active=Number(Object.keys(d.chars)[0])||null;
       write(d);dropCache(id);return {status:'ok',doc:d,wasActive};
     });
@@ -196,6 +210,7 @@ const Accounts=(()=>{
     const clearCache=()=>withLock(()=>{storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));return {status:'ok'};});
     const clearAll=()=>withLock(()=>{
       if(!signal(true))return {status:'signal-failed'};
+      try{bump();}catch(e){signal(false);return {status:'signal-failed'};}
       try{for(const k of [...planKeys(),...SETTING_KEYS,KEY,CACHE_KEY,LEGACY_KEY])storage.removeItem(k);}
       finally{signal(false);}
       return {status:'ok'};
@@ -208,7 +223,7 @@ const Accounts=(()=>{
         let status='dropped';
         if(!Object.keys(d.chars).length&&object(v)&&v.client===client&&typeof v.refresh==='string'&&v.refresh&&
           charId(v.id)&&typeof v.name==='string'&&v.name){
-          d.chars[v.id]={id:v.id,name:v.name.slice(0,64),refresh:v.refresh,scopes:[],gen:1,verified:true,addedAt:now()};
+          d.chars[v.id]={id:v.id,name:v.name.slice(0,64),refresh:v.refresh,scopes:[],gen:bump(),verified:true,addedAt:now()};
           d.active=v.id;write(d);status='migrated';
         }
         storage.removeItem(LEGACY_KEY);return {status};
@@ -267,9 +282,9 @@ const Accounts=(()=>{
           for(const [group,list] of [['plans',plans],['settings',SETTING_KEYS]])
             for(const k of list){if(own(b[group],k))storage.setItem(k,b[group][k]);else storage.removeItem(k);}
           if(b.accounts){
-            const before=read(),d=empty();d.active=b.accounts.active;
+            const d=empty();d.active=b.accounts.active;
             for(const c of b.accounts.chars)d.chars[c.id]={id:c.id,name:c.name,refresh:c.refresh,scopes:[...c.scopes],
-              gen:(before.chars[c.id]?.gen||0)+1,verified:false,addedAt:now()};
+              gen:bump(),verified:false,addedAt:now()};
             write(d);
           }
           storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));
@@ -285,9 +300,9 @@ const Accounts=(()=>{
         }finally{signal(false);}
       });
     }
-    return Object.freeze({read,withLock,refresh,login,removePermission,forget,use,clearCache,clearAll,migrate,
+    return Object.freeze({read,revision,withLock,refresh,login,removePermission,forget,use,clearCache,clearAll,migrate,
       exportBackup,validateBackup,importBackup,scopesFor});
   }
-  return Object.freeze({KEY,CACHE_KEY,LEGACY_KEY,LOCK,RESTORE_KEY,PLAN_KEYS,SETTING_KEYS,decodeJwt,scopesOf,claimsOk,validatorsFrom,create});
+  return Object.freeze({KEY,CACHE_KEY,LEGACY_KEY,LOCK,RESTORE_KEY,REV_KEY,PLAN_KEYS,SETTING_KEYS,decodeJwt,scopesOf,claimsOk,validatorsFrom,create});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Accounts;
