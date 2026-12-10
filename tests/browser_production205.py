@@ -1572,12 +1572,19 @@ class ProductionJobsTests(unittest.TestCase):
        zone:!!document.querySelector('[data-char-row="0"] .fp-char-fields [data-char-field="jobs"]'),
        right:[0,1].map(i=>document.querySelector(`[data-char-field="jobs"][data-char="${i}"]`).closest('.fp-cf-box').getBoundingClientRect().right),
        top:['jobs','runs'].map(k=>document.querySelector(`[data-char-field="${k}"][data-char="0"]`).closest('.fp-cf').getBoundingClientRect().top),
-       w:['jobs','runs'].map(k=>document.querySelector(`[data-char-field="${k}"][data-char="0"]`).closest('.fp-cf-box').getBoundingClientRect().width)})''')
+       w:['jobs','runs'].map(k=>document.querySelector(`[data-char-field="${k}"][data-char="0"]`).closest('.fp-cf-box').getBoundingClientRect().width),
+       fit:(z=>{const s=getComputedStyle(z),kids=[...z.children];return {room:z.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight),
+        need:kids.reduce((n,e)=>n+e.getBoundingClientRect().width,0)+parseFloat(s.columnGap)*(kids.length-1)}})(document.querySelector('[data-char-row="0"] .fp-char-fields'))})''')
      self.assertEqual((jobs['head'],jobs['zone']),(False,True),label)
      if width in (390,630,980,1440):self.assertLessEqual(abs(jobs['right'][0]-jobs['right'][1]),1,(label,'Main Trabajos lines up with the Alts',jobs['right']))
      # trabajos-main-fila-runs-me: Main's Trabajos looks like Runs (label above, same box) and, with room, shares its row.
      self.assertLessEqual(abs(jobs['w'][0]-jobs['w'][1]),1,(label,'Main Trabajos box = Runs box',jobs['w']))
-     if width==1440:self.assertLessEqual(abs(jobs['top'][0]-jobs['top'][1]),2,(label,'Main Trabajos on the Runs row',jobs['top']))
+     # trabajos-main-fila-runs-me (CAMBIO-2): the layout alone decides the line, by content and not by a fixed width: Main's
+     # Trabajos shares the Runs row when its zone is as wide as all the zone's children plus gaps, and takes the next line otherwise.
+     fits=jobs['fit']['room']>=jobs['fit']['need'];same_row=abs(jobs['top'][0]-jobs['top'][1])<=2
+     self.assertEqual(same_row,fits,(label,'Main Trabajos wraps only when it does not fit',jobs['fit'],jobs['top']))
+     if width==1440:self.assertTrue(fits,(label,'Main Trabajos on the Runs row',jobs['fit']))
+     if width in (390,980):self.assertFalse(fits,(label,'Main Trabajos on its own line',jobs['fit']))
      if width<=980:self.assertTrue(all(row['stacked'] for row in info),(label,'two lines'))
   page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light");ProductionUI.render()}')
 

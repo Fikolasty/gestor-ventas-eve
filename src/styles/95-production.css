@@ -403,17 +403,15 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production .fp-char-head .fp-cf-box{width:56px}
 #production .fp-char-fields .fp-char-end .fp-cf{flex:none;width:72px}
 #production .fp-char-fields{display:grid;grid-template-columns:repeat(3,72px) auto;align-items:end;gap:8px 12px}
-#production .fp-char-fields:has(.fp-char-end){grid-template-columns:repeat(3,72px) auto minmax(0,1fr)}
+/* Main's zone also holds Trabajos (.fp-char-end): a wrapping line, so the layout itself sends the group to the next line only when it does not fit. */
+#production .fp-char-fields:has(.fp-char-end){display:flex;flex-wrap:wrap}
+#production .fp-char-fields:has(.fp-char-end)>.fp-cf{flex:none;width:72px}
 #production .fp-char-fields .fp-implant{align-self:center;margin-top:18px}
 #production .fp-char-end{display:flex;align-items:center;gap:8px;justify-self:end;min-width:0}
-#production .fp-char-fields .fp-char-end{align-items:flex-end}
+#production .fp-char-fields .fp-char-end{align-items:flex-end;flex:none;margin-left:auto}
 #production .fp-char-x{flex:none;width:var(--fp-char-x)}
 /* Alt: Trabajos + × are one indivisible group at the right edge of whichever line it lands on (same 8 px gap as Main's). */
 #production .fp-char-head .fp-char-end{flex:none;margin-left:auto}
-/* Not enough room beside the implant: Main's Trabajos takes its own line, still on the right. */
-@container fp-chars (max-width:579px){
- #production .fp-char-fields .fp-char-end{grid-column:1/-1}
-}
 #production .fp-cf{display:flex;flex-direction:column;gap:4px;margin:0;font-size:12px}
 #production .fp-cf-box{display:flex;align-items:center;height:34px;box-sizing:border-box;padding:0 8px;border:1px solid rgba(222,220,209,.14);border-radius:8px;background:rgba(0,0,0,.35)}
 html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(31,30,29,.133)}
@@ -426,6 +424,7 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 @container fp-chars (max-width:419px){
  #production .fp-char-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
  #production .fp-char-fields .fp-implant{grid-column:1/-1;margin-top:0}
+ #production .fp-char-fields:has(.fp-char-end) .fp-implant{flex:0 0 100%}
 }
 /* REVISION-2-1: a v:1 plan cut to 11 per character waits for confirmation. */
 #production .fp-plan-cut{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13px;line-height:1.4;color:var(--txt)}
