@@ -19,8 +19,12 @@ const stEsiField=e=>e.dataset.mmSkillSource==='esi'||e.dataset.mmSettingSource==
 // changed a driving field by hand), Broker is the one the saved manual Broker Relations and standings give.
 const ST_LINKED=Object.freeze({cTax:['skAcc'],cBroker:['skBR','cStdFac','cStdCorp']});
 const stManual=e=>stEsiField(e)&&e.dataset.mmManual!==undefined?e.dataset.mmManual:e.value;
+// Manual values of the fields driving a linked rate; the rate's own manual value holds only while they are unchanged.
+const stLinkedFrom=rate=>JSON.stringify(ST_LINKED[rate].map(id=>stManual($(id))));
+const stLinkedManual=rate=>{const e=$(rate);return e.dataset.mmManual!==undefined&&e.dataset.mmManualFrom===stLinkedFrom(rate)?e.dataset.mmManual:undefined;};
 function stSavedValue(e){
-  if(ST_LINKED[e.id]?.some(id=>stEsiField($(id)))&&e.dataset.mmManual!==undefined)return e.dataset.mmManual;
+  const linked=ST_LINKED[e.id]?.some(id=>stEsiField($(id)))?stLinkedManual(e.id):undefined;
+  if(linked!==undefined)return linked;
   if(e.id==='cBroker'&&['skBR','cStdFac','cStdCorp'].some(id=>stEsiField($(id)))){
     const br=parseInt(stManual($('skBR')),10),std=id=>Math.max(-10,Math.min(10,parseFloat(stManual($(id)))||0));
     if(!isNaN(br))return String(+(brkOf(br,std('cStdFac'),std('cStdCorp'))*100).toFixed(3));

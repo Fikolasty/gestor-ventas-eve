@@ -65,9 +65,7 @@
     base:ESI_SCOPES.base,catalog:ESI_SCOPE_CATALOG,verifyJwt:(token,opt)=>verifyJwt(token,opt),validators,extraPlans});
   let session=null,refreshPending=null,pendingFor=null,sessionEpoch=0,syncSerial=0,applyingESI=false;
   const revisions=new Map();
-  // A field driving a linked rate changed by hand: the rate no longer has a manual value of its own (REVISION-1-2 P1).
-  const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted){delete e.target.dataset.mmSettingSource;
-    for(const [rate,sources] of Object.entries(ST_LINKED))if(sources.includes(e.target.id))delete $e(rate).dataset.mmManual;}}};
+  const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted)delete e.target.dataset.mmSettingSource;}};
   $e('settings').addEventListener('input',trackEdit);$e('settings').addEventListener('change',trackEdit);
   async function renew(){
     const want=session?.id??accounts.read().active;
@@ -176,7 +174,7 @@
   const esiSourced=e=>e.dataset.mmSkillSource==='esi'||e.dataset.mmSettingSource==='esi';
   function keepLinked(id){
     for(const [rate,sources] of Object.entries(ST_LINKED))
-      if(sources.includes(id)&&!sources.some(s=>esiSourced($e(s))))$e(rate).dataset.mmManual=$e(rate).value;
+      if(sources.includes(id)&&!sources.some(s=>esiSourced($e(s)))){$e(rate).dataset.mmManual=$e(rate).value;$e(rate).dataset.mmManualFrom=stLinkedFrom(rate);}
   }
   function saveSkill(id,level){const e=$e(id);if(!e)return false;const v=String(level);if(![...e.options].some(o=>o.value===v))return false;if(e.dataset.mmSkillSource!=='esi'){keepLinked(id);e.dataset.mmManual=e.value;}e.dataset.mmSkillSource='esi';e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));return true;}
   const processingNames=[...new Set(Object.values(ORE_SKILL))];
@@ -212,8 +210,8 @@
   function restoreManual(){
     applyingESI=true;
     // Rates driven by an ESI field go back last, after the skills and standings that recompute them.
-    const linked=Object.entries(ST_LINKED).filter(([rate,sources])=>sources.some(s=>esiSourced($e(s)))&&$e(rate).dataset.mmManual!==undefined)
-      .map(([rate])=>[rate,$e(rate).dataset.mmManual]);
+    const linked=Object.entries(ST_LINKED).filter(([rate,sources])=>sources.some(s=>esiSourced($e(s)))&&stLinkedManual(rate)!==undefined)
+      .map(([rate])=>[rate,stLinkedManual(rate)]);
     try{
       document.querySelectorAll('#settings [data-mm-skill-source="esi"]').forEach(e=>{
         const manual=e.dataset.mmManual;e.dataset.mmSkillSource='manual';delete e.dataset.mmManual;
@@ -227,7 +225,7 @@
       });
       // Typing the rate is what re-derives the manual levels (a custom tax selects «Personalizado» again).
       for(const [rate,manual] of linked){const e=$e(rate);if(e.value!==manual){e.value=manual;e.dispatchEvent(new Event('input',{bubbles:true}));}}
-      for(const rate of Object.keys(ST_LINKED))delete $e(rate).dataset.mmManual;
+      for(const rate of Object.keys(ST_LINKED)){delete $e(rate).dataset.mmManual;delete $e(rate).dataset.mmManualFrom;}
     }finally{applyingESI=false;}
     mmUpdateSettingsSkillNotes();
   }
