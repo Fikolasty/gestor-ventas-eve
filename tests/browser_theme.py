@@ -670,7 +670,7 @@ class ThemeBrowserTests(unittest.TestCase):
             self.page.evaluate('setLang',lang)
             self.page.evaluate('paintDisc(window.__b12P)')
             if lang=='en':
-                self.assertIn('ESTIMATED ASKING PRICE',self.page.locator('.disc-offer-row').inner_text())
+                self.assertIn('Asking Price',self.page.locator('.disc-offer-row').inner_text())
                 self.assertIn('requires a buyer',self.page.locator('#dLead').inner_text())
                 self.assertIn('Item Exchange',self.page.locator('#dClose').inner_text())
             else:
