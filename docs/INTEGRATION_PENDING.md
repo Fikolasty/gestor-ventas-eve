@@ -364,3 +364,10 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P3] ronda 1 `docs/DSS.md:3469`: La rama no incluye el `RESUMEN.md` previsto. El DSS registra el factor del implante y que «Mi Precio» sigue siendo entero, pero no deja trazada la cadena multiplicativa completa en el resumen solicitado.
 - [P2] ronda 1 `src/js/ui/production.js:498`: Con compra de materiales en Jita y producción fuera de Jita, la línea de Resultado dice «sin transporte» al vender localmente aunque la inversión incluya el courier de entrada. Con 150 ISK de entrada y 500 ISK de salida, al vender en Jita esa línea muestra 500 ISK y el total de Transporte muestra 650 ISK. La discrepancia existe en ES y EN.
 - [P3] ronda 1 `src/styles/95-production.css:397`: El botón «×» mide 28 px de ancho y 40 px de alto. La regla más específica `#production .fp-fields button` impone `min-height:var(--control-h)` y prevalece sobre los 28 px del botón.
+
+## Cadena de agentes · mineria-sistema-hielo
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/domain/ice-mining.js:11`: El redondeo previo a Math.ceil altera la fórmula para volúmenes válidos. Con bloques de 1 000 m³, 1 000,0000001 m³ devuelve 1 u en vez de 2 u y 0,0000001 m³ devuelve 0 u en vez de 1 u.
+- [P2] ronda 1 `src/js/domain/ice-mining.js:25`: El formato decide si muestra segundos después de redondearlos. Reproduje que 59,25 s aparecen como «1 min», aunque el diseño pide mostrar en segundos toda duración inferior a un minuto.
+- [P2] ronda 1 `src/mining.css:650`: El campo de sistema declara 36 px, pero la regla de sesión de mayor especificidad fija el alto en 32 px. Su rejilla también coloca la entrada 4 px por debajo del selector de Material, como se ve en las capturas de escritorio de ambos temas.
