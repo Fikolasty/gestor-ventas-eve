@@ -11,7 +11,7 @@ const ROOT=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
 const readers=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+
  read('src/js/domain/production.js')+read('src/js/domain/production-result.js')+read('src/js/domain/production-checklist.js')+
- read('src/js/ui/production-jobs.js')+'\n({readProductionPlan,readProductionResult,readChecklistPlan,readJobsBatch,productionPlanText,readProductionRepeat,recipes:FUEL_RECIPES})');
+ read('src/js/ui/production-jobs.js')+'\n({readProductionPlan,readProductionResult,readChecklistPlan,checklistV1Valid,readJobsBatch,productionPlanText,readProductionRepeat,recipes:FUEL_RECIPES})');
 const OmegaPersistence=require('../src/js/domain/omega-persistence.js');
 // REVISION-1-2 P1: the Mining plan is validated with Mining's own reader (src/mining.js), run here on its defaults.
 const miningSource=read('src/mining.js');
@@ -86,7 +86,7 @@ const APP={
  'mm.production.result.v1':JSON.stringify({v:1,where:'system',price:'jita',materials:{}}),
  'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:2,done:{},mode:'profit',includeBp:false,over:{},custom:{}}}}),
  'mm.production.jobs.v1':JSON.stringify({v:1,id:'batch-1',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:2,slots:2,perJob:3600,startedAt:1,marks:{0:'done'}}),
- 'marketMoves.miningPlan.v1':JSON.stringify({version:1,values:{mat:'ice',lv:3,imp:5,boost:'',met:'isk',tier:'T2',shipClass:'exhumer',
+ 'marketMoves.miningPlan.v1':JSON.stringify({version:1,values:{mat:'ice',lv:3,imp:0,boost:'',met:'isk',tier:'T2',shipClass:'exhumer',
   costShip:'Hulk',att:'remap',patt:'base',acc:3,hrs:2.5,daysAfter:12,barge:'Covetor',ptier:'T1',plexManual:null,esPlex:0,omegaPlex:500,
   cmp:false,base:'sell',boost2:'',pimp:'1',dmat:'moon',freeSP:0,iceLoc:'jita',unloadSec:65,item:{moon:'Monazite',ice:'Krystallos',gas:'Golden Cytoserocin'}}}),
  'gestorVentas.ajustes.v1':JSON.stringify({v:1,f:{skAcc:'4',cTax:'4.2',shipOn:true,refImp:'0.02'},ui:{light:false}}),
@@ -183,7 +183,10 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
    'mining clamped hours':{version:1,values:{hrs:99}},'mining level':{version:1,values:{lv:2}},'mining implant':{version:1,values:{imp:3}},
    'mining ship':{version:1,values:{costShip:'Raven'}},'mining tier':{version:1,values:{tier:'T3'}},
    'mining item':{version:1,values:{item:{moon:5}}},'mining item field':{version:1,values:{item:{rock:'x'}}},
-   'mining null number':{version:1,values:{acc:null}}}).map(([name,plan])=>
+   'mining null number':{version:1,values:{acc:null}},
+   // REVISION-2-1 P1: combinations Mining changes on restore (the interface never saves them).
+   'mining implant under level III':{version:1,values:{lv:3,imp:5}},
+   'mining barge with an exhumer class':{version:1,values:{shipClass:'exhumer',costShip:'Covetor'}}}).map(([name,plan])=>
    [name,JSON.stringify({...good,plans:{'marketMoves.miningPlan.v1':JSON.stringify(plan)}})])),
   'omega candidate key':JSON.stringify({...good,plans:{'marketMoves.omegaLibrary.v1':JSON.stringify({version:1})}}),
   // REVISION-1-1 P1: a known version whose inner fields the reader would drop or replace with defaults.
@@ -198,6 +201,19 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
   'checklist done array':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:2,done:[],mode:'profit',includeBp:false,over:{},custom:{}}}})}}),
   'checklist bad mode':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:2,done:{},mode:'slow',includeBp:false,over:{},custom:{}}}})}}),
   'checklist v1 done array':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:1,done:[]}}})}}),
+  // REVISION-2-1 P1: a v:1 checklist plan or a jobs batch carrying anything its reader drops is not a valid backup.
+  ...Object.fromEntries(Object.entries({'checklist v1 unknown step':{done:{unknown:true}},'checklist v1 gap':{done:{pi:'make',haul:true}},
+   'checklist v1 bad value':{done:{pi:true}},'checklist v1 over of a done step':{done:{pi:'make'},over:{pi:'order'}},
+   'checklist v1 over unknown step':{over:{haul:'make'}},'checklist v1 bad price':{custom:{pi:{order:-1}}},
+   'checklist v1 unknown price field':{custom:{pi:{cheap:5}}},'checklist v1 unknown custom':{custom:{haul:{order:5}}},
+   'checklist v1 bad blueprint price':{custom:{bp:'x'}}}).map(([name,plan])=>
+   [name,JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:1,...plan}}})}})])),
+  ...Object.fromEntries(Object.entries({'jobs v1 unexpected field':{...JSON.parse(APP['mm.production.jobs.v1']),extra:1},
+   'jobs v1 with a split':{...JSON.parse(APP['mm.production.jobs.v1']),split:[2]},
+   'jobs v2 unexpected field':{v:2,id:'b',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:3,split:[2,1],perJob:3600,startedAt:1,marks:{},extra:1},
+   'jobs v2 with slots':{v:2,id:'b',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:3,split:[2,1],slots:3,perJob:3600,startedAt:1,marks:{}},
+   'jobs bad blueprint':{...JSON.parse(APP['mm.production.jobs.v1']),bp:'x'}}).map(([name,batch])=>
+   [name,JSON.stringify({...good,plans:{'mm.production.jobs.v1':JSON.stringify(batch)}})])),
   'too large':JSON.stringify({...good,exportedAt:'x'.repeat(5*1024*1024)})
  };
  for(const [name,text] of Object.entries(bad)){
@@ -225,7 +241,8 @@ test('3d · Borrar Todo and an import refuse to write when other tabs cannot be 
  assert.equal(cleared.status,'signal-failed');assert.equal(st.snapshot(),before,'nothing removed');
  const text=JSON.stringify(tab(memory({...APP,'mm.nullMarket.v1':'UALX-3'})).exportBackup({includeAccess:false}));
  const imported=await a.importBackup(text);
- assert.equal(imported.status,'write-failed');assert.equal(imported.restored,true);
+ // REVISION-2-1 P1: its own status, so the page says «Almacenamiento Lleno» and the same file can be used again.
+ assert.equal(imported.status,'signal-failed');
  assert.equal(st.snapshot(),before,'nothing written');
 });
 
@@ -381,6 +398,12 @@ test('app data with every optional field is accepted (plan name and repeat, Resu
   'mm.production.result.v1':JSON.stringify({v:1,where:'jita',price:'mine',mine:30001234,materials:{[mat]:{origin:'player',paid:1500}}}),
   'mm.production.checklist.v1':APP['mm.production.checklist.v1']
  };
+ // REVISION-2-1 P1: the migrations the readers make stay valid: an old seven-step checklist and a v:2 batch per character.
+ const v1Plan={v:1,done:{pi:'make',ice:'order',ozone:'order',haul:true},mode:'fast',includeBp:true,over:{},custom:{ice:{order:5},ozone:{order:3},pi:{local:7},bp:9}};
+ assert.equal(validators['mm.production.checklist.v1'](JSON.stringify({v:1,plans:{[recipe.id]:v1Plan}})),true,'v:1 checklist migration');
+ assert.equal(validators['mm.production.checklist.v1'](JSON.stringify({v:1,plans:{[recipe.id]:{v:1,done:{pi:'make',ice:'order'},over:{ozone:'contract'}}}})),true,'ice frozen while ozone was pending');
+ assert.equal(validators['mm.production.jobs.v1'](APP['mm.production.jobs.v1']),true,'v:1 batch');
+ assert.equal(validators['mm.production.jobs.v1'](JSON.stringify({v:2,id:'b',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:3,split:[2,1],perJob:3600,perChar:[3600,3000],repeat:2,startedAt:1,marks:{1:'cancel'}})),true,'v:2 batch');
  for(const [k,v] of Object.entries(values))assert.equal(validators[k](v),true,k);
  assert.equal(validators['mm.production.plan.v1'](JSON.stringify({v:1,split:[2,14]})),true,'a v:1 split above 11 is kept until the user confirms the cut');
 });

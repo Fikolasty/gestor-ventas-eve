@@ -41,9 +41,9 @@ const Accounts=(()=>{
   // invalid fields one by one, so a value is accepted only when the reader keeps it whole (REVISION-1-1 P1).
   function validatorsFrom(r){
     const safe=fn=>raw=>{try{return fn(raw)===true;}catch(e){return false;}};
-    const checklistV1=plan=>onlyKeys(plan,['v','done','mode','includeBp','over','custom'])&&
-      ['done','over','custom'].every(k=>plan[k]===undefined||object(plan[k]))&&
-      (plan.mode===undefined||['profit','fast'].includes(plan.mode))&&(plan.includeBp===undefined||typeof plan.includeBp==='boolean');
+    // REVISION-2-1 P1: the fields each jobs batch version writes; readJobsBatch returns the object it was given.
+    const JOBS_FIELDS={1:['v','id','fuel','bp','runs','jobs','slots','perJob','startedAt','marks'],
+      2:['v','id','fuel','bp','runs','jobs','split','perJob','perChar','repeat','startedAt','marks']};
     return Object.freeze({
       // v:2 = what productionPlanText writes; v:1 = the old split, kept stored (also above 11 jobs) until the cut is confirmed.
       'mm.production.plan.v1':safe(raw=>{const p=parse(raw);
@@ -54,11 +54,13 @@ const Accounts=(()=>{
       'mm.production.checklist.v1':safe(raw=>{const p=parse(raw);
         return object(p)&&p.v===1&&onlyKeys(p,['v','plans'])&&object(p.plans)&&Object.entries(p.plans).every(([fuel,plan])=>{
           if(!/^[1-9]\d{0,9}$/.test(fuel)||!object(plan))return false;
-          if(plan.v===1)return checklistV1(plan);
+          if(plan.v===1)return r.checklistV1Valid(plan)===true;
           const o=r.readChecklistPlan(plan);
           return plan.v===2&&same({v:2,done:o.done,mode:o.mode,includeBp:o.includeBp,over:o.over,custom:o.custom},plan);
         });}),
-      'mm.production.jobs.v1':safe(raw=>{const o=r.readJobsBatch(raw);return !!o&&!o.unreadable&&o.batch!=null;}),
+      'mm.production.jobs.v1':safe(raw=>{const o=r.readJobsBatch(raw),b=o?.batch;
+        return !!o&&!o.unreadable&&object(b)&&onlyKeys(b,JOBS_FIELDS[b.v]||[])&&
+          (b.bp===undefined||Number.isSafeInteger(b.bp)&&b.bp>0);}),
       // Mining's own reader (readMiningPlan in mining.js): every field known and kept as written (REVISION-1-2 P1).
       'marketMoves.miningPlan.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.version===1&&object(p.values)&&r.miningPlanExact(raw)===true;}),
       'gestorVentas.ajustes.v1':safe(raw=>{const p=parse(raw);
@@ -259,7 +261,8 @@ const Accounts=(()=>{
       return withLock(()=>{
         const plans=planKeys(),keys=[...plans,...SETTING_KEYS,KEY,CACHE_KEY],snapshot=new Map();
         try{for(const k of keys)snapshot.set(k,storage.getItem(k));}catch(e){return {status:'write-failed',restored:true};}
-        if(!signal(true))return {status:'write-failed',restored:true};
+        // REVISION-2-1 P1: nothing was written; its own status, so the page reports the full storage, not the file.
+        if(!signal(true))return {status:'signal-failed'};
         try{
           for(const [group,list] of [['plans',plans],['settings',SETTING_KEYS]])
             for(const k of list){if(own(b[group],k))storage.setItem(k,b[group][k]);else storage.removeItem(k);}

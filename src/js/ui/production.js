@@ -80,6 +80,8 @@ const ProductionUI=(()=>{
  const open=id=>root.querySelector('#'+id)?.open?'open':'';
  let expanded=new Set();
  let importBusy=false,importError='',inventory=null,importSerial=0,resumeImport=false,resumeChar=null,draftOther=false;
+ // Manual Industry levels a character's levels replaced; they also travel in the consent draft (REVISION-2-1 P0).
+ let skillManual={};
  let catalog=null,inventoryQuery=null,inventoryStation=null,importPilot=null,configuredSystem=null,defaultSystem=null;
  const inventoryOverrides=new Set();
  const materialIds=[...new Set(fuels.flatMap(f=>f.materials.map(m=>m.id)))];
@@ -226,7 +228,7 @@ const ProductionUI=(()=>{
  const inventoryRoot=document.getElementById('production');
  function authorizeInventory(){
   // Save the request, not the fetched assets, across the consent redirect.
-  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char:importAuth()?.identity()?.id??null}));}catch(e){}
+  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char:importAuth()?.identity()?.id??null,skillManual}));}catch(e){}
   importAuth()?.authorize();
  }
  inventoryRoot.addEventListener('click',e=>{
@@ -309,6 +311,8 @@ const ProductionUI=(()=>{
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
+    // The applied levels came back with the state: their manual values come back too, so a later switch restores them.
+    for(const key of ['industry','advanced'])if(Number.isInteger(draft.skillManual?.[key])&&draft.skillManual[key]>=0&&draft.skillManual[key]<=5)skillManual[key]=draft.skillManual[key];
     queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
    }
   }
@@ -1391,7 +1395,7 @@ const ProductionUI=(()=>{
  });
  // A level typed after applying a character's levels is manual from then on.
  root.addEventListener('change',e=>{const key=e.target.dataset?.state;if(key==='industry'||key==='advanced')delete skillManual[key];},true);
- let pilotSkills=null,skillManual={};
+ let pilotSkills=null;
  // null = the character changed or left: its levels go and the manual ones come back.
  window.mmProductionSkills=skills=>{pilotSkills=skills?new Map(skills.map(x=>[x.skill_id,x.active_skill_level])):null;
   if(skills||!Object.keys(skillManual).length)return;

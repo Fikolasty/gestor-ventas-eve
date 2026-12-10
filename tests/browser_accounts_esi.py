@@ -271,6 +271,23 @@ class AccountsTests(unittest.TestCase):
   self.use(A)
   self.assertEqual(p.evaluate(levels),[3,1])
 
+ def test_consent_round_trip_keeps_the_manual_production_skills(self):
+  # REVISION-2-1 P0: A's levels applied before the inventory consent never time B's jobs after it.
+  self.refreshes['ra']=(A,[SKILL,STANDINGS],None)
+  self.seed([record(A,'ra',[SKILL,STANDINGS]),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
+  levels="[ProductionUI.state.industry,ProductionUI.state.advanced]";time_="ProductionUI.calculate().seconds"
+  p.evaluate("""()=>{ProductionUI.state.industry=2;ProductionUI.state.advanced=1;togglePanel('settings',false);
+   selectAppModule('production');ProductionUI.setTab('plan');document.querySelector('#fp-industry-profile').open=true;ProductionUI.render()}""")
+  manual=p.evaluate(time_)
+  p.locator('[data-production-skills]').click();self.assertEqual(p.evaluate(levels),[5,4],'A applied its levels')
+  p.evaluate("ProductionUI.setTab('materials')");p.locator('#fp-materials [data-import-fetch]').click()
+  p.wait_for_function("()=>sessionStorage.getItem('mm.production.authDraft')")
+  self.callback(A,[SKILL,STANDINGS]+[ASSETS,STRUCTURES],'ra2');self.wait_session(A)
+  self.assertEqual(p.evaluate(levels),[5,4],'the draft brings back A\'s applied levels')
+  self.use(B)
+  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never A\'s')
+  self.assertEqual(p.evaluate(time_),manual)
+
  def test_custom_jita_broker_survives_sync_switch_and_reload(self):
   # REVISION-1-2 P1: a typed 4 % Jita broker (Broker Relations and standings at zero) is the manual value.
   self.failing={B:{'standings','skills'}}
@@ -315,6 +332,24 @@ class AccountsTests(unittest.TestCase):
   self.assertIn('66',p1.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"),'the other page saved normally')
   p1.evaluate(edit,'55');p1.wait_for_timeout(600)
   self.assertIn('55',p1.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"),'this page thawed its saves')
+
+ def test_import_is_refused_as_storage_full_when_other_pages_cannot_be_told(self):
+  # REVISION-2-1 P1: a valid backup is not called invalid; once space is freed the same file imports.
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);self.open_profile();p=self.page
+  backup=json.dumps({'version':1,'app':'market-moves','exportedAt':'2026-12-10T10:00:00.000Z','plans':{},
+   'settings':{'mm.nullMarket.v1':'UALX-3'}})
+  p.evaluate("""()=>{const real=Storage.prototype.setItem;window.mmRealSetItem=real;Storage.prototype.setItem=function(k,v){
+   if(k==='mm.backup.restoring')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v);};}""")
+  before=p.evaluate("JSON.stringify(Object.entries(localStorage).sort())")
+  self.import_file(backup)
+  p.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Almacenamiento Lleno'")
+  p.wait_for_timeout(600)
+  self.assertEqual(p.evaluate("JSON.stringify(Object.entries(localStorage).sort())"),before,'nothing imported')
+  self.assertEqual(p.evaluate("document.querySelector('#evePilotName').textContent"),NAMES[A],'no reload')
+  p.evaluate("()=>{Storage.prototype.setItem=window.mmRealSetItem;}")
+  with p.expect_navigation():self.import_file(backup)
+  p.wait_for_load_state('domcontentloaded')
+  self.assertEqual(p.evaluate("localStorage.getItem('mm.nullMarket.v1')"),'UALX-3')
 
  def test_clear_all_discards_pending_mining_and_other_page_saves(self):
   # REVISION-1-1 P1: page 1 has a pending Mining save; page 2 has a session whose invalidation restores fields.

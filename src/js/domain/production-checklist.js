@@ -172,6 +172,21 @@ function readChecklistPlan(raw){
  if(checklistIsk(custom.bp))out.custom.bp=custom.bp;
  return out;
 }
+// ESI-ACC-001 (REVISION-2-1 P1): a v:1 plan in a backup is valid only when readChecklistPlan migrates everything it
+// carries: done = a prefix of the seven old steps with their values; own choices only for buying steps not done;
+// own prices only of the editable options. The migration's own merges (ozone into ice) stay valid.
+function checklistV1Valid(data){
+ if(!checklistObject(data)||data.v!==1||Object.keys(data).some(k=>!['v','done','mode','includeBp','over','custom'].includes(k)))return false;
+ if(data.mode!==undefined&&!['profit','fast'].includes(data.mode)||data.includeBp!==undefined&&typeof data.includeBp!=='boolean')return false;
+ const done=data.done??{},over=data.over??{},custom=data.custom??{};
+ if(![done,over,custom].every(checklistObject))return false;
+ const ids=Object.keys(done),prefix=CHECKLIST_V1_STEPS.slice(0,ids.length);
+ if(!prefix.every(id=>Object.hasOwn(done,id)&&checklistStepValue(id,done[id],CHECKLIST_V1_BUY)))return false;
+ if(!Object.entries(over).every(([id,v])=>CHECKLIST_V1_BUY.includes(id)&&!Object.hasOwn(done,id)&&CHECKLIST_OPTIONS.includes(v)))return false;
+ const prices=entry=>checklistObject(entry)&&Object.entries(entry).every(([k,v])=>CHECKLIST_EDITABLE.includes(k)&&checklistIsk(v));
+ return Object.entries(custom).every(([id,v])=>id==='bp'?checklistIsk(v):CHECKLIST_V1_BUY.includes(id)&&prices(v))&&
+  Object.keys(custom.ozone??{}).every(k=>!Object.hasOwn(custom.ice??{},k)||checklistIsk(custom.ice[k]+custom.ozone[k]));
+}
 // Whitelist writer of one plan: confirm, copied, editing and draft can never reach storage.
 function serializeChecklist(state){
  const {done,mode,includeBp,over,custom}=state;

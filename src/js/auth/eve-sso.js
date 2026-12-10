@@ -53,7 +53,7 @@
   // Backup validators reuse each module's reader; resolved lazily (those modules load after this one).
   const validators=Accounts.validatorsFrom({
     readProductionPlan:raw=>readProductionPlan(raw),readProductionResult:raw=>readProductionResult(raw),
-    readChecklistPlan:raw=>readChecklistPlan(raw),readJobsBatch:raw=>readJobsBatch(raw),
+    readChecklistPlan:raw=>readChecklistPlan(raw),checklistV1Valid:plan=>checklistV1Valid(plan),readJobsBatch:raw=>readJobsBatch(raw),
     productionPlanText:(chars,repeat)=>productionPlanText(chars,repeat),readProductionRepeat:raw=>readProductionRepeat(raw),
     miningPlanExact:raw=>MineUI.planExact(raw),
     nullMarkets:NULL_MARKETS
@@ -394,7 +394,10 @@
     if(!confirm(tx('sso.accounts.importConfirm')))return;
     stFreeze();
     const r=await accounts.importBackup(text);
-    if(r.status==='ok'){clearDrafts();location.reload();}else{stThaw();invalid();}
+    if(r.status==='ok'){clearDrafts();location.reload();return;}
+    stThaw();
+    // REVISION-2-1 P1: other tabs could not be told to freeze (storage full): the file is valid and can be used again.
+    if(r.status==='signal-failed'){openProfile();status(tx('sso.accounts.storageFull'));}else invalid();
   });
   $e('eveClearCache').addEventListener('click',async()=>{await accounts.clearCache();esiClearCache();status(tx('sso.accounts.cacheCleared'));});
   $e('eveClearAll').addEventListener('click',async()=>{

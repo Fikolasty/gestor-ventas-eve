@@ -100,11 +100,9 @@ const MineUI=(()=>{
     target.acc=Math.max(1,Math.min(1000,target.acc));
     target.hrs=Math.max(.5,Math.min(24,target.hrs));
     target.att=['base','remap','remap3','remap5'].includes(target.att)?target.att:'base';
-    // A value the normalisation replaces was discarded too. The implant under level III and the cost ship follow
-    // other fields (the app itself saves them that way), so only their own range is checked.
-    for(const key of ['lv','shipClass','tier','mat','unloadSec','daysAfter','acc','hrs','att'])if(own(values,key)&&target[key]!==values[key])exact=false;
-    if(own(values,'imp')&&![0,4,5].includes(values.imp))exact=false;
-    if(own(values,'costShip')&&!SHIPS.includes(values.costShip))exact=false;
+    // A value the normalisation replaces was discarded too, also the implant under level III and a cost ship of the
+    // other class (REVISION-2-1 P1: the interface never saves either combination).
+    for(const key of ['lv','imp','shipClass','costShip','tier','mat','unloadSec','daysAfter','acc','hrs','att'])if(own(values,key)&&target[key]!==values[key])exact=false;
     return exact;
   }
   const MINING_DEFAULTS=JSON.stringify(S);
