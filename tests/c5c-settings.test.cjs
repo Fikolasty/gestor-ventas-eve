@@ -21,10 +21,10 @@ test('C.5b.2a removes duplicate visible headings and uses the EVE skillbook icon
  assert.match(shell,/class="c5c-skillbook-icon" src="https:\/\/images\.evetech\.net\/types\/3426\/icon\?size=64"/);
  assert.match(shell,/legend class="c5c-visually-hidden"/);
  assert.equal((shell.match(/legend class="c5c-visually-hidden"/g)||[]).length,2);
- assert.equal(ui['settings.pilotHeading'].es,'HABILIDADES');
- assert.equal(ui['settings.pilotHeading'].en,'SKILLS');
- assert.equal(ui['settings.groupTaxes'].es,'IMPUESTOS');
- assert.equal(ui['settings.groupTaxes'].en,'TAXES');
+ assert.equal(ui['settings.pilotHeading'].es,'Habilidades');
+ assert.equal(ui['settings.pilotHeading'].en,'Skills');
+ assert.equal(ui['settings.groupTaxes'].es,'Impuestos');
+ assert.equal(ui['settings.groupTaxes'].en,'Taxes');
 });
 test('Taxes preserves Broker and standings groups and the six original input IDs',()=>{
  const shell=read('src','shell.html'),style=read('src','styles','80-product-ux.css');
@@ -46,9 +46,9 @@ test('C.5b.2a keeps complete bilingual copy for the grouped tax controls',()=>{
   assert.equal(typeof ui[key]?.es,'string',key+' needs Spanish copy');
   assert.equal(typeof ui[key]?.en,'string',key+' needs English copy');
  }
- const htmlFallbacks=['HABILIDADES','Niveles de personaje que influyen en las tasas de mercado y el rendimiento de reproceso.',
-  'Controles de habilidades','ESI sincroniza las habilidades compatibles; el procesamiento de mineral o hielo se ajusta manualmente. Puedes simular otros niveles.',
-  'Valores de impuestos y comisiones','Tasas efectivas aplicadas a cada ruta de venta.',
+ const htmlFallbacks=['Habilidades','Niveles de personaje que influyen en las tasas de mercado y el rendimiento de reproceso.',
+  'Controles de Habilidades','ESI sincroniza las habilidades compatibles; el procesamiento de mineral o hielo se ajusta manualmente. Puedes simular otros niveles.',
+  'Impuestos y Comisiones','Tasas efectivas aplicadas a cada ruta de venta.',
   'Accounting actualiza Sales Tax; Broker Relations y los standings ajustan el Broker de Jita. Puedes introducir las tasas que muestra EVE.'];
  for(const text of htmlFallbacks)assert.equal(typeof en[text],'string',text+' needs an English fallback');
 });

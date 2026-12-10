@@ -55,7 +55,7 @@ function slots(fields,cls){const w=el('div','slots'+(cls?' '+cls:''));
 const syncExtras=()=>{$('pRepro').hidden=S.flip||!S.items.some(o=>resolveOre(o.name));$('pExtra').hidden=!S.items.length;}; // Contratos se oculta en Jita sin courier // reproceso solo en HY-RWO
 function paintContracts(P){
   const sec=$('pCtr');sec.hidden=!S.items.length;
-  $('ctrTitle').textContent=S.lang==='en'?(C.disc.on&&!S.flip?'CONTRACTS AND DISCORD':'CONTRACTS'):(C.disc.on&&!S.flip?'CONTRATOS Y DISCORD':'CONTRATOS');sec.classList.toggle('no-discord',!C.disc.on||S.flip);
+  $('ctrTitle').textContent=S.lang==='en'?(C.disc.on&&!S.flip?'Contracts and Discord':'Contracts'):(C.disc.on&&!S.flip?'Contratos y Discord':'Contratos');sec.classList.toggle('no-discord',!C.disc.on||S.flip);
   const cs=packCouriers(P),dr=P.rows.filter(r=>r.best==='disc');lastCs=cs;
   const nC=(P.toBB.length?1:0)+cs.length+(dr.length?1:0),shipR=cs.reduce((a,k)=>a+k.reward,0);
   {const sm=$('ctrSum');sm.textContent=S.lang==='en'?(nC?nC+(nC>1?' contracts':' contract'):'No contracts'):(nC?nC+(nC>1?' contratos':' contrato'):'Sin contratos');if(cs.length)sm.append(el('span','sm-hide neg',' · envío −'+fmt(shipR)));}

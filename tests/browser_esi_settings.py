@@ -137,7 +137,7 @@ class ESISettingsTests(unittest.TestCase):
   self.boot();p=self.page
   p.locator('#eveIdentityButton').click();p.locator('#eveProfile').click()
   button=p.locator('#eveSync');status=p.locator('#eveLoginStatus')
-  self.assertEqual(p.locator('[data-access="structures"] h4').inner_text(),'Nombres de estructuras')
+  self.assertEqual(p.locator('[data-access="structures"] h4').inner_text(),'Nombres de Estructuras')
   self.assertFalse(status.is_visible())
   self.assertTrue(button.evaluate('e=>{e.click();return e.disabled&&document.querySelector("#eveLoginStatus").textContent.includes("Consultando")}'))
   p.wait_for_function('()=>!document.querySelector("#eveSync").disabled')

@@ -1,7 +1,7 @@
 {
   "jita.partialTitle": {
-    "es": "Tu compra en Jita · parcial",
-    "en": "Your Jita purchase · partial"
+    "es": "Compra Parcial",
+    "en": "Partial Purchase"
   },
   "jita.partialPurchase": {
     "es": "Compra parcial",
@@ -32,8 +32,8 @@
     "en": "Some Jita quotes could not be loaded. Received prices are retained; try again."
   },
   "verdict.pastedEstimate": {
-    "es": "Estimación con valores pegados",
-    "en": "Estimate from pasted values"
+    "es": "Estimación Pegada",
+    "en": "Pasted Estimate"
   },
   "verdict.pastedEstimateNote": {
     "es": "Faltan cotizaciones de Jita; este resultado no compara precios actuales de mercado.",
@@ -80,12 +80,12 @@
     "en": "Batch: 1 Item"
   },
   "distribution.sale": {
-    "es": "Venta del plan",
-    "en": "Plan sales"
+    "es": "Venta del Plan",
+    "en": "Plan Sales"
   },
   "distribution.destinations": {
-    "es": "Destinos de venta",
-    "en": "Sales destinations"
+    "es": "Destinos de Venta",
+    "en": "Sales Destinations"
   },
   "distribution.help": {
     "es": "Sobre esta estimación",
@@ -132,8 +132,8 @@
     "en": "Broker and SCC"
   },
   "picker.distributionDestinations": {
-    "es": "Distribución y destinos",
-    "en": "Distribution & destinations"
+    "es": "Distribución y Destinos",
+    "en": "Distribution & Destinations"
   },
   "picker.fastAlternative": {
     "es": "ALTERNATIVA MÁS RÁPIDA",
@@ -340,12 +340,12 @@
     "en": "No. In a courier contract, collateral is security returned when the job is completed; the full collateral is not deducted as a fee. The carrier may base its fee on collateral and cargo volume. Market Moves+ deducts the estimated freight fee from proceeds, not the collateral."
   },
   "verdict.recommendedRoute": {
-    "es": "Ruta recomendada",
-    "en": "Recommended route"
+    "es": "Ruta Recomendada",
+    "en": "Recommended Route"
   },
   "verdict.selectedRoute": {
-    "es": "Ruta elegida",
-    "en": "Selected route"
+    "es": "Ruta Elegida",
+    "en": "Selected Route"
   },
   "verdict.estimateSale": {
     "es": "Estimación según cotizaciones y ajustes; una orden puede tardar en venderse.",
@@ -356,12 +356,12 @@
     "en": "Estimated profit after purchase and costs; orders may not fill."
   },
   "verdict.inspectBreakdown": {
-    "es": "Ver distribución de ingresos y destinos",
-    "en": "See proceeds and destinations breakdown"
+    "es": "Ver Distribución",
+    "en": "View Breakdown"
   },
   "verdict.showSteps": {
-    "es": "Ver pasos para vender",
-    "en": "View selling steps"
+    "es": "Pasos para Vender",
+    "en": "Selling Steps"
   },
   "verdict.stepsDescription": {
     "es": "Contratos, destinos y precios por item",
@@ -372,8 +372,8 @@
     "en": "Select any step to see its details"
   },
   "verdict.planNetTotal": {
-    "es": "Neto total del plan",
-    "en": "Total plan net"
+    "es": "Neto Total",
+    "en": "Total Net"
   },
   "freight.noCost": {
     "es": "0 ISK · sin courier",
@@ -412,16 +412,16 @@
     "en": "PLAN"
   },
   "picker.chooseTitle": {
-    "es": "ELIGE TU PLAN",
-    "en": "CHOOSE YOUR PLAN"
+    "es": "Elige tu Plan",
+    "en": "Choose Your Plan"
   },
   "picker.chooseSubtitle": {
     "es": "COMPARA LAS RUTAS Y DESCUBRE CUÁNTO RECIBIRÍAS",
     "en": "COMPARE ROUTES AND SEE WHAT YOU'D RECEIVE"
   },
   "picker.availablePlans": {
-    "es": "Planes disponibles",
-    "en": "Available plans"
+    "es": "Planes Disponibles",
+    "en": "Available Plans"
   },
   "picker.yourResult": {
     "es": "Tu resultado",
@@ -464,8 +464,8 @@
     "en": "WHERE IT'S SOLD"
   },
   "picker.moneyOrigin": {
-    "es": "DE DÓNDE SALE TU ISK",
-    "en": "WHERE YOUR ISK COMES FROM"
+    "es": "Origen del ISK",
+    "en": "ISK Source"
   },
   "picker.multipleRoutes": {
     "es": "{count} rutas; ver distribución",
@@ -488,12 +488,12 @@
     "en": "Least ISK"
   },
   "picker.sortFast": {
-    "es": "Más rápidos",
+    "es": "Más Rápidos",
     "en": "Fastest"
   },
   "picker.sortNoShip": {
-    "es": "Sin envío primero",
-    "en": "No shipping first"
+    "es": "Sin Envío Primero",
+    "en": "No Shipping First"
   },
   "picker.sortName": {
     "es": "Nombre A–Z",
@@ -532,8 +532,8 @@
     "en": "Same"
   },
   "picker.recommended": {
-    "es": "MÁS ISK",
-    "en": "MOST ISK"
+    "es": "Más ISK",
+    "en": "Most ISK"
   },
   "picker.yes": {
     "es": "Sí",
@@ -580,8 +580,8 @@
     "en": "~1 day"
   },
   "picker.selected": {
-    "es": "Plan seleccionado",
-    "en": "Selected plan"
+    "es": "Plan Seleccionado",
+    "en": "Selected Plan"
   },
   "picker.showAlternatives": {
     "es": "Ver otras rutas",
@@ -628,11 +628,11 @@
     "en": "Fast"
   },
   "picker.noShipping": {
-    "es": "Sin envío",
-    "en": "No shipping"
+    "es": "Sin Envío",
+    "en": "No Shipping"
   },
   "picker.reprocessing": {
-    "es": "Con reproceso",
+    "es": "Con Reproceso",
     "en": "Reprocessing"
   },
   "picker.bestDesc": {
@@ -720,8 +720,8 @@
     "en": "Sort registered items"
   },
   "ledger.selectedRoute": {
-    "es": "Ruta elegida",
-    "en": "Selected route"
+    "es": "Ruta Elegida",
+    "en": "Selected Route"
   },
   "ledger.openItem": {
     "es": "Ver detalles de {item}",
@@ -744,8 +744,8 @@
     "en": "Route"
   },
   "ledger.netSort": {
-    "es": "Neto del lote",
-    "en": "Lot net proceeds"
+    "es": "Neto del Lote",
+    "en": "Lot Net Proceeds"
   },
   "ledger.unitPrice": {
     "es": "PRECIO POR UNIDAD · ISK",
@@ -756,8 +756,8 @@
     "en": "Unit price"
   },
   "ledger.netSales": {
-    "es": "NETO DEL LOTE",
-    "en": "LOT NET PROCEEDS"
+    "es": "Neto del Lote",
+    "en": "Lot Net Proceeds"
   },
   "ledger.netUnit": {
     "es": "Neto estimado · ISK/u",
@@ -804,8 +804,8 @@
     "en": "Remove {item} from the lot"
   },
   "ledger.prices": {
-    "es": "Precios por ruta",
-    "en": "Prices by route"
+    "es": "Precios por Ruta",
+    "en": "Prices by Route"
   },
   "ledger.priceContextTitle": {
     "es": "Cómo leer estos importes",
@@ -828,12 +828,12 @@
     "en": "Route price · ISK/u"
   },
   "ledger.calculation": {
-    "es": "Referencia y deducciones",
-    "en": "Reference and deductions"
+    "es": "Referencia y Deducciones",
+    "en": "Reference and Deductions"
   },
   "ledger.mineralsTitle": {
-    "es": "Productos del reprocesamiento",
-    "en": "Reprocessing outputs"
+    "es": "Productos del Reproceso",
+    "en": "Reprocessing Outputs"
   },
   "ledger.mineralsNote": {
     "es": "Cantidades resultantes y precios estimados por unidad para cada destino; los valores de nullsec no son órdenes verificadas en ESI.",
@@ -900,8 +900,8 @@
     "en": "Your price · {market}"
   },
   "ledger.manualResetShort": {
-    "es": "Usar automático",
-    "en": "Use automatic"
+    "es": "Usar Automático",
+    "en": "Use Automatic"
   },
   "ledger.volumeUnit": {
     "es": "Volumen/u",
@@ -936,8 +936,8 @@
     "en": "Adjustment (%)"
   },
   "ledger.yourPlan": {
-    "es": "Tu plan",
-    "en": "Your plan"
+    "es": "Tu Plan",
+    "en": "Your Plan"
   },
   "ledger.copyListingUnit": {
     "es": "Copiar precio a publicar para {route}: {price}",
@@ -1024,16 +1024,16 @@
     "en": "Automatic price"
   },
   "ledger.compare": {
-    "es": "Comparar rutas",
-    "en": "Compare routes"
+    "es": "Comparar Rutas",
+    "en": "Compare Routes"
   },
   "ledger.adjust": {
     "es": "Ajustes del Item",
-    "en": "Item settings"
+    "en": "Item Settings"
   },
   "ledger.guide": {
-    "es": "Cómo venderlo",
-    "en": "How to sell"
+    "es": "Cómo Venderlo",
+    "en": "How to Sell"
   },
   "ledger.guideUnitQuantity": {
     "es": " por unidad · {count} unidades · total ",
@@ -1068,32 +1068,32 @@
     "en": ". The difference does not exceed your threshold for waiting to sell."
   },
   "picker.noticeHeading": {
-    "es": "AVISOS DEL PLAN",
-    "en": "PLAN NOTICES"
+    "es": "Avisos del Plan",
+    "en": "Plan Notices"
   },
   "picker.nextBest": {
-    "es": "OTRA FORMA DE VENDER",
-    "en": "ANOTHER WAY TO SELL"
+    "es": "Otra Alternativa",
+    "en": "Another Option"
   },
   "picker.why": {
-    "es": "VER DIFERENCIAS DE ISK",
-    "en": "SEE ISK DIFFERENCES"
+    "es": "Diferencias de ISK",
+    "en": "ISK Differences"
   },
   "picker.gap": {
     "es": "Menos que la mejor opción",
     "en": "Less than the best alternative"
   },
   "picker.gain": {
-    "es": "ISK EXTRA",
-    "en": "EXTRA ISK"
+    "es": "ISK Extra",
+    "en": "Extra ISK"
   },
   "picker.advantage": {
-    "es": "RENDIMIENTO ADICIONAL",
-    "en": "ADDITIONAL RETURN"
+    "es": "Rendimiento Adicional",
+    "en": "Additional Return"
   },
   "picker.higherNet": {
-    "es": "RUTA QUE DA MÁS ISK",
-    "en": "ROUTE THAT PAYS MORE"
+    "es": "Más ISK",
+    "en": "More ISK"
   },
   "picker.insufficient": {
     "es": "No hay suficientes cotizaciones para comparar estas rutas.",
@@ -1104,24 +1104,24 @@
     "en": "Speed breaks ties only when net proceeds are effectively equal."
   },
   "verdict.netSales": {
-    "es": "VENTAS NETAS DESPUÉS DE TASAS",
-    "en": "NET SALES AFTER FEES"
+    "es": "Ventas Netas",
+    "en": "Net Sales"
   },
   "verdict.freight": {
-    "es": "COSTE DE ENVÍO",
-    "en": "SHIPPING COST"
+    "es": "Coste de Envío",
+    "en": "Shipping Cost"
   },
   "verdict.investment": {
-    "es": "INVERSIÓN DE COMPRA",
-    "en": "PURCHASE INVESTMENT"
+    "es": "Inversión de Compra",
+    "en": "Purchase Investment"
   },
   "verdict.planTitle": {
-    "es": "LA RUTA MÁS RENTABLE",
-    "en": "MOST PROFITABLE ROUTE"
+    "es": "Ruta Más Rentable",
+    "en": "Most Profitable Route"
   },
   "verdict.selectedTitle": {
-    "es": "TU RUTA DE VENTA",
-    "en": "YOUR SELLING ROUTE"
+    "es": "Ruta de Venta",
+    "en": "Selling Route"
   },
   "verdict.planSubtitle": {
     "es": "MÁXIMO INGRESO NETO ESTIMADO",
@@ -1136,8 +1136,8 @@
     "en": "Waiting for Jita quotes."
   },
   "verdict.accounting": {
-    "es": "DESGLOSE DEL PLAN",
-    "en": "PLAN ACCOUNTING"
+    "es": "Desglose del Plan",
+    "en": "Plan Accounting"
   },
   "module.sales": {
     "es": "Ventas",
@@ -1160,20 +1160,20 @@
     "en": "User Guide"
   },
   "guide.gettingStarted": {
-    "es": "Primeros pasos",
-    "en": "Getting started"
+    "es": "Primeros Pasos",
+    "en": "Getting Started"
   },
   "guide.routes": {
-    "es": "Rutas de venta",
-    "en": "Selling routes"
+    "es": "Rutas de Venta",
+    "en": "Selling Routes"
   },
   "guide.glossary": {
     "es": "Glosario",
     "en": "Glossary"
   },
   "guide.privacy": {
-    "es": "Privacidad y acceso a EVE",
-    "en": "Privacy and EVE access"
+    "es": "Privacidad y Acceso",
+    "en": "Privacy and Access"
   },
   "units.isk": {
     "es": "ISK",
@@ -1192,8 +1192,8 @@
     "en": "Greater capacity: "
   },
   "mining.mostProfitable": {
-    "es": "★ Más rentable",
-    "en": "★ Most profitable"
+    "es": "★ Más Rentable",
+    "en": "★ Most Profitable"
   },
   "mining.resultOne": {
     "es": "Resultado para 1 cuenta",
@@ -1293,7 +1293,7 @@
   },
   "freight.heading": {
     "es": "Detalle por Item",
-    "en": "Item detail"
+    "en": "Item Detail"
   },
   "freight.subtitle": {
     "es": "Importes por unidad tras tasas y otros gastos. El total descuenta el envío.",
@@ -1304,20 +1304,20 @@
     "en": "Information about freight and collateral"
   },
   "freight.itemColumn": {
-    "es": "ITEM",
-    "en": "ITEM"
+    "es": "Item",
+    "en": "Item"
   },
   "freight.beforeColumn": {
-    "es": "ANTES DEL ENVÍO",
-    "en": "BEFORE SHIPPING"
+    "es": "Antes del Envío",
+    "en": "Before Shipping"
   },
   "freight.freightColumn": {
-    "es": "ENVÍO",
-    "en": "SHIPPING"
+    "es": "Envío",
+    "en": "Shipping"
   },
   "freight.finalColumn": {
-    "es": "TOTAL FINAL",
-    "en": "FINAL TOTAL"
+    "es": "Total Final",
+    "en": "Final Total"
   },
   "freight.contractOne": {
     "es": "1 contrato",
@@ -1364,12 +1364,12 @@
     "en": "You keep = net sale after fees and processing − allocated actual freight. A sell order does not guarantee an immediate buyer."
   },
   "freight.more": {
-    "es": "Ver cálculo por unidad",
-    "en": "See per-unit calculation"
+    "es": "Cálculo por Unidad",
+    "en": "Per-Unit Calculation"
   },
   "compress.settingsTitle": {
-    "es": "Compresión de hielo",
-    "en": "Ice compression"
+    "es": "Compresión de Hielo",
+    "en": "Ice Compression"
   },
   "compress.settingsHelp": {
     "es": "Esta ruta requiere compresión real disponible en origen. La cotización del hielo comprimido procede de ESI y no se supone igual al precio original.",
@@ -1412,16 +1412,16 @@
     "en": "Immediate compressed ice buy order in Jita"
   },
   "compress.stepTitle": {
-    "es": "Comprimir hielo antes del envío",
-    "en": "Compress ice before shipping"
+    "es": "Comprimir Hielo",
+    "en": "Compress Ice"
   },
   "compress.stepBody": {
     "es": "Convierte cada unidad original en una unidad de hielo comprimido. Confirma acceso al servicio y su coste en Ajustes antes de crear el contrato.",
     "en": "Turn each original unit into one compressed ice unit. Confirm access and cost in Settings before creating the courier contract."
   },
   "compress.arrivalTitle": {
-    "es": "Al llegar: vender hielo comprimido",
-    "en": "On arrival: sell compressed ice"
+    "es": "Vender Hielo Comprimido",
+    "en": "Sell Compressed Ice"
   },
   "compress.arrivalBody": {
     "es": "Vende el producto comprimido, no el hielo original; verifica liquidez y precio al ejecutar.",
@@ -1492,8 +1492,8 @@
     "en": "Adjust skills, taxes and markets. Changes are saved in this browser."
   },
   "settings.languageHeading": {
-    "es": "IDIOMA",
-    "en": "LANGUAGE"
+    "es": "Idioma",
+    "en": "Language"
   },
   "sales.modeSelectAria": {
     "es": "Seleccionar operación de ventas",
@@ -1524,8 +1524,8 @@
     "en": "{amount} less"
   },
   "picker.simpleView": {
-    "es": "Ver esta alternativa",
-    "en": "See this alternative"
+    "es": "Ver Alternativa",
+    "en": "See Alternative"
   },
   "picker.simpleShip": {
     "es": "Primero hay que enviar los items. El transporte también toma tiempo.",
@@ -1576,12 +1576,12 @@
     "en": "Last resort: create a WTS offer if standard routes do not work for you. Another player must accept the price."
   },
   "extras.postDiscord": {
-    "es": "PUBLICAR EN DISCORD",
-    "en": "POST ON DISCORD"
+    "es": "Publicar en Discord",
+    "en": "Post on Discord"
   },
   "extras.askingPrice": {
-    "es": "PRECIO DE OFERTA ESTIMADO",
-    "en": "ESTIMATED ASKING PRICE"
+    "es": "Precio de Oferta",
+    "en": "Asking Price"
   },
   "extras.selectedOffer": {
     "es": "Tu plan incluye {count} items para vender a jugadores. Debes encontrar comprador; no es ingreso confirmado.",
@@ -1612,8 +1612,8 @@
     "en": "Create an Item Exchange addressed to the buyer at {location} for {price}. If unsold after ~{days} days, reconsider your best route."
   },
   "extras.messagePreview": {
-    "es": "Ver mensaje preparado para Discord",
-    "en": "Preview the Discord message"
+    "es": "Ver Mensaje",
+    "en": "Preview Message"
   },
   "sales.copyItems": {
     "es": "Copiar {count} items",
@@ -1628,8 +1628,8 @@
     "en": "Search items…"
   },
   "mining.guideEyebrow": {
-    "es": "GUÍA INTERACTIVA · MINERÍA EN NULLSEC",
-    "en": "INTERACTIVE GUIDE · NULLSEC MINING"
+    "es": "Guía de Minería",
+    "en": "Mining Guide"
   },
   "mining.guideTitle": {
     "es": "De tu primera barge a tu primera Omega",
@@ -1640,20 +1640,20 @@
     "en": "Start with your ship, compare your numbers and see when you could afford Omega. Income is not guaranteed."
   },
   "mining.guideOne": {
-    "es": "Tu primera nave",
-    "en": "Your first ship"
+    "es": "Tu Primera Nave",
+    "en": "Your First Ship"
   },
   "mining.guideOneText": {
     "es": "Compara skills, fitting, producción y viajes.",
     "en": "Compare skills, fittings, production and trips."
   },
   "mining.guideOneAction": {
-    "es": "Comparar naves",
-    "en": "Compare ships"
+    "es": "Comparar Naves",
+    "en": "Compare Ships"
   },
   "mining.guideTwo": {
-    "es": "Tu primera Omega",
-    "en": "Your first Omega"
+    "es": "Tu Primera Omega",
+    "en": "Your First Omega"
   },
   "mining.guideTwoText": {
     "es": "Calcula horas, cuentas, PLEX y entrenamiento.",
@@ -1664,23 +1664,23 @@
     "en": "Omega plan"
   },
   "mining.guideThree": {
-    "es": "Tu siguiente mejora",
-    "en": "Your next upgrade"
+    "es": "Tu Siguiente Mejora",
+    "en": "Your Next Upgrade"
   },
   "mining.guideThreeText": {
     "es": "Compara el potencial de naves avanzadas.",
     "en": "Compare the potential of advanced ships."
   },
   "mining.guideThreeAction": {
-    "es": "Ver naves avanzadas",
-    "en": "Explore advanced ships"
+    "es": "Naves Avanzadas",
+    "en": "Explore Ships"
   },
   "mining.grossWarning": {
     "es": "Los ISK/h mostrados no siempre descuentan impuestos, refinería o transporte: son estimaciones de producción, no necesariamente ganancia final.",
     "en": "ISK/h may not include selling tax, reprocessing fees or shipping: it estimates production value, not necessarily final profit."
   },
   "market.pickerLabel": {
-    "es": "Seleccionar mercado",
+    "es": "Seleccionar Mercado",
     "en": "Select Market"
   },
   "market.auto": {
@@ -1716,8 +1716,8 @@
     "en": "Estimated yield based on skills, structure, rig and implant"
   },
   "refinery.miningSummary": {
-    "es": "Tu refinería",
-    "en": "Your refinery"
+    "es": "Tu Refinería",
+    "en": "Your Refinery"
   },
   "refinery.miningFee": {
     "es": "Tarifa: {percent}%",
@@ -1792,32 +1792,32 @@
     "en": "Freight & Refining"
   },
   "settings.groupTaxes": {
-    "es": "IMPUESTOS",
-    "en": "TAXES"
+    "es": "Impuestos",
+    "en": "Taxes"
   },
   "settings.groupTaxesHelp": {
     "es": "Tasas efectivas de venta y Broker para las rutas configuradas.",
     "en": "Effective Sales Tax and Broker fees for your configured selling routes."
   },
   "settings.groupPrices": {
-    "es": "Modificación de precios",
-    "en": "Price adjustments"
+    "es": "Modificación de Precios",
+    "en": "Price Adjustments"
   },
   "settings.groupPricesHelp": {
     "es": "Márgenes, órdenes, hielo, Buyback y ventas directas. Las tarifas de tu personaje se configuran en su pestaña.",
     "en": "Margins, orders, ice, Buyback and direct sales. Configure pilot fees in the Pilot tab."
   },
   "settings.pilotHeading": {
-    "es": "HABILIDADES",
-    "en": "SKILLS"
+    "es": "Habilidades",
+    "en": "Skills"
   },
   "settings.pilotDescription": {
     "es": "Niveles de personaje que influyen en las tasas de mercado y el rendimiento de reproceso.",
     "en": "Pilot skill levels that affect market fees and reprocessing yield."
   },
   "settings.skillsTitle": {
-    "es": "Controles de habilidades",
-    "en": "Skill level controls"
+    "es": "Controles de Habilidades",
+    "en": "Skill Level Controls"
   },
   "settings.skillsSubtitle": {
     "es": "ESI sincroniza habilidades y niveles por material. Puedes simular otros niveles manualmente.",
@@ -1828,8 +1828,8 @@
     "en": "Accounting and Broker Relations affect market fees. Reprocessing skills improve material yield."
   },
   "settings.taxesTitle": {
-    "es": "Valores de impuestos y comisiones",
-    "en": "Tax and fee values"
+    "es": "Impuestos y Comisiones",
+    "en": "Taxes and Fees"
   },
   "settings.taxesSubtitle": {
     "es": "Tasas efectivas aplicadas a cada ruta de venta.",
@@ -1904,8 +1904,8 @@
     "en": "Requires monitoring the order."
   },
   "picker.analysis": {
-    "es": "Análisis del plan",
-    "en": "Plan analysis"
+    "es": "Análisis del Plan",
+    "en": "Plan Analysis"
   },
   "picker.advantages": {
     "es": "Ventajas",
@@ -2000,16 +2000,16 @@
     "en": "Other plans"
   },
   "picker.guideHow": {
-    "es": "Cómo funciona",
-    "en": "How it works"
+    "es": "Cómo Funciona",
+    "en": "How It Works"
   },
   "picker.guideCompare": {
-    "es": "Qué ganas o sacrificas",
-    "en": "What you gain or give up"
+    "es": "Ganas y Sacrificas",
+    "en": "Gains and Trade-offs"
   },
   "picker.guideShipping": {
-    "es": "Efecto del envío",
-    "en": "Shipping impact"
+    "es": "Efecto del Envío",
+    "en": "Shipping Impact"
   },
   "picker.comparisonBasis": {
     "es": "Diferencias frente a {plan} · Impuestos y envío incluidos",
@@ -2132,8 +2132,8 @@
     "en": "Per-Item amount pages"
   },
   "freight.unitHint": {
-    "es": "Ver detalle por unidad",
-    "en": "View per-unit detail"
+    "es": "Detalle por Unidad",
+    "en": "Per-Unit Detail"
   },
   "freight.lotBefore": {
     "es": "Antes del envío",
@@ -2148,8 +2148,8 @@
     "en": "Batch total after shipping"
   },
   "freight.lotEquation": {
-    "es": "Totales del lote",
-    "en": "Batch totals"
+    "es": "Totales del Lote",
+    "en": "Batch Totals"
   },
   "freight.copyFinal": {
     "es": "Copiar importe final: {amount}",
@@ -2184,12 +2184,12 @@
     "en": "No shipping"
   },
   "appraisal.heading": {
-    "es": "TASACIÓN",
-    "en": "APPRAISAL"
+    "es": "Tasación",
+    "en": "Appraisal"
   },
   "appraisal.partialHeading": {
-    "es": "TASACIÓN PARCIAL",
-    "en": "PARTIAL APPRAISAL"
+    "es": "Tasación Parcial",
+    "en": "Partial Appraisal"
   },
   "appraisal.market": {
     "es": "Precios de",
@@ -2296,8 +2296,8 @@
     "en": "Copied"
   },
   "ledger.refresh": {
-    "es": "Actualizar precios",
-    "en": "Refresh prices"
+    "es": "Actualizar Precios",
+    "en": "Refresh Prices"
   },
   "ledger.referenceSale": {
     "es": "Venta en Jita",
@@ -2364,12 +2364,12 @@
     "en": "Copy amount: {amount}"
   },
   "sso.syncSettings": {
-    "es": "Actualizar perfil",
-    "en": "Refresh profile"
+    "es": "Actualizar Perfil",
+    "en": "Update Profile"
   },
   "sso.authorizeSettings": {
-    "es": "Autorizar acceso",
-    "en": "Authorize access"
+    "es": "Autorizar Acceso",
+    "en": "Authorize Access"
   },
   "sso.syncingSettings": {
     "es": "Consultando habilidades, standings e implantes autorizados…",
@@ -2680,8 +2680,8 @@
     "en": "Suggested location for the sale contract."
   },
   "settings.pricing.group0.title": {
-    "es": "Ajustes de cotización",
-    "en": "Quote adjustments"
+    "es": "Ajustes de Cotización",
+    "en": "Quote Adjustments"
   },
   "settings.pricing.group0.subtitle": {
     "es": "Jita y {market}",
@@ -2692,8 +2692,8 @@
     "en": "Variation applied to reference prices before comparing routes."
   },
   "settings.pricing.group1.title": {
-    "es": "Órdenes de venta",
-    "en": "Sell orders"
+    "es": "Órdenes de Venta",
+    "en": "Sell Orders"
   },
   "settings.pricing.group1.subtitle": {
     "es": "Precio, rapidez y seguimiento",
@@ -2728,7 +2728,7 @@
     "en": "Ice rules and the refined-value reduction affect different concepts."
   },
   "settings.pricing.group4.title": {
-    "es": "Buyback de la alianza",
+    "es": "Buyback de Alianza",
     "en": "Alliance Buyback"
   },
   "settings.pricing.group4.subtitle": {
@@ -2740,8 +2740,8 @@
     "en": "The fee and exceptions determine payment; the other fields prepare the contract."
   },
   "settings.pricing.group5.title": {
-    "es": "Venta a jugador",
-    "en": "Player sale"
+    "es": "Venta a Jugador",
+    "en": "Player Sale"
   },
   "settings.pricing.group5.subtitle": {
     "es": "Precio de referencia para comparar",
@@ -2800,24 +2800,24 @@
     "en": "CONCORD tax in your trading structure."
   },
   "settings.general.home": {
-    "es": "Mercado principal",
+    "es": "Mercado Principal",
     "en": "Home Market"
   },
   "settings.general.active": {
-    "es": "Mercado activo",
+    "es": "Mercado Activo",
     "en": "Active Market"
   },
   "settings.general.modeTitle": {
-    "es": "Selección automática o manual",
-    "en": "Automatic or manual selection"
+    "es": "Automático o Manual",
+    "en": "Automatic or Manual"
   },
   "settings.general.modeHelp": {
     "es": "El modo automático utiliza la alianza del piloto conectado. Puedes elegir otro mercado manualmente. Envío y refinería se configuran por separado.",
     "en": "Automatic mode uses the connected pilot’s alliance. You can choose another market manually. Freight and refinery settings are configured separately."
   },
   "settings.general.priceTitle": {
-    "es": "Referencia de precios",
-    "en": "Price reference"
+    "es": "Referencia de Precios",
+    "en": "Price Reference"
   },
   "settings.general.priceHelp": {
     "es": "Los precios de {market} son estimaciones según tus Ajustes y referencias de Jita, no órdenes locales de ESI. Cambiar de sistema adapta las rutas y etiquetas.",
@@ -2844,20 +2844,20 @@
     "en": "No"
   },
   "jita.title": {
-    "es": "TU COMPRA EN JITA",
-    "en": "YOUR JITA PURCHASE"
+    "es": "Compra en Jita",
+    "en": "Jita Purchase"
   },
   "jita.personal": {
-    "es": "Uso personal",
-    "en": "Personal use"
+    "es": "Uso Personal",
+    "en": "Personal Use"
   },
   "jita.buyAt": {
     "es": "Compras al:",
     "en": "Buy at:"
   },
   "jita.options": {
-    "es": "Opciones de compra",
-    "en": "Purchase options"
+    "es": "Opciones de Compra",
+    "en": "Purchase Options"
   },
   "jita.buySwitch": {
     "es": "Comprar a Sell; desactivar para Buy",
@@ -3004,24 +3004,24 @@
     "en": "Reading acquisition costs"
   },
   "jita.itemPrices": {
-    "es": "Precios de compra",
-    "en": "Purchase prices"
+    "es": "Precios de Compra",
+    "en": "Purchase Prices"
   },
   "jita.itemCompare": {
-    "es": "Comparar compras",
-    "en": "Compare purchases"
+    "es": "Comparar Compras",
+    "en": "Compare Purchases"
   },
   "jita.itemGuide": {
-    "es": "Cómo comprarlo",
-    "en": "How to buy"
+    "es": "Cómo Comprarlo",
+    "en": "How to Buy"
   },
   "jita.resaleNoCourier": {
     "es": "Sin courier incluido; el destino de reventa sigue siendo {market}.",
     "en": "No courier included; resale is still intended for {market}."
   },
   "jita.itemListingPrices": {
-    "es": "Precios y listado",
-    "en": "Prices and listing"
+    "es": "Precios y Listado",
+    "en": "Prices and Listing"
   },
   "jita.listAt": {
     "es": "Listar en {market} · por unidad",
@@ -3980,16 +3980,16 @@
     "en": "Profile"
   },
   "sso.characterOptions": {
-    "es": "Opciones del personaje",
-    "en": "Character options"
+    "es": "Opciones del Personaje",
+    "en": "Character Options"
   },
   "sso.openInventory": {
-    "es": "Abrir inventario en Producción",
-    "en": "Open inventory in Production"
+    "es": "Abrir Inventario",
+    "en": "Open Inventory"
   },
   "sso.access.title": {
     "es": "Conexión con EVE",
-    "en": "EVE connection"
+    "en": "EVE Connection"
   },
   "sso.access.intro": {
     "es": "Consulta qué datos de tu personaje compartes y para qué se usan.",
@@ -4004,24 +4004,24 @@
     "en": "Active levels for taxes, fees and reprocessing. Production lets you apply your industry skills."
   },
   "sso.access.standings": {
-    "es": "Relaciones del personaje",
-    "en": "Character standings"
+    "es": "Relaciones",
+    "en": "Standings"
   },
   "sso.access.standingsHelp": {
     "es": "Tu relación con Caldari State y Caldari Navy ajusta la comisión de órdenes en Jita.",
     "en": "Your standings with Caldari State and Caldari Navy adjust Jita order fees."
   },
   "sso.access.implants": {
-    "es": "Implante activo",
-    "en": "Active implant"
+    "es": "Implante Activo",
+    "en": "Active Implant"
   },
   "sso.access.implantsHelp": {
     "es": "El implante de reproceso de tu clon activo ajusta el rendimiento estimado.",
     "en": "The reprocessing implant in your active clone adjusts the estimated yield."
   },
   "sso.access.assets": {
-    "es": "Inventario personal",
-    "en": "Personal inventory"
+    "es": "Inventario Personal",
+    "en": "Personal Inventory"
   },
   "sso.access.assetsHelp": {
     "es": "Materiales por ubicación para revisar e importar Disponible en Producción. Solo se consultan cuando lo pides.",
@@ -4088,8 +4088,8 @@
     "en": "material selected · you can edit it afterwards."
   },
   "sso.access.structures": {
-    "es": "Nombres de estructuras",
-    "en": "Structure names"
+    "es": "Nombres de Estructuras",
+    "en": "Structure Names"
   },
   "sso.access.structuresHelp": {
     "es": "Identifica las estructuras y sistemas de tu inventario cuando tienes acceso en EVE.",
@@ -4116,10 +4116,10 @@
     "es": "Fittings & Inversión",
     "en": "Fittings & Investment"
   },
-  "lunar.fittingsTitle": {"es":"FITTINGS &","en":"FITTINGS &"},
-  "lunar.fittingsAccent": {"es":"INVERSIÓN","en":"INVESTMENT"},
-  "lunar.label6": {"es": "¿CÓMO MINAR EN", "en": "HOW TO MINE IN"},
-  "lunar.titleSecond": {"es": "NULLSEC?", "en": "NULLSEC?"},
+  "lunar.fittingsTitle": {"es":"Fittings &","en":"Fittings &"},
+  "lunar.fittingsAccent": {"es":"Inversión","en":"Investment"},
+  "lunar.label6": {"es": "¿Cómo Minar en", "en": "How to Mine in"},
+  "lunar.titleSecond": {"es": "Nullsec?", "en": "Nullsec?"},
   "lunar.label7": {"es": "Prepara tu Operación", "en": "Prepare Your Operation"},
   "lunar.label8": {
     "es": "Camino a la Luna",
@@ -4150,16 +4150,16 @@
     "en": "Travel"
   },
   "lunar.label15": {
-    "es": "Sistema y horario",
-    "en": "System and time"
+    "es": "Sistema y Horario",
+    "en": "System and Time"
   },
   "lunar.label16": {
-    "es": "Portal o bridge",
-    "en": "Portal or bridge"
+    "es": "Portal o Bridge",
+    "en": "Portal or Bridge"
   },
   "lunar.label17": {
-    "es": "Confirmación de fractura",
-    "en": "Fracture confirmation"
+    "es": "Confirmación de Fractura",
+    "en": "Fracture Confirmation"
   },
   "lunar.operationIntro": {"es": "En nullsec, la operación empieza antes de salir de la estación. Elige qué vas a minar, revisa el fitting y decide cómo vas a mover la carga. Si minas solo, planea dónde descargar y cuánto te tomará volver al belt. Si vas con varias cuentas o con tu corp, coordina el traslado y confirma qué nave dará boost y compresión en el sitio. Más abajo verás cómo prepararte para una luna de alianza, qué equipo usar para evitar el residuo en una R64 y cómo regresar a HY-RWO para cotizar el reproceso.", "en": "In nullsec, the operation starts before you undock. Choose what to mine, check your fitting, and plan how to move the haul. If you mine solo, decide where to unload and how long it will take to return to the belt. If you fly with multiple accounts or with your corp, coordinate travel and confirm which ship will provide boosts and on-site compression. Below, you will learn how to prepare for an alliance moon, which equipment avoids residue on an R64, and how to return to HY-RWO for a reprocessing quote."},
   "lunar.paragraph0": {
@@ -4200,16 +4200,16 @@
     "en": "Select the fit text to copy it."
   },
   "lunar.scenarioTitle": {
-    "es": "ESTIMA TU",
-    "en": "ESTIMATE YOUR"
+    "es": "Estima tu",
+    "en": "Estimate Your"
   },
   "lunar.scenarioAccent": {
-    "es": "RENDIMIENTO",
-    "en": "YIELD"
+    "es": "Rendimiento",
+    "en": "Yield"
   },
   "lunar.scenarioRead": {"es": "Entiende tu Escenario", "en": "Understand Your Scenario"},
   "lunar.scenarioReadFirst": {"es": "En las flotas de Nullsec es habitual viajar por jump o bridge. En la luna, la Rorqual da boost y comprime el mineral en el sitio. Si eliges ese apoyo, el tiempo muerto por descarga queda en cero.", "en": "Nullsec fleets often travel by jump or bridge. At the moon, the Rorqual boosts the fleet and compresses ore on grid. With that support selected, unloading downtime is zero."},
-  "lunar.noUnloadWithCompression": {"es":"Compresión en el sitio","en":"On-grid compression"},
+  "lunar.noUnloadWithCompression": {"es":"Compresión en Sitio","en":"On-Grid Compression"},
   "lunar.scenarioReadSecond": {"es": "Si minas por tu cuenta y necesitas descargar, cuenta la ida, la descarga y el regreso a la roca. El resultado estima cuánto recoges durante una hora de minería. El viaje de la flota, el reproceso y el impuesto lunar se consideran aparte.", "en": "If you mine solo and need to unload, include the trip out, unloading, and the return to the rock. The result estimates what you collect in an hour of mining. Fleet travel, reprocessing, and moon tax are accounted for separately."},
   "lunar.scenarioConfigure": {"es": "Elige las condiciones que quieres probar. Jita Buy es el precio por unidad al vender al instante. Jita Sell es el precio por unidad de las órdenes de venta. El resultado se actualiza con cada cambio.", "en": "Choose the conditions you want to try. Jita Buy is the unit price when selling immediately. Jita Sell is the unit price of sell orders. The result updates with each change."},
   "lunar.scenarioBoostHelp": {"es": "Bonificaciones al Máximo", "en": "Maximum Boosts"},
@@ -4361,12 +4361,12 @@
     "en": "No boost"
   },
   "lunar.compareTitle": {
-    "es": "COMPARAR",
-    "en": "COMPARE"
+    "es": "Comparar",
+    "en": "Compare"
   },
   "lunar.compareAccent": {
-    "es": "NAVES",
-    "en": "SHIPS"
+    "es": "Naves",
+    "en": "Ships"
   },
   "lunar.comparisonTools": {
     "es": "Herramientas de Minería",
@@ -4395,7 +4395,7 @@
   "lunar.trainingExport": {"es":"Plan Completo para EVE","en":"Full EVE Plan"},
   "lunar.trainingBooks": {"es":"Coste de los Libros","en":"Skillbook Cost"},
   "lunar.trainingTarget": {"es":"Objetivo del Escenario","en":"Scenario Goal"},
-  "lunar.trainingPriority": {"es":"Orden recomendado","en":"Recommended Order"},
+  "lunar.trainingPriority": {"es":"Orden Recomendado","en":"Recommended Order"},
   "lunar.trainingStage1": {"es":"Desbloquea tu Barcaza","en":"Unlock Your Barge"},
   "lunar.trainingStage1Intro": {"es":"Entrena lo necesario para empezar a minar en barcaza.","en":"Train the prerequisites to mine in a barge."},
   "lunar.trainingStage2": {"es":"Mejora la Extracción","en":"Improve Your Yield"},
@@ -4428,7 +4428,7 @@
   "lunar.maxUpgrades": {"es":"Coste de Mejoras Avanzadas","en":"Advanced Upgrade Cost"},
   "lunar.maxMaterial": {"es":"Material","en":"Material"},
   "lunar.maxBoost": {"es":"Boost","en":"Boost"},
-  "lunar.fleetBaseline": {"es":"Sin apoyo","en":"Without support"},
+  "lunar.fleetBaseline": {"es":"Sin Apoyo","en":"Without Support"},
   "lunar.fleetCompare": {"es":"Detalle del Apoyo","en":"Fleet Support Details"},
   "lunar.chooseMaterial": {"es": "Escoge Material", "en": "Choose Material"},
   "lunar.jitaPrice": {"es": "Precio", "en": "Price"},

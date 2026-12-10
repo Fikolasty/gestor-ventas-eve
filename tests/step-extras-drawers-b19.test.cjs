@@ -32,7 +32,7 @@ test('B.19 displays the selected net without changing the original financial eng
     en:'Select any step to see its details'
   });
   assert.deepEqual(translations['verdict.planNetTotal'],{
-    es:'Neto total del plan',en:'Total plan net'
+    es:'Neto Total',en:'Total Net'
   });
 });
 

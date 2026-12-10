@@ -206,7 +206,7 @@ class ThemeBrowserTests(unittest.TestCase):
         self.assertIn("New pilot? Get", self.page.locator(".hero-referral").inner_text())
         self.assertIn("1,000,000 FREE SP", self.page.locator(".hero-referral").inner_text())
         self.assertIn("one million free Skill Points", self.page.locator(".hero-referral").get_attribute("aria-label"))
-        self.assertIn("Getting started", self.page.locator("#help .modern-tabs").text_content())
+        self.assertIn("Getting Started", self.page.locator("#help .modern-tabs").text_content())
         self.assertIn("Home Market", self.page.locator("#settings").text_content())
         self.page.evaluate("setLang('es')")
         self.page.wait_for_function(
@@ -215,7 +215,7 @@ class ThemeBrowserTests(unittest.TestCase):
         self.assertIn("¿Nuevo piloto? Consigue", self.page.locator(".hero-referral").inner_text())
         self.assertIn("1,000,000 SP GRATIS", self.page.locator(".hero-referral").inner_text())
         self.assertIn("un millón de Skill Points gratis", self.page.locator(".hero-referral").get_attribute("aria-label"))
-        self.assertIn("Primeros pasos", self.page.locator("#help .modern-tabs").inner_text())
+        self.assertIn("Primeros Pasos", self.page.locator("#help .modern-tabs").inner_text())
 
     def test_canonical_finance_strings_switch_languages(self):
         self.page.evaluate("setLang('en')")
@@ -224,9 +224,9 @@ class ThemeBrowserTests(unittest.TestCase):
             tx('picker.shipping'),tx('mining.mostProfitable')
         ]""")
         self.assertIn('HIGHEST ESTIMATED NET',en[0])
-        self.assertEqual(en[1],'NET SALES AFTER FEES')
+        self.assertEqual(en[1],'Net Sales')
         self.assertEqual(en[2],'SHIPPING')
-        self.assertEqual(en[3],'★ Most profitable')
+        self.assertEqual(en[3],'★ Most Profitable')
         self.assertEqual(self.page.evaluate("modeName('auto')"),'Recommended plan')
         self.assertTrue(self.page.evaluate("modeName('fN')").endswith(' order'))
         self.page.evaluate("setLang('es')")
@@ -235,9 +235,9 @@ class ThemeBrowserTests(unittest.TestCase):
             tx('picker.shipping'),tx('mining.mostProfitable')
         ]""")
         self.assertIn('MÁXIMO NETO',es[0])
-        self.assertEqual(es[1],'VENTAS NETAS DESPUÉS DE TASAS')
+        self.assertEqual(es[1],'Ventas Netas')
         self.assertEqual(es[2],'ENVÍO')
-        self.assertEqual(es[3],'★ Más rentable')
+        self.assertEqual(es[3],'★ Más Rentable')
         self.assertEqual(self.page.evaluate("modeName('auto')"),'Plan recomendado')
         self.assertTrue(self.page.evaluate("modeName('fN')").startswith('Orden '))
 
@@ -1254,7 +1254,7 @@ class ThemeBrowserTests(unittest.TestCase):
                 expect(self.page.locator('#vRouteCaption')).to_have_text('Ruta recomendada')
                 expect(self.page.locator('#vEstimate')).to_be_hidden()
                 self.assertIn('una orden puede tardar',self.page.locator('#vEstimateHelp').text_content())
-                expect(self.page.locator('#bDeep .step-toggle-copy strong')).to_have_text('Ver pasos para vender')
+                expect(self.page.locator('#bDeep .step-toggle-copy strong')).to_have_text('Pasos para Vender')
             else:
                 expect(self.page.locator('#vRouteCaption')).to_have_text('Recommended route')
                 expect(self.page.locator('#vEstimate')).to_be_hidden()

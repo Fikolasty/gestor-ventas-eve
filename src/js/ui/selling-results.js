@@ -471,7 +471,7 @@ function paintVerdict(P){
     if(!gs.length)groupTable.append(el('div','pl-nomatch',query?'No hay items con ese nombre en esta recomendación.':'No hay items.'));
     if(gs.length>lim){const hid=gs.slice(lim),sum=hid.reduce((a,r)=>a+r.g[k]-r.prod,0);
       const b=el('button','pl-moreb','Ver '+(hid.length===1?'el item restante':'los '+hid.length+' items restantes')+' · '+fmt(sum)+' ▾');b.type='button';b.dataset.more=id;b.dataset.n='99999';groupTable.append(b);}
-    else if(lim>5&&gs.length>5){const b=el('button','pl-moreb','Mostrar menos ▴');b.type='button';b.dataset.more=id;b.dataset.n='5';groupTable.append(b);}
+    else if(lim>5&&gs.length>5){const b=el('button','pl-moreb','Mostrar Menos ▴');b.type='button';b.dataset.more=id;b.dataset.n='5';groupTable.append(b);}
     if(!oldTable)(section.querySelector('.stp-main')||section).append(groupTable);
   }
   // Cierre sobre la pestaña actual: una interacción no recalcula ni repinta el resto del análisis.
