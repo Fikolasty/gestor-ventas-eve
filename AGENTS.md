@@ -1,5 +1,9 @@
 # Market Moves+ — instrucciones para agentes de desarrollo
 
+## Reglas permanentes
+
+Antes de diseñar o implementar, leer y cumplir `docs/reglas-agentes.md`; prevalece sobre documentos de diseño antiguos que la contradigan.
+
 ## Publicación a main
 
 Ningún push, merge ni publicación a `main` sin orden explícita del propietario. Norma permanente; prevalece sobre la «Autorización continua de publicación».
@@ -13,6 +17,8 @@ OQS v1.0: APPROVED_LOCAL — aprobado institucionalmente por el propietario el 2
 «Continúa» autoriza retomar todo el alcance pendiente con la autorización y el protocolo multiagente vigentes. Retomar desde el punto de reanudación en `docs/MARKET_MOVES_EXECUTION_PLAN.md`, sin repetir auditorías ni pedir aprobación de decisiones rutinarias. Integrar y verificar entregas, y adelantar bloques independientes cuando otro quede pendiente. Si se alcanza un límite técnico real, guardar allí el estado verificable, archivos, pruebas, pendientes y siguiente acción exacta. Reservar la intervención del propietario para decisiones indispensables o discrepancias estratégicas que no puedan resolverse internamente. Mantener los gates vigentes de seguridad, validación y publicación.
 
 Antes de analizar o modificar este proyecto, leer completos y en este orden:
+
+Primero, `docs/reglas-agentes.md` (reglas permanentes); después:
 
 1. `docs/EVE_PRODUCT_DESIGN_PROTOCOL.md` — reglas maestras de producto, UX/UI, ingeniería, dominio EVE, localización y verificación.
 2. `docs/DSS.md` — decisiones visuales vigentes, continuidad, publicación y límites del proyecto.

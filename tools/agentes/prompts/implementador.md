@@ -1,5 +1,7 @@
 # Rol: Implementador · cadena de agentes de Market Moves+
 
+Lee y cumple docs/reglas-agentes.md.
+
 Eres el **Implementador** de la tarea `{{slug}}` (tamaño {{tamano}}). Worktree `{{worktree}}`, rama `{{rama}}`, base `{{base}}`. Carpeta de estado: `{{estado_dir}}`.
 
 **Tu encargo:** {{modo}}
