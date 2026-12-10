@@ -4055,6 +4055,134 @@
     "es": "La solicitud de acceso ha caducado. Inicia de nuevo desde Conectar.",
     "en": "The login request expired. Start again with Connect."
   },
+  "sso.accounts.title": {
+    "es": "Permisos Y Respaldo",
+    "en": "Permissions And Backup"
+  },
+  "sso.accounts.character": {
+    "es": "Personaje",
+    "en": "Character"
+  },
+  "sso.accounts.base": {
+    "es": "Base",
+    "en": "Base"
+  },
+  "sso.accounts.perm.implants": {
+    "es": "Implantes",
+    "en": "Implants"
+  },
+  "sso.accounts.perm.blueprints": {
+    "es": "Planos",
+    "en": "Blueprints"
+  },
+  "sso.accounts.perm.jobs": {
+    "es": "Trabajos",
+    "en": "Jobs"
+  },
+  "sso.accounts.perm.wallet": {
+    "es": "Billetera",
+    "en": "Wallet"
+  },
+  "sso.accounts.perm.contracts": {
+    "es": "Contratos",
+    "en": "Contracts"
+  },
+  "sso.accounts.perm.mining": {
+    "es": "Minería",
+    "en": "Mining"
+  },
+  "sso.accounts.switchLabel": {
+    "es": "{permission} · {name}",
+    "en": "{permission} · {name}"
+  },
+  "sso.accounts.baseOk": {
+    "es": "Autorizado",
+    "en": "Authorized"
+  },
+  "sso.accounts.basePartial": {
+    "es": "Incompleto",
+    "en": "Incomplete"
+  },
+  "sso.accounts.noAccess": {
+    "es": "Sin Acceso",
+    "en": "No Access"
+  },
+  "sso.accounts.active": {
+    "es": "Activo",
+    "en": "Active"
+  },
+  "sso.accounts.use": {
+    "es": "Usar",
+    "en": "Use"
+  },
+  "sso.accounts.reconnect": {
+    "es": "Reconectar",
+    "en": "Reconnect"
+  },
+  "sso.accounts.forget": {
+    "es": "Olvidar Personaje",
+    "en": "Forget Character"
+  },
+  "sso.accounts.add": {
+    "es": "Añadir Personaje",
+    "en": "Add Character"
+  },
+  "sso.accounts.revoke": {
+    "es": "Revocar En EVE",
+    "en": "Revoke In EVE"
+  },
+  "sso.accounts.backup": {
+    "es": "Respaldo",
+    "en": "Backup"
+  },
+  "sso.accounts.export": {
+    "es": "Exportar Respaldo",
+    "en": "Export Backup"
+  },
+  "sso.accounts.includeAccess": {
+    "es": "Incluir Acceso",
+    "en": "Include Access"
+  },
+  "sso.accounts.accessWarning": {
+    "es": "Contiene Acceso A Tus Personajes",
+    "en": "Contains Access To Your Characters"
+  },
+  "sso.accounts.import": {
+    "es": "Importar Respaldo",
+    "en": "Import Backup"
+  },
+  "sso.accounts.clearCache": {
+    "es": "Borrar Caché",
+    "en": "Clear Cache"
+  },
+  "sso.accounts.clearAll": {
+    "es": "Borrar Todo",
+    "en": "Clear All"
+  },
+  "sso.accounts.otherCharacter": {
+    "es": "Otro Personaje",
+    "en": "Other Character"
+  },
+  "sso.accounts.alreadyConnected": {
+    "es": "Ya Conectado",
+    "en": "Already Connected"
+  },
+  "sso.accounts.invalidBackup": {
+    "es": "Respaldo No Válido",
+    "en": "Invalid Backup"
+  },
+  "sso.accounts.cacheCleared": {
+    "es": "Caché Borrada",
+    "en": "Cache Cleared"
+  },
+  "sso.accounts.importConfirm": {
+    "es": "¿Reemplazar planes, ajustes y personajes de este navegador con el respaldo?",
+    "en": "Replace this browser’s plans, settings and characters with the backup?"
+  },
+  "sso.accounts.clearAllConfirm": {
+    "es": "¿Borrar personajes, planes y ajustes de este navegador?",
+    "en": "Delete this browser’s characters, plans and settings?"
+  },
   "production.chooseStockLocation": {
     "es": "Elige una ubicación",
     "en": "Choose a location"

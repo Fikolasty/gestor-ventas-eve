@@ -1,0 +1,247 @@
+// ESI-ACC-001 (B5 persistence + B6 ESI/SSO): character records, cross-tab lock and versioned backup.
+// Pure: storage, locks, clock, fetch, JWT signature check and module readers are injected. No DOM.
+// Three stores with distinct keys: records with refresh tokens (sensitive), the ESI cache, and the
+// existing plan/setting keys (whitelist below). Access tokens never reach storage.
+const Accounts=(()=>{
+  const KEY='mm.eve.accounts.v1',CACHE_KEY='mm.esi.cache.v1',LEGACY_KEY='mm.eve.session.v1',LOCK='mm.eve.accounts';
+  // The Plan Omega library exists only in the local candidate build (D5) and is not part of the published backup.
+  const PLAN_KEYS=Object.freeze(['mm.production.plan.v1','mm.production.result.v1','mm.production.checklist.v1',
+    'mm.production.jobs.v1','marketMoves.miningPlan.v1']);
+  const SETTING_KEYS=Object.freeze(['gestorVentas.ajustes.v1','mm.nullMarket.v1','marketmoves.skillbooks.v1']);
+  const TOKEN_URL='https://login.eveonline.com/v2/oauth/token';
+  const ISSUERS=['https://login.eveonline.com','https://login.eveonline.com/','login.eveonline.com'];
+  const MAX_BACKUP=5*1024*1024,MAX_VALUE=1024*1024,MAX_CHARS=50;
+  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+  const onlyKeys=(o,allowed)=>Object.keys(o).every(k=>allowed.includes(k));
+  const charId=v=>Number.isSafeInteger(v)&&v>0;
+  const parse=raw=>{try{return JSON.parse(raw);}catch(e){return undefined;}};
+  const b64json=part=>{
+    const text=part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'=');
+    return JSON.parse(typeof atob==='function'?atob(text):Buffer.from(text,'base64').toString('binary'));
+  };
+  function decodeJwt(token){
+    try{const parts=String(token).split('.');if(parts.length!==3)return null;return {header:b64json(parts[0]),payload:b64json(parts[1])};}
+    catch(e){return null;}
+  }
+  const scopesOf=payload=>Array.isArray(payload?.scp)?payload.scp.filter(s=>typeof s==='string')
+    :typeof payload?.scp==='string'?payload.scp.split(/\s+/).filter(Boolean):[];
+  function claimsOk(payload,id,client,now){
+    const aud=Array.isArray(payload?.aud)?payload.aud:[payload?.aud];
+    return payload?.sub==='CHARACTER:EVE:'+id&&aud.includes(client)&&aud.includes('EVE Online')&&
+      ISSUERS.includes(payload.iss)&&Number.isFinite(payload.exp)&&payload.exp*1000>now;
+  }
+
+  // Backup validators per key, built from the reader each module already uses. A reader that only falls
+  // back to defaults is guarded by the same version/shape gate it applies before reading.
+  function validatorsFrom(r){
+    const safe=fn=>raw=>{try{return fn(raw)===true;}catch(e){return false;}};
+    return Object.freeze({
+      'mm.production.plan.v1':safe(raw=>{const p=parse(raw);
+        return object(p)&&(p.v===1&&Array.isArray(p.split)||p.v===2&&Array.isArray(p.chars))&&Array.isArray(r.readProductionPlan(raw));}),
+      'mm.production.result.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.v===1&&object(r.readProductionResult(raw));}),
+      'mm.production.checklist.v1':safe(raw=>{const p=parse(raw);
+        return object(p)&&p.v===1&&onlyKeys(p,['v','plans'])&&object(p.plans)&&Object.entries(p.plans).every(([fuel,plan])=>
+          /^[1-9]\d{0,9}$/.test(fuel)&&object(plan)&&(plan.v===1||plan.v===2)&&object(r.readChecklistPlan(plan)));}),
+      'mm.production.jobs.v1':safe(raw=>{const o=r.readJobsBatch(raw);return !!o&&!o.unreadable&&o.batch!=null;}),
+      // Same gate as restoreMiningPlan() in mining.js, which then reads field by field.
+      'marketMoves.miningPlan.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.version===1&&object(p.values);}),
+      'gestorVentas.ajustes.v1':safe(raw=>{const p=parse(raw);
+        return object(p)&&p.v===1&&onlyKeys(p,['v','f','ui'])&&object(p.f)&&
+          (p.ui===undefined||object(p.ui)&&Object.values(p.ui).every(v=>typeof v==='boolean'))&&
+          Object.entries(p.f).every(([id,v])=>/^[A-Za-z][\w-]{0,63}$/.test(id)&&
+            (typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&v.length<=100000));}),
+      'marketmoves.skillbooks.v1':safe(raw=>{const p=parse(raw);return object(p)&&Object.values(p).every(v=>typeof v==='boolean');}),
+      // Plain text, not JSON: 'auto' or a known market key.
+      'mm.nullMarket.v1':safe(raw=>raw==='auto'||own(r.nullMarkets||{},raw))
+    });
+  }
+
+  function create({storage,locks=null,now=()=>Date.now(),fetch,client,base=[],catalog=[],verifyJwt=null,validators={},timeoutMs=15000}){
+    const empty=()=>({version:1,client,active:null,chars:{}});
+    const validChar=(c,id)=>object(c)&&c.id===id&&typeof c.name==='string'&&c.name.length>=1&&
+      (c.refresh===null||typeof c.refresh==='string'&&c.refresh.length>=1)&&Array.isArray(c.scopes)&&
+      c.scopes.every(s=>typeof s==='string')&&Number.isSafeInteger(c.gen)&&typeof c.verified==='boolean';
+    function read(){
+      let raw;try{raw=storage.getItem(KEY);}catch(e){return empty();}
+      const d=raw==null?null:parse(raw);
+      if(!object(d)||d.version!==1||d.client!==client||!object(d.chars))return empty();
+      const chars={};
+      for(const [k,c] of Object.entries(d.chars)){const id=Number(k);if(charId(id)&&validChar(c,id))chars[id]={...c,scopes:[...c.scopes]};}
+      return {version:1,client,active:charId(d.active)&&chars[d.active]?d.active:null,chars};
+    }
+    const write=doc=>storage.setItem(KEY,JSON.stringify(doc));
+    // One lock for every write of the records: refresh (with its POST), login, remove, forget, use, clear and import.
+    let chain=Promise.resolve();
+    function withLock(fn){
+      if(locks&&typeof locks.request==='function')return locks.request(LOCK,{mode:'exclusive'},()=>fn());
+      const run=chain.then(()=>fn());chain=run.catch(()=>{});return run;
+    }
+    const ordered=list=>{const set=new Set(list);return [...catalog.filter(s=>set.has(s)),...[...set].filter(s=>!catalog.includes(s))];};
+    function scopesFor(id,{add=[],remove=[]}={}){
+      const c=id==null?null:read().chars[id];
+      return ordered([...base,...(c?.scopes||[]),...add]).filter(s=>!remove.includes(s)||base.includes(s));
+    }
+    async function post(refresh){
+      const ctrl=typeof AbortController==='function'?new AbortController():null,timer=ctrl?setTimeout(()=>ctrl.abort(),timeoutMs):0;
+      try{
+        return await fetch(TOKEN_URL,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+          body:new URLSearchParams({grant_type:'refresh_token',refresh_token:refresh,client_id:client}),cache:'no-store',...(ctrl?{signal:ctrl.signal}:{})});
+      }finally{clearTimeout(timer);}
+    }
+    // Mark Sin Acceso only if the record is still the one this POST used.
+    function lose(id,gen,used){
+      const d=read(),cur=d.chars[id];
+      if(cur&&cur.gen===gen&&cur.refresh===used){cur.refresh=null;write(d);}
+    }
+    async function refreshLocked(id,memo){
+      const c=read().chars[id];
+      if(!c||c.refresh==null)return {status:'no-access'};
+      // Another tab rotated the refresh and this tab's access token is still valid: nothing to do.
+      if(memo.refresh&&memo.gen===c.gen&&c.refresh!==memo.refresh&&memo.expires>now())
+        return {status:'current',refresh:c.refresh,scopes:[...c.scopes],gen:c.gen};
+      let used=c.refresh;
+      for(let attempt=0;attempt<2;attempt++){
+        const resp=await post(used);
+        if(resp.status===400||resp.status===401){
+          const cur=read().chars[id];
+          if(!cur||cur.gen!==c.gen)return {status:'stale'};
+          // Without locks another tab may have rotated it meanwhile: use the stored one once.
+          if(attempt===0&&cur.refresh!=null&&cur.refresh!==used){used=cur.refresh;continue;}
+          lose(id,c.gen,used);return {status:'lost',httpStatus:resp.status};
+        }
+        if(!resp.ok){const error=Error('EVE token refresh HTTP '+resp.status);error.httpStatus=resp.status;throw error;}
+        const tokens=await resp.json(),token=tokens?.access_token,jwt=decodeJwt(token);
+        if(!jwt||!claimsOk(jwt.payload,id,client,now())){lose(id,c.gen,used);return {status:'invalid'};}
+        if(!c.verified){
+          let signed=false;try{signed=!!verifyJwt&&!!await verifyJwt(token,{signature:true});}catch(e){signed=false;}
+          if(!signed){lose(id,c.gen,used);return {status:'invalid'};}
+        }
+        const d=read(),cur=d.chars[id];
+        if(!cur||cur.gen!==c.gen||cur.refresh!==used)return {status:'stale'};
+        cur.refresh=typeof tokens.refresh_token==='string'&&tokens.refresh_token?tokens.refresh_token:used;
+        cur.scopes=scopesOf(jwt.payload);cur.verified=true;write(d);
+        return {status:'ok',id,name:cur.name,token,scopes:[...cur.scopes],refresh:cur.refresh,gen:cur.gen,
+          expires:now()+(Number(tokens.expires_in)||1200)*1000-30000};
+      }
+      return {status:'lost'};
+    }
+    const refresh=(id,memo={})=>withLock(()=>refreshLocked(id,memo||{}));
+    // Login rules (C2): a consent aimed at one character never writes another; an existing record
+    // is only replaced when the new grant keeps every scope it had (or it had no access left).
+    const login=(identity,intent={})=>withLock(()=>{
+      const d=read(),id=identity.id,want=intent?.char??null,c=d.chars[id];
+      if(!charId(id))return {status:'invalid'};
+      if(want!=null&&want!==id)return {status:'other'};
+      if(want==null&&c&&c.refresh!=null&&!c.scopes.every(s=>identity.scopes.includes(s)))return {status:'already'};
+      if(!c&&Object.keys(d.chars).length>=MAX_CHARS)return {status:'full'};
+      d.chars[id]={id,name:String(identity.name).slice(0,64),refresh:typeof identity.refresh==='string'&&identity.refresh?identity.refresh:null,
+        scopes:[...identity.scopes],gen:(c?.gen||0)+1,verified:true,addedAt:c?.addedAt??now()};
+      if(d.active==null)d.active=id;
+      write(d);return {status:'ok',doc:d,char:{...d.chars[id]}};
+    });
+    const removePermission=(id,scope)=>withLock(()=>{
+      const d=read(),c=d.chars[id];if(!c)return null;
+      c.refresh=null;c.gen++;c.scopes=c.scopes.filter(s=>s!==scope);write(d);
+      return ordered([...base,...c.scopes]);
+    });
+    function dropCache(id){
+      let raw;try{raw=storage.getItem(CACHE_KEY);}catch(e){return;}
+      const cache=raw==null?null:parse(raw);
+      if(object(cache)&&object(cache.chars)&&own(cache.chars,String(id))){delete cache.chars[id];storage.setItem(CACHE_KEY,JSON.stringify(cache));}
+    }
+    const forget=id=>withLock(()=>{
+      const d=read();if(!d.chars[id])return {status:'missing',doc:d,wasActive:false};
+      const wasActive=d.active===id;delete d.chars[id];
+      if(wasActive)d.active=Number(Object.keys(d.chars)[0])||null;
+      write(d);dropCache(id);return {status:'ok',doc:d,wasActive};
+    });
+    const use=id=>withLock(()=>{const d=read();if(!d.chars[id])return {status:'missing',doc:d};d.active=id;write(d);return {status:'ok',doc:d};});
+    const clearCache=()=>withLock(()=>{storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));return {status:'ok'};});
+    const clearAll=()=>withLock(()=>{
+      for(const k of [...PLAN_KEYS,...SETTING_KEYS,KEY,CACHE_KEY,LEGACY_KEY])storage.removeItem(k);
+      return {status:'ok'};
+    });
+    function migrate(){
+      let raw;try{raw=storage.getItem(LEGACY_KEY);}catch(e){return Promise.resolve({status:'none'});}
+      if(raw==null)return Promise.resolve({status:'none'});
+      return withLock(()=>{
+        const v=parse(storage.getItem(LEGACY_KEY)),d=read();
+        let status='dropped';
+        if(!Object.keys(d.chars).length&&object(v)&&v.client===client&&typeof v.refresh==='string'&&v.refresh&&
+          charId(v.id)&&typeof v.name==='string'&&v.name){
+          d.chars[v.id]={id:v.id,name:v.name.slice(0,64),refresh:v.refresh,scopes:[],gen:1,verified:true,addedAt:now()};
+          d.active=v.id;write(d);status='migrated';
+        }
+        storage.removeItem(LEGACY_KEY);return {status};
+      });
+    }
+    function exportBackup({includeAccess=false}={}){
+      const pick=keys=>{const out={};for(const k of keys){let v=null;try{v=storage.getItem(k);}catch(e){}if(typeof v==='string')out[k]=v;}return out;};
+      const out={version:1,app:'market-moves',exportedAt:new Date(now()).toISOString(),plans:pick(PLAN_KEYS),settings:pick(SETTING_KEYS)};
+      if(includeAccess===true){
+        const d=read();
+        out.accounts={client,active:d.active,chars:Object.values(d.chars).map(c=>({id:c.id,name:c.name,refresh:c.refresh,scopes:[...c.scopes]}))};
+      }
+      return out;
+    }
+    function validateBackup(text){
+      const no=reason=>({status:'invalid',reason});
+      if(typeof text!=='string'||text.length>MAX_BACKUP)return no('size');
+      const b=parse(text);
+      if(!object(b)||!onlyKeys(b,['version','app','exportedAt','plans','settings','accounts']))return no('shape');
+      if(b.version!==1||b.app!=='market-moves')return no('version');
+      if(typeof b.exportedAt!=='string'||b.exportedAt.length>64||!Number.isFinite(Date.parse(b.exportedAt)))return no('date');
+      for(const [group,keys] of [['plans',PLAN_KEYS],['settings',SETTING_KEYS]]){
+        if(!object(b[group]))return no(group);
+        for(const [k,v] of Object.entries(b[group])){
+          if(!keys.includes(k)||typeof v!=='string'||v.length>MAX_VALUE||typeof validators[k]!=='function'||!validators[k](v))return no(k);
+        }
+      }
+      if(own(b,'accounts')){
+        const a=b.accounts;
+        if(!object(a)||!onlyKeys(a,['client','active','chars'])||a.client!==client||!Array.isArray(a.chars)||a.chars.length>MAX_CHARS)return no('accounts');
+        const ids=new Set();
+        for(const c of a.chars){
+          if(!object(c)||!onlyKeys(c,['id','name','refresh','scopes'])||!charId(c.id)||ids.has(c.id))return no('char');
+          if(typeof c.name!=='string'||c.name.length<1||c.name.length>64)return no('name');
+          if(!(c.refresh===null||typeof c.refresh==='string'&&c.refresh.length>=1&&c.refresh.length<=1024))return no('refresh');
+          if(!Array.isArray(c.scopes)||new Set(c.scopes).size!==c.scopes.length||!c.scopes.every(s=>catalog.includes(s)))return no('scopes');
+          ids.add(c.id);
+        }
+        if(!(a.active===null||ids.has(a.active)))return no('active');
+      }
+      return {status:'ok',data:b};
+    }
+    // Import = restore (C5): plan/setting keys are replaced (absent ones removed), records replaced only when
+    // the backup carries them, cache emptied. Any failed write restores the in-memory snapshot of every key.
+    function importBackup(text){
+      const checked=validateBackup(text);
+      if(checked.status!=='ok')return Promise.resolve(checked);
+      const b=checked.data;
+      return withLock(()=>{
+        const keys=[...PLAN_KEYS,...SETTING_KEYS,KEY,CACHE_KEY],snapshot=new Map();
+        try{for(const k of keys)snapshot.set(k,storage.getItem(k));}catch(e){return {status:'write-failed'};}
+        try{
+          for(const [group,list] of [['plans',PLAN_KEYS],['settings',SETTING_KEYS]])
+            for(const k of list){if(own(b[group],k))storage.setItem(k,b[group][k]);else storage.removeItem(k);}
+          if(b.accounts){
+            const before=read(),d=empty();d.active=b.accounts.active;
+            for(const c of b.accounts.chars)d.chars[c.id]={id:c.id,name:c.name,refresh:c.refresh,scopes:[...c.scopes],
+              gen:(before.chars[c.id]?.gen||0)+1,verified:false,addedAt:now()};
+            write(d);
+          }
+          storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));
+          return {status:'ok'};
+        }catch(e){
+          for(const [k,v] of snapshot){try{if(v==null)storage.removeItem(k);else storage.setItem(k,v);}catch(_){}}
+          return {status:'write-failed'};
+        }
+      });
+    }
+    return Object.freeze({read,withLock,refresh,login,removePermission,forget,use,clearCache,clearAll,migrate,
+      exportBackup,validateBackup,importBackup,scopesFor});
+  }
+  return Object.freeze({KEY,CACHE_KEY,LEGACY_KEY,LOCK,PLAN_KEYS,SETTING_KEYS,decodeJwt,scopesOf,claimsOk,validatorsFrom,create});
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=Accounts;

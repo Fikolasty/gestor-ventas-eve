@@ -14,9 +14,14 @@ NAMES=['Accounting','Broker Relations','Advanced Broker Relations','Reprocessing
 'Uncommon Moon Ore Processing','Rare Moon Ore Processing','Exceptional Moon Ore Processing','Ice Processing']
 IDS={name:99000+i for i,name in enumerate(NAMES)}
 
-def jwt(scopes):
+CLIENT='114bbd2659384151ac3b0096f183dd3b'
+ACCOUNTS='mm.eve.accounts.v1'
+# ESI-ACC-001: every refreshed access token must belong to the record (sub), this app (aud), EVE (iss) and be current.
+def jwt(scopes,character=90000001,name='Synthetic pilot'):
  enc=lambda v:base64.urlsafe_b64encode(json.dumps(v).encode()).decode().rstrip('=')
- return enc({'alg':'RS256','kid':'test'})+'.'+enc({'scp':scopes})+'.test'
+ return enc({'alg':'RS256','kid':'test'})+'.'+enc({'scp':scopes,'sub':f'CHARACTER:EVE:{character}','aud':[CLIENT,'EVE Online'],
+  # Valid for a day: several tests move Date.now() one hour ahead to force a renewal.
+  'iss':'https://login.eveonline.com','exp':int(time.time())+86400,'name':name})+'.test'
 
 class ESISettingsTests(unittest.TestCase):
  @classmethod
@@ -45,7 +50,10 @@ class ESISettingsTests(unittest.TestCase):
    r.fulfill(body=page.read_text(encoding='utf8'),content_type='text/html');return
   if 'oauth/token' in u:
    if self.oauth_status!=200:r.fulfill(status=self.oauth_status,json={'error':'synthetic oauth denial'});return
-   r.fulfill(json={'access_token':self.login_token or jwt(self.scopes),'expires_in':1200,'refresh_token':'synthetic-refresh'});return
+   form=r.request.post_data or ''
+   second='synthetic-refresh-b' in form
+   token=self.login_token if 'authorization_code' in form and self.login_token else jwt(self.scopes,90000002 if second else 90000001,'Second pilot' if second else 'Synthetic pilot')
+   r.fulfill(json={'access_token':token,'expires_in':1200,'refresh_token':'synthetic-refresh-b' if second else 'synthetic-refresh'});return
   if '.well-known/oauth-authorization-server' in u:r.fulfill(json={'jwks_uri':'https://login.eveonline.com/test/jwks'});return
   if '/test/jwks' in u:r.fulfill(json={'keys':[self.jwk]});return
   # Consent redirect: 204 No Content keeps the current document (in-tab character switch).
@@ -100,7 +108,10 @@ class ESISettingsTests(unittest.TestCase):
   self.assertTrue(self.page.locator('#fp-materials').is_visible())
   self.assertEqual(self.page.locator('#skAcc').input_value(),'4')
   self.assertEqual(self.page.locator('#cTax').input_value(),'4.2')
-  self.assertEqual(self.page.locator('[data-access-state][data-allowed="true"]').count(),5)
+  row=self.page.locator('#eveAccountsTable [data-row="90000001"]')
+  self.assertEqual(row.locator('[data-base-state]').get_attribute('data-base-state'),'baseOk')
+  self.assertEqual(row.locator('[data-perm="implants"]').get_attribute('aria-checked'),'true')
+  self.assertEqual(row.locator('[role=switch][aria-checked="true"]').count(),1,'only the optional scope actually granted')
  def test_per_material_levels_survive_refresh_and_switch_then_manual_override(self):
   self.boot();self.page.evaluate("$('rOre').value='Veldspar';refreshNow();refreshNow()")
   self.assertEqual(self.page.locator('#skOre').input_value(),'2')
@@ -137,7 +148,7 @@ class ESISettingsTests(unittest.TestCase):
   self.boot();p=self.page
   p.locator('#eveIdentityButton').click();p.locator('#eveProfile').click()
   button=p.locator('#eveSync');status=p.locator('#eveLoginStatus')
-  self.assertEqual(p.locator('[data-access="structures"] h4').inner_text(),'Nombres de Estructuras')
+  self.assertEqual(p.locator('#eveAccountsTable [data-base-state]').get_attribute('data-base-state'),'baseOk')
   self.assertFalse(status.is_visible())
   self.assertTrue(button.evaluate('e=>{e.click();return e.disabled&&document.querySelector("#eveLoginStatus").textContent.includes("Consultando")}'))
   p.wait_for_function('()=>!document.querySelector("#eveSync").disabled')
@@ -209,14 +220,16 @@ class ESISettingsTests(unittest.TestCase):
   self.omega_boot();p=self.page
   for code in (403,400,401):
    with self.subTest(code=code):
-    if code!=403:self.oauth_status=200;p.reload();self.wait_sync()
+    # A 400/401 leaves the record «Sin Acceso»: start the next round from the old single session again.
+    if code!=403:self.oauth_status=200;p.evaluate(f"localStorage.removeItem('{ACCOUNTS}')");p.reload();self.wait_sync()
     self.assertIsNotNone(p.evaluate('omegaPilotSkills'))
     self.oauth_status=code;self.expire_and_sync();self.wait_sync_button()
     self.assertIsNone(p.evaluate('omegaPilotSkills'))
     self.assertIsNone(p.evaluate('window.__omegaEvents.at(-1)'))
-    saved=p.evaluate("localStorage.getItem('mm.eve.session.v1')")
-    if code==403:self.assertIsNotNone(saved)
-    else:self.assertIsNone(saved)
+    record=p.evaluate(f"JSON.parse(localStorage.getItem('{ACCOUNTS}')).chars['90000001']")
+    self.assertIsNotNone(record,'losing access never deletes the record')
+    if code==403:self.assertEqual(record['refresh'],'synthetic-refresh')
+    else:self.assertIsNone(record['refresh'])
   self.oauth_status=200
  # Step 03 adversarial cases (pending from the independent review of step 02).
  def test_late_private_responses_from_previous_character_are_discarded_after_switch(self):
@@ -228,7 +241,9 @@ class ESISettingsTests(unittest.TestCase):
   while len(self.pending)<3 and time.time()<deadline:p.wait_for_timeout(25)
   self.assertEqual(sorted(k for _,k in self.pending),['implants','skills','standings'])
   p.evaluate("$('eveLogout').click()")
-  p.evaluate("localStorage.setItem('mm.eve.session.v1',JSON.stringify({client:'114bbd2659384151ac3b0096f183dd3b',id:90000002,name:'Second pilot',refresh:'synthetic-refresh-b'}))")
+  # «Desconectar» forgets A; B is then the only record and becomes active.
+  p.wait_for_function("()=>!JSON.parse(localStorage.getItem('mm.eve.accounts.v1')||'{\"chars\":{}}').chars['90000001']")
+  p.evaluate("localStorage.setItem('mm.eve.accounts.v1',JSON.stringify({version:1,client:'114bbd2659384151ac3b0096f183dd3b',active:90000002,chars:{90000002:{id:90000002,name:'Second pilot',refresh:'synthetic-refresh-b',scopes:[],gen:1,verified:true,addedAt:0}}}))")
   p.evaluate('mmProductionInventoryAuth.authorize()') # renews pilot B; the consent redirect answers 204
   p.wait_for_function("document.querySelector('#evePilotName').textContent==='Second pilot'")
   p.evaluate("$('eveSync').click()");self.wait_sync_button()
@@ -310,11 +325,15 @@ class ESISettingsTests(unittest.TestCase):
    self.assertEqual(self.state()[key],before_state[key],key)
   self.assertIn('Completa el acceso',p.locator('#eveLoginStatus').inner_text())
   self.assertIsNone(p.locator('#eveAuthorizeSettings').get_attribute('hidden'),'authorization is offered')
-  self.assertEqual(p.locator('[data-access-state="skills"]').get_attribute('data-i18n'),'sso.access.optional')
+  self.assertEqual(p.locator('#eveAccountsTable [data-base-state]').get_attribute('data-base-state'),'basePartial')
   self.assertEqual(p.locator('#evePilotName').text_content(),'Synthetic pilot')
  def test_restored_session_without_skill_scope_skips_skills_and_keeps_sales_settings(self):
   self.boot();p=self.page
-  self.edit_sales_manually();p.wait_for_timeout(300);p.evaluate('stSaveNow()')
+  self.edit_sales_manually()
+  # C3: Settings never saves a character's ESI value as manual. Make the remaining ESI skill fields manual
+  # (same values) so this test keeps checking the saved manual settings; browser_accounts_esi covers the ESI case.
+  p.evaluate("['skBR','skRepE'].forEach(id=>{const e=$(id);e.dataset.mmSkillSource='manual';e.dispatchEvent(new Event('change',{bubbles:true}));})")
+  p.wait_for_timeout(300);p.evaluate('stSaveNow()')
   before_inputs=self.sales_settings();before_state=self.state()
   self.assertEqual((before_inputs['skAcc'],before_inputs['skBR'],before_inputs['cAbr']),('2','3','3'))
   # Reload: settings come back from localStorage and the saved session is RESTORED through the

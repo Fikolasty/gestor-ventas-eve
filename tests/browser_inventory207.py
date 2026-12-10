@@ -14,6 +14,12 @@ ASSETS='esi-assets.read_assets.v1'
 STRUCTURES='esi-universe.read_structures.v1'
 SKILLS='esi-skills.read_skills.v1'
 
+# ESI-ACC-001: refreshed tokens must carry the record's identity, this app's audience, EVE's issuer and a future expiry.
+def token(scopes):
+ enc=lambda v:base64.urlsafe_b64encode(json.dumps(v).encode()).decode().rstrip('=')
+ return enc({'alg':'RS256','kid':'fixture'})+'.'+enc({'scp':scopes,'sub':'CHARACTER:EVE:90000001','aud':['114bbd2659384151ac3b0096f183dd3b','EVE Online'],
+  'iss':'https://login.eveonline.com','exp':int(__import__('time').time())+86400,'name':'Fixture pilot'})+'.signature'
+
 def asset(id,type,qty,loc=60003760,flag='Hangar',kind='station'):
  return dict(item_id=id,type_id=type,quantity=qty,location_id=loc,location_type=kind,location_flag=flag,is_singleton=False)
 
@@ -54,8 +60,7 @@ class InventoryTests(base.unittest.TestCase):
   self.login([SKILLS,ASSETS])
 
  def login(self,scopes):
-  payload=base64.urlsafe_b64encode(json.dumps({'scp':scopes}).encode()).decode().rstrip('=')
-  self.token='header.'+payload+'.signature'
+  self.token=token(scopes)
   self.p.reload(wait_until='domcontentloaded')
   self.p.wait_for_function('hasAssets=>window.mmProductionInventoryAuth?.identity()?.assets===hasAssets',arg=ASSETS in scopes)
   self.show()
@@ -215,9 +220,10 @@ class InventoryTests(base.unittest.TestCase):
      if width==1440 and lang=='es':self.p.screenshot(path=str(OUT/f'compact-stock-es-1440-{"light" if light else "dark"}.png'),full_page=True)
     self.assertEqual(geometry[0],geometry[1],(lang,width))
 
- def consent_round_trip(self,preference,name,security,owned=None):
+ def consent_round_trip(self,preference,name,security,owned=None,implants=True):
   """Leave for the ESI consent with a manual 12 % index and a stale security, and come back."""
-  self.login([SKILLS,'esi-characters.read_standings.v1','esi-clones.read_implants.v1'])
+  granted=[SKILLS,'esi-characters.read_standings.v1']+(['esi-clones.read_implants.v1'] if implants else [])
+  self.login(granted)
   self.p.route('https://login.eveonline.com/v2/oauth/authorize**',lambda r:r.fulfill(body='Mock consent page'))
   self.p.evaluate('p=>{document.querySelector("#cProductionSystem").value=p;stSaveNow();ProductionUI.setTab("materials")}',preference)
   self.p.wait_for_function('n=>document.querySelector(".fp-system-notice")?.textContent.includes(n+" · ")',arg=name)
@@ -225,9 +231,9 @@ class InventoryTests(base.unittest.TestCase):
   self.p.locator('#fp-materials [data-import-fetch]').click()
   self.p.wait_for_url('https://login.eveonline.com/v2/oauth/authorize**')
   scopes=set(parse_qs(urlparse(self.p.url).query)['scope'][0].split())
-  self.assertEqual(scopes,{SKILLS,'esi-characters.read_standings.v1','esi-clones.read_implants.v1',ASSETS,STRUCTURES})
-  payload=base64.urlsafe_b64encode(json.dumps({'scp':[SKILLS,ASSETS,STRUCTURES]}).encode()).decode().rstrip('=')
-  self.token='header.'+payload+'.signature'
+  # ESI-ACC-001 (C8): base ∪ what this character already granted. Implants (optional) is kept, never added.
+  self.assertEqual(scopes,{SKILLS,'esi-characters.read_standings.v1',ASSETS,STRUCTURES}|({'esi-clones.read_implants.v1'} if implants else set()))
+  self.token=token([SKILLS,ASSETS,STRUCTURES])
   self.p.goto((ROOT/'index.html').as_uri(),wait_until='domcontentloaded')
   if owned is not None:self.p.wait_for_function('n=>ProductionUI.calculate().rows.some(r=>r.id===44&&r.owned===n)',arg=owned)
   self.assertIsNone(self.p.evaluate('sessionStorage.getItem("mm.production.authDraft")'))
@@ -238,6 +244,8 @@ class InventoryTests(base.unittest.TestCase):
   self.consent_round_trip('HY-RWO','HY-RWO','null',owned=99000)
  def test_consent_keeps_manual_index_in_jita(self):
   self.consent_round_trip('','Jita','high')
+ def test_consent_without_implants_asks_only_for_the_base(self):
+  self.consent_round_trip('HY-RWO','HY-RWO','null',owned=99000,implants=False)
 
  def test_saved_production_system_applies_on_entry_and_override_is_session_only(self):
   self.p.locator('.top-header-action').first.click()

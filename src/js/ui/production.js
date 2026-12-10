@@ -79,7 +79,7 @@ const ProductionUI=(()=>{
  const pending=()=>`<span class="fp-pending">${t('pending')}</span>`;
  const open=id=>root.querySelector('#'+id)?.open?'open':'';
  let expanded=new Set();
- let importBusy=false,importError='',inventory=null,importSerial=0,resumeImport=false;
+ let importBusy=false,importError='',inventory=null,importSerial=0,resumeImport=false,resumeChar=null;
  let catalog=null,inventoryQuery=null,inventoryStation=null,importPilot=null,configuredSystem=null,defaultSystem=null;
  const inventoryOverrides=new Set();
  const materialIds=[...new Set(fuels.flatMap(f=>f.materials.map(m=>m.id)))];
@@ -99,7 +99,9 @@ const ProductionUI=(()=>{
    configuredSystem=preference;defaultSystem=null;catalog=null;
    importSerial++;importBusy=false;importError='';
   }
-  if(resumeImport||!catalog){resumeImport=false;fetchInventory();}
+  // ESI-ACC-001 (C2): a draft saved for another character restores its plan but never imports that inventory automatically.
+  if(resumeImport&&resumeChar!=null&&resumeChar!==importAuth()?.identity()?.id){resumeImport=false;resumeChar=null;}
+  if(resumeImport||!catalog){resumeImport=false;resumeChar=null;fetchInventory();}
   else if(!inventory&&!importBusy&&!importError)applyDefaultInventory();
  }
  // Profile only needs the catalog (systems and stations); it never applies stock. Materials does, on first visit.
@@ -221,7 +223,7 @@ const ProductionUI=(()=>{
  const inventoryRoot=document.getElementById('production');
  function authorizeInventory(){
   // Save the request, not the fetched assets, across the consent redirect.
-  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem()}));}catch(e){}
+  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char:importAuth()?.identity()?.id??null}));}catch(e){}
   importAuth()?.authorize();
  }
  inventoryRoot.addEventListener('click',e=>{
@@ -302,7 +304,7 @@ const ProductionUI=(()=>{
     try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);setChars(raw==null?productionDefaultPlan(draft.state):readProductionPlan(raw,draft.state));}catch(e){}
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
-    state.tab='materials';resumeImport=true;
+    state.tab='materials';resumeImport=true;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
     queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
    }
   }

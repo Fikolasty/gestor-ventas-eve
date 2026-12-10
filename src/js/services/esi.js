@@ -3,6 +3,17 @@ const ESI_BASES=['https://esi.evetech.net/latest','https://esi.evetech.net'];
 let esiBase=null;
 let esiLoadFailure=null;
 const idCache={},volCache={},volAlt={},grpOf={},catCache={};
+// ESI-ACC-001: single scope catalog. Base = what already works (no behavior change); optional scopes
+// are requested per character and incrementally, only when the user turns them on.
+const ESI_SCOPES=Object.freeze({
+  base:Object.freeze(['esi-skills.read_skills.v1','esi-characters.read_standings.v1','esi-assets.read_assets.v1','esi-universe.read_structures.v1']),
+  optional:Object.freeze({implants:'esi-clones.read_implants.v1',blueprints:'esi-characters.read_blueprints.v1',
+    jobs:'esi-industry.read_character_jobs.v1',wallet:'esi-wallet.read_character_wallet.v1',
+    contracts:'esi-contracts.read_character_contracts.v1',mining:'esi-industry.read_character_mining.v1'})
+});
+const ESI_SCOPE_CATALOG=Object.freeze([...ESI_SCOPES.base,...Object.values(ESI_SCOPES.optional)]);
+// base ∪ every list given, in catalog order.
+function esiScopeUnion(...lists){const set=new Set([...ESI_SCOPES.base,...lists.flat()]);return ESI_SCOPE_CATALOG.filter(s=>set.has(s));}
 // v1.0.46: reintentos. Firefox muestra NetworkError cuando ESI corta o responde sin cabeceras CORS
 // (p. ej. límite de peticiones o un error pasajero). Se reintenta con espera (0,8 s → 1,6 s → 3,2 s) antes de rendirse.
 // Sin cache:'no-store' (no añade cabeceras extra; ESI ya cachea 5 min).
@@ -203,6 +214,12 @@ async function loadCcp(force=false){
     ccp=averages;ccpAdjusted=adjusted;ccpQueriedAt=Date.now();
   }catch(e){if(!ccp)ccp={};}finally{ccpWait=null;}})();
   return ccpWait;
+}
+// «Borrar Caché»: reusable catalog and CCP price caches in memory. Tokens, plans and the quotes of the
+// Items on screen are untouched; the next lookup goes back to ESI.
+function esiClearCache(){
+  for(const cache of [idCache,volCache,volAlt,grpOf,catCache])for(const k of Object.keys(cache))delete cache[k];
+  ccp=null;ccpAdjusted={};ccpQueriedAt=null;
 }
 // Vender al instante: recorre las compras de Jita con tu cantidad, respetando el mínimo de cada orden
 function walkBuys(a,qty){

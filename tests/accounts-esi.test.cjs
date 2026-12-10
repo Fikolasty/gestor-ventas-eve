@@ -1,0 +1,285 @@
+'use strict';
+// ESI-ACC-001: account store, cross-tab lock, refresh rotation, identity rules and versioned backup.
+// Two "tabs" are two Accounts instances sharing one fake storage and one fake navigator.locks.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const Accounts=require('../src/js/services/accounts.js');
+const ROOT=path.resolve(__dirname,'..');
+const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
+const readers=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+
+ read('src/js/domain/production.js')+read('src/js/domain/production-result.js')+read('src/js/domain/production-checklist.js')+
+ read('src/js/ui/production-jobs.js')+'\n({readProductionPlan,readProductionResult,readChecklistPlan,readJobsBatch,recipes:FUEL_RECIPES})');
+
+const CLIENT='114bbd2659384151ac3b0096f183dd3b';
+const BASE=['esi-skills.read_skills.v1','esi-characters.read_standings.v1','esi-assets.read_assets.v1','esi-universe.read_structures.v1'];
+const IMPLANTS='esi-clones.read_implants.v1',BLUEPRINTS='esi-characters.read_blueprints.v1';
+const OPTIONAL=[IMPLANTS,BLUEPRINTS,'esi-industry.read_character_jobs.v1','esi-wallet.read_character_wallet.v1',
+ 'esi-contracts.read_character_contracts.v1','esi-industry.read_character_mining.v1'];
+const CATALOG=[...BASE,...OPTIONAL];
+const {KEY,CACHE_KEY,LEGACY_KEY,PLAN_KEYS,SETTING_KEYS}=Accounts;
+const validators=Accounts.validatorsFrom({...readers,nullMarkets:{'HY-RWO':{},'UALX-3':{},'C-J6MT':{}}});
+
+function memory(seed={}){
+ const map=new Map(Object.entries(seed));
+ return {map,getItem:k=>map.has(k)?map.get(k):null,setItem(k,v){map.set(k,String(v));},removeItem(k){map.delete(k);},
+  snapshot:()=>JSON.stringify([...map].sort())};
+}
+function fakeLocks(){
+ const queues=new Map();
+ return {request(name,opts,fn){
+  if(typeof opts==='function')fn=opts;
+  const run=(queues.get(name)||Promise.resolve()).then(()=>fn());
+  queues.set(name,run.catch(()=>{}));return run;
+ }};
+}
+const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+function jwt(id,scopes,extra={}){
+ return b64({alg:'RS256',kid:'k'})+'.'+b64({sub:'CHARACTER:EVE:'+id,aud:[CLIENT,'EVE Online'],iss:'https://login.eveonline.com',
+  exp:Math.floor(Date.now()/1000)+1200,scp:scopes,name:'Pilot '+id,...extra})+'.sig';
+}
+// Token endpoint: tokens[refresh]={id,next,scopes,claims}. A rotated refresh is consumed; unknown -> 400.
+function server(tokens){
+ const s={posts:[],tokens:new Map(Object.entries(tokens)),gate:null};
+ s.fetch=async(url,opt)=>{
+  const refresh=opt.body.get('refresh_token');s.posts.push(refresh);
+  if(s.gate)await s.gate;
+  const t=s.tokens.get(refresh);
+  if(!t)return {ok:false,status:400,json:async()=>({error:'invalid_grant'})};
+  if(t.next){s.tokens.delete(refresh);if(!s.tokens.has(t.next))s.tokens.set(t.next,{id:t.id,scopes:t.scopes,claims:t.claims});}
+  return {ok:true,status:200,json:async()=>({access_token:jwt(t.id,t.scopes||BASE,t.claims),expires_in:1200,...(t.next?{refresh_token:t.next}:{})})};
+ };
+ s.hold=()=>{let release;s.gate=new Promise(r=>release=r);return ()=>{s.gate=null;release();};};
+ return s;
+}
+function tab(storage,{locks=fakeLocks(),srv=server({}),verifyJwt=async()=>true}={}){
+ return Accounts.create({storage,locks,fetch:srv.fetch,client:CLIENT,base:BASE,catalog:CATALOG,validators,verifyJwt});
+}
+function doc(chars,active=chars[0]?.id??null){
+ return JSON.stringify({version:1,client:CLIENT,active,chars:Object.fromEntries(chars.map(c=>[c.id,
+  {id:c.id,name:'Pilot '+c.id,refresh:null,scopes:BASE,gen:1,verified:true,addedAt:0,...c}]))});
+}
+const tick=()=>new Promise(r=>setTimeout(r,5));
+
+// Data written by the application itself (formats of each module's writer).
+const recipe=readers.recipes[0];
+const APP={
+ 'mm.production.plan.v1':JSON.stringify({v:2,chars:[{jobs:3,runs:10,me:10,te:20,implante:true},{jobs:2,runs:10,me:10,te:20,same:true}]}),
+ 'mm.production.result.v1':JSON.stringify({v:1,where:'system',price:'jita',materials:{}}),
+ 'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:2,done:{},mode:'profit',includeBp:false,over:{},custom:{}}}}),
+ 'mm.production.jobs.v1':JSON.stringify({v:1,id:'batch-1',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:2,slots:2,perJob:3600,startedAt:1,marks:{0:'done'}}),
+ 'marketMoves.miningPlan.v1':JSON.stringify({version:1,values:{acc:3,hrs:2}}),
+ 'gestorVentas.ajustes.v1':JSON.stringify({v:1,f:{skAcc:'4',cTax:'4.2',shipOn:true,refImp:'0.02'},ui:{light:false}}),
+ 'mm.nullMarket.v1':'HY-RWO',
+ 'marketmoves.skillbooks.v1':JSON.stringify({skAcc:true,skBR:false})
+};
+
+test('whitelists name the eight plan and setting keys (the Omega candidate library is not published)',()=>{
+ assert.deepEqual([...PLAN_KEYS,...SETTING_KEYS].sort(),Object.keys(APP).sort());
+ assert.ok(!PLAN_KEYS.some(k=>/omega/i.test(k)));
+ assert.equal(KEY,'mm.eve.accounts.v1');assert.equal(CACHE_KEY,'mm.esi.cache.v1');
+});
+
+test('1 · two tabs refreshing the same character POST R0 once; the second uses R1',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'}])}),locks=fakeLocks(),srv=server({R0:{id:1,next:'R1'},R1:{id:1}});
+ const a=tab(st,{locks,srv}),b=tab(st,{locks,srv});
+ const [x,y]=await Promise.all([a.refresh(1),b.refresh(1)]);
+ assert.equal(x.status,'ok');assert.equal(y.status,'ok');
+ assert.deepEqual(srv.posts,['R0','R1']);
+ assert.equal(a.read().chars[1].refresh,'R1');assert.equal(a.read().chars[1].gen,1,'rotation keeps gen');
+});
+
+test('1b · a 400 after another tab rotated the refresh never marks the record Sin Acceso',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'}])}),srv=server({R1:{id:1}});
+ const a=tab(st,{srv}),release=srv.hold();
+ const pending=a.refresh(1);await tick();
+ // Another device/tab without the lock rotated R0 -> R1 while the POST with R0 was in flight.
+ const other=JSON.parse(st.getItem(KEY));other.chars[1].refresh='R1';st.setItem(KEY,JSON.stringify(other));
+ release();const r=await pending;
+ assert.equal(r.status,'ok');assert.equal(a.read().chars[1].refresh,'R1');
+ assert.deepEqual(srv.posts,['R0','R1'],'retried with the stored refresh');
+});
+
+test('1c · simultaneous refreshes of A and B do not overwrite each other',async()=>{
+ for(const locks of [fakeLocks(),null]){
+  const st=memory({[KEY]:doc([{id:1,refresh:'A0'},{id:2,refresh:'B0'}])}),srv=server({A0:{id:1,next:'A1'},B0:{id:2,next:'B1'}});
+  const a=tab(st,{locks,srv}),b=tab(st,{locks,srv});
+  await Promise.all([a.refresh(1),b.refresh(2)]);
+  const d=a.read();assert.equal(d.chars[1].refresh,'A1');assert.equal(d.chars[2].refresh,'B1');
+ }
+});
+
+test('2 · Forget, Remove Permission and Clear All during a pending refresh never keep the POST refresh',async()=>{
+ for(const locks of [fakeLocks(),null])for(const action of ['forget','remove','clearAll']){
+  const st=memory({[KEY]:doc([{id:1,refresh:'R0'},{id:2,refresh:'S0'}]),...APP}),srv=server({R0:{id:1,next:'R1'}});
+  const a=tab(st,{locks,srv}),b=tab(st,{locks,srv}),release=srv.hold();
+  const pending=a.refresh(1);await tick();
+  const act=action==='forget'?b.forget(1):action==='remove'?b.removePermission(1,IMPLANTS):b.clearAll();
+  release();await Promise.allSettled([pending,act]);
+  assert.ok(!st.snapshot().includes('R1'),`${action} locks=${!!locks}`);
+  if(action==='remove')assert.equal(a.read().chars[1].refresh,null);
+  if(action==='forget')assert.equal(a.read().chars[1],undefined);
+  if(action==='clearAll')assert.equal(st.getItem(KEY),null);
+ }
+});
+
+test('2b · without locks a 400 leaves the record Sin Acceso and never deletes records',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'},{id:2,refresh:'S0'}])}),srv=server({});
+ const r=await tab(st,{locks:null,srv}).refresh(1);
+ assert.equal(r.status,'lost');
+ const d=JSON.parse(st.getItem(KEY));assert.equal(d.chars[1].refresh,null);assert.equal(d.chars[2].refresh,'S0');
+});
+
+test('3 · invalid backups are rejected and storage stays byte-identical',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'}]),...APP,'foreign.key':'x'}),a=tab(st);
+ const good={version:1,app:'market-moves',exportedAt:'2026-12-10T10:00:00.000Z',plans:{},settings:{}};
+ const acc=chars=>({...good,accounts:{client:CLIENT,active:chars[0]?.id??null,chars}});
+ const ch=(o={})=>({id:7,name:'Seven',refresh:'X',scopes:BASE,...o});
+ const bad={
+  'not json':'{nope','version 2':JSON.stringify({...good,version:2}),'wrong app':JSON.stringify({...good,app:'other'}),
+  'unknown top field':JSON.stringify({...good,extra:1}),'unknown plan key':JSON.stringify({...good,plans:{'evil.key':'1'}}),
+  'unknown setting key':JSON.stringify({...good,settings:{'mm.eve.accounts.v1':'{}'}}),
+  'non-string value':JSON.stringify({...good,settings:{'mm.nullMarket.v1':5}}),
+  'foreign client':JSON.stringify({...acc([ch()]),accounts:{client:'other',active:7,chars:[ch()]}}),
+  'duplicate id':JSON.stringify(acc([ch(),ch()])),'zero id':JSON.stringify(acc([ch({id:0})])),
+  'negative id':JSON.stringify(acc([ch({id:-3})])),'missing active':JSON.stringify({...acc([ch()]),accounts:{client:CLIENT,active:99,chars:[ch()]}}),
+  'unknown scope':JSON.stringify(acc([ch({scopes:['esi-evil.v1']})])),'unknown char field':JSON.stringify(acc([ch({token:'x'})])),
+  'unknown accounts field':JSON.stringify({...acc([ch()]),accounts:{client:CLIENT,active:7,chars:[ch()],extra:1}}),
+  'empty refresh':JSON.stringify(acc([ch({refresh:''})])),'long name':JSON.stringify(acc([ch({name:'x'.repeat(65)})])),
+  'too many':JSON.stringify(acc(Array.from({length:51},(_,i)=>ch({id:i+1})))),
+  'market not plain text':JSON.stringify({...good,settings:{'mm.nullMarket.v1':'"HY-RWO"'}}),
+  'settings shape':JSON.stringify({...good,settings:{'gestorVentas.ajustes.v1':JSON.stringify({v:1,f:{a:{}}})}}),
+  'settings extra':JSON.stringify({...good,settings:{'gestorVentas.ajustes.v1':JSON.stringify({v:1,f:{},x:1})}}),
+  'skillbooks':JSON.stringify({...good,settings:{'marketmoves.skillbooks.v1':JSON.stringify({skAcc:'yes'})}}),
+  'plan':JSON.stringify({...good,plans:{'mm.production.plan.v1':JSON.stringify({v:3,chars:[]})}}),
+  'result':JSON.stringify({...good,plans:{'mm.production.result.v1':JSON.stringify({v:2})}}),
+  'checklist':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{abc:{v:2}}})}}),
+  'jobs':JSON.stringify({...good,plans:{'mm.production.jobs.v1':JSON.stringify({v:1,id:'',fuel:1})}}),
+  'mining':JSON.stringify({...good,plans:{'marketMoves.miningPlan.v1':JSON.stringify({version:2,values:{}})}}),
+  'omega candidate key':JSON.stringify({...good,plans:{'marketMoves.omegaLibrary.v1':JSON.stringify({version:1})}}),
+  'too large':JSON.stringify({...good,exportedAt:'x'.repeat(5*1024*1024)})
+ };
+ for(const [name,text] of Object.entries(bad)){
+  const before=st.snapshot(),r=await a.importBackup(text);
+  assert.equal(r.status,'invalid',name);assert.equal(st.snapshot(),before,name);
+ }
+});
+
+test('3b · a quota failure after the first write restores the whole snapshot',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'}]),...APP});
+ const source=tab(memory({...APP,'mm.nullMarket.v1':'UALX-3'}));
+ const text=JSON.stringify(source.exportBackup({includeAccess:false}));
+ let writes=0;const real=st.setItem;st.setItem=(k,v)=>{if(++writes===2)throw Error('QuotaExceededError');real(k,v);};
+ const before=JSON.stringify([...st.map].sort());
+ const r=await tab(st).importBackup(text);
+ st.setItem=real;
+ assert.equal(r.status,'write-failed');assert.equal(st.snapshot(),before);
+});
+
+test('4 · export/import round trip of application data, plain-text market and a disconnected record',async()=>{
+ const from=memory({...APP,'mm.nullMarket.v1':'HY-RWO',[KEY]:doc([{id:1,refresh:'R0'},{id:2,refresh:null,scopes:[...BASE,IMPLANTS]}],2),
+  [CACHE_KEY]:JSON.stringify({version:1,chars:{1:{x:1}}})});
+ const withAccess=JSON.stringify(tab(from).exportBackup({includeAccess:true}));
+ const plain=JSON.stringify(tab(from).exportBackup({includeAccess:false}));
+ assert.ok(!plain.includes('refresh')&&!plain.includes('R0')&&!plain.includes('accounts'));
+ assert.ok(!withAccess.includes('"x":1'),'cache never exported');
+ const to=memory({'mm.production.jobs.v1':'stale','foreign.key':'kept'}),dest=tab(to);
+ assert.equal((await dest.importBackup(withAccess)).status,'ok');
+ for(const k of [...PLAN_KEYS,...SETTING_KEYS])assert.equal(to.getItem(k),from.getItem(k),k);
+ assert.equal(to.getItem('foreign.key'),'kept');
+ const d=dest.read();
+ assert.equal(d.active,2);assert.equal(d.chars[1].refresh,'R0');assert.equal(d.chars[2].refresh,null);
+ assert.deepEqual(d.chars[2].scopes,[...BASE,IMPLANTS]);assert.equal(d.chars[1].verified,false);
+ assert.deepEqual(JSON.parse(to.getItem(CACHE_KEY)),{version:1,chars:{}});
+ // Without accounts the current records are kept; absent plan keys are removed (import = restore).
+ const keep=memory({[KEY]:doc([{id:5,refresh:'K'}]),'mm.production.jobs.v1':APP['mm.production.jobs.v1']});
+ const only=JSON.stringify({version:1,app:'market-moves',exportedAt:'2026-12-10T10:00:00.000Z',plans:{},settings:{'mm.nullMarket.v1':'auto'}});
+ assert.equal((await tab(keep).importBackup(only)).status,'ok');
+ assert.equal(keep.getItem('mm.production.jobs.v1'),null);assert.equal(keep.getItem('mm.nullMarket.v1'),'auto');
+ assert.equal(JSON.parse(keep.getItem(KEY)).chars[5].refresh,'K');
+});
+
+test('5 · removing a permission clears only that record and returns base ∪ granted − removed',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0',scopes:[...BASE,IMPLANTS,BLUEPRINTS]},{id:2,refresh:'S0'}])}),a=tab(st);
+ const scopes=await a.removePermission(1,BLUEPRINTS);
+ assert.deepEqual(scopes,[...BASE,IMPLANTS]);
+ const d=a.read();
+ assert.equal(d.chars[1].refresh,null);assert.equal(d.chars[1].gen,2);assert.deepEqual(d.chars[1].scopes,[...BASE,IMPLANTS]);
+ assert.equal(d.chars[2].refresh,'S0');assert.equal(d.chars[2].gen,1);
+ assert.deepEqual(a.scopesFor(2,{add:[BLUEPRINTS]}),[...BASE,BLUEPRINTS]);
+});
+
+test('6 · forgetting a character keeps every plan and setting and promotes the next record',async()=>{
+ const st=memory({...APP,[KEY]:doc([{id:1,refresh:'R0'},{id:2,refresh:'S0'}],1),[CACHE_KEY]:JSON.stringify({version:1,chars:{1:{a:1},2:{b:2}}})});
+ const r=await tab(st).forget(1);
+ assert.equal(r.wasActive,true);
+ for(const [k,v] of Object.entries(APP))assert.equal(st.getItem(k),v,k);
+ const d=JSON.parse(st.getItem(KEY));assert.equal(d.chars[1],undefined);assert.equal(d.active,2);
+ assert.deepEqual(JSON.parse(st.getItem(CACHE_KEY)).chars,{2:{b:2}});
+ await tab(st).clearCache();assert.deepEqual(JSON.parse(st.getItem(CACHE_KEY)),{version:1,chars:{}});
+ st.setItem('foreign.key','x');await tab(st).clearAll();
+ assert.deepEqual([...st.map.keys()],['foreign.key'],'Clear All only removes the whitelist');
+});
+
+test('7 · identity: consent for A returning B, existing B with more scopes, wrong sub, bad signature',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'},{id:2,refresh:'S0',scopes:[...BASE,IMPLANTS]}])}),a=tab(st);
+ const before=st.snapshot();
+ assert.equal((await a.login({id:2,name:'Pilot 2',refresh:'NEW',scopes:BASE},{char:1})).status,'other');
+ assert.equal((await a.login({id:2,name:'Pilot 2',refresh:'NEW',scopes:BASE},{char:null})).status,'already');
+ assert.equal(st.snapshot(),before,'both cases discard the token');
+ const ok=await a.login({id:2,name:'Pilot 2',refresh:'NEW',scopes:[...BASE,IMPLANTS,BLUEPRINTS]},{char:null});
+ assert.equal(ok.status,'ok');assert.equal(a.read().chars[2].gen,2);assert.equal(a.read().chars[2].refresh,'NEW');
+ const added=await a.login({id:3,name:'Pilot 3',refresh:'T0',scopes:BASE},{char:null});
+ assert.equal(added.status,'ok');assert.equal(a.read().active,1,'adding does not switch the active character');
+ // A refresh whose token belongs to another character.
+ const wrong=memory({[KEY]:doc([{id:1,refresh:'R0'}])});
+ const r=await tab(wrong,{srv:server({R0:{id:1,next:'R1',claims:{sub:'CHARACTER:EVE:2'}}})}).refresh(1);
+ assert.equal(r.status,'invalid');assert.equal(JSON.parse(wrong.getItem(KEY)).chars[1].refresh,null);
+ for(const claims of [{aud:['other','EVE Online']},{iss:'https://evil.example'},{exp:1}]){
+  const s=memory({[KEY]:doc([{id:1,refresh:'R0'}])});
+  assert.equal((await tab(s,{srv:server({R0:{id:1,claims}})}).refresh(1)).status,'invalid',JSON.stringify(claims));
+ }
+ // Imported record: the first refresh checks the signature too.
+ const imported=memory({[KEY]:doc([{id:1,refresh:'R0',verified:false}])});
+ const sig=await tab(imported,{srv:server({R0:{id:1,next:'R1'}}),verifyJwt:async()=>{throw Error('Firma JWT inválida.');}}).refresh(1);
+ assert.equal(sig.status,'invalid');assert.equal(JSON.parse(imported.getItem(KEY)).chars[1].refresh,null);
+ const good=memory({[KEY]:doc([{id:1,refresh:'R0',verified:false}])});let checked=0;
+ const passed=await tab(good,{srv:server({R0:{id:1,next:'R1'}}),verifyJwt:async(t,o)=>{checked++;assert.equal(o.signature,true);return true;}}).refresh(1);
+ assert.equal(passed.status,'ok');assert.equal(checked,1);assert.equal(JSON.parse(good.getItem(KEY)).chars[1].verified,true);
+});
+
+test('8 · a backup copied to another device: the origin rotates, the destination asks to reconnect',async()=>{
+ const shared={[KEY]:doc([{id:1,refresh:'R0'}]),...APP},srv=server({R0:{id:1,next:'R1'}});
+ const origin=memory(shared),dest=memory(shared);
+ assert.equal((await tab(origin,{srv}).refresh(1)).status,'ok');
+ const r=await tab(dest,{srv}).refresh(1);
+ assert.equal(r.status,'lost');
+ const d=JSON.parse(dest.getItem(KEY));assert.equal(d.chars[1].refresh,null);assert.equal(d.chars[1].name,'Pilot 1');
+ for(const [k,v] of Object.entries(APP))assert.equal(dest.getItem(k),v,k);
+ assert.equal(JSON.parse(origin.getItem(KEY)).chars[1].refresh,'R1');
+});
+
+test('9 · the old single session migrates once to the first active record',async()=>{
+ const st=memory({[LEGACY_KEY]:JSON.stringify({client:CLIENT,id:90000001,name:'Synthetic pilot',refresh:'legacy'})}),a=tab(st);
+ await a.migrate();
+ const d=a.read();
+ assert.equal(st.getItem(LEGACY_KEY),null);assert.equal(d.active,90000001);
+ assert.deepEqual(d.chars[90000001],{id:90000001,name:'Synthetic pilot',refresh:'legacy',scopes:[],gen:1,verified:true,addedAt:d.chars[90000001].addedAt});
+ const foreign=memory({[LEGACY_KEY]:JSON.stringify({client:'other',id:1,name:'x',refresh:'y'})});
+ await tab(foreign).migrate();assert.equal(foreign.getItem(KEY),null);assert.equal(foreign.getItem(LEGACY_KEY),null);
+});
+
+test('refresh of a record without access never POSTs',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:null}])}),srv=server({});
+ assert.equal((await tab(st,{srv}).refresh(1)).status,'no-access');
+ assert.equal((await tab(st,{srv}).refresh(9)).status,'no-access');
+ assert.deepEqual(srv.posts,[]);
+});
+
+test('another tab already rotated and this tab still holds a valid access token: no POST',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R1'}])}),srv=server({R1:{id:1,next:'R2'}});
+ const r=await tab(st,{srv}).refresh(1,{refresh:'R0',gen:1,expires:Date.now()+60000});
+ assert.equal(r.status,'current');assert.equal(r.refresh,'R1');assert.deepEqual(srv.posts,[]);
+});

@@ -9,11 +9,17 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 // Solo se guarda lo del panel Ajustes + tema (localStorage, en esta PC). El inventario pegado,
 // los precios, la ruta y el switch de envío NO se guardan: cada visita empieza limpia.
 const ST_KEY='gestorVentas.ajustes.v1';let stBusy=false,stT=0;
-const stFields=()=>[...document.querySelectorAll('#settings input,#settings select,#settings textarea')].filter(e=>e.id);
+// ESI-ACC-001 (C7): «Permisos Y Respaldo» controls are never saved or restored with Settings.
+const stFields=()=>[...document.querySelectorAll('#settings input,#settings select,#settings textarea')].filter(e=>e.id&&!e.closest('#eveAccessPanel'));
+// C3: a field whose value came from ESI is saved with the manual value it replaced, never the character's value.
+const stEsiField=e=>e.dataset.mmSkillSource==='esi'||e.dataset.mmSettingSource==='esi';
 function stSaveNow(){if(stBusy)return;const o={v:1,f:{},ui:{light:!$('themeLight').checked}};
-  stFields().forEach(e=>{o.f[e.id]=e.type==='checkbox'?e.checked:e.value;});
+  stFields().forEach(e=>{o.f[e.id]=e.type==='checkbox'?e.checked:stEsiField(e)&&e.dataset.mmManual!==undefined?e.dataset.mmManual:e.value;});
   try{localStorage.setItem(ST_KEY,JSON.stringify(o));}catch(e){}}
 function stSave(){clearTimeout(stT);stT=setTimeout(stSaveNow,250);}
+// C5: before an import or «Borrar Todo» reloads the page, no pending or pagehide save may write Settings again.
+function stFreeze(){clearTimeout(stT);stT=0;stBusy=true;}
+function stThaw(){stBusy=false;}
 function stRestore(){let o=null;try{o=JSON.parse(localStorage.getItem(ST_KEY)||'null');}catch(e){}
   if(!o||!o.f)return;stBusy=true;
   try{stFields().forEach(e=>{if(!(e.id in o.f))return;const v=o.f[e.id];

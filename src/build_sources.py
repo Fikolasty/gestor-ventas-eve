@@ -48,6 +48,7 @@ JS_PARTS = (
     ("/*__MODULE_COURIER__*/", ("js", "domain", "courier.js")),
     ("/*__MODULE_INVENTORY_PARSER__*/", ("js", "inventory", "parser.js")),
     ("/*__MODULE_ESI__*/", ("js", "services", "esi.js")),
+    ("/*__MODULE_ACCOUNTS__*/", ("js", "services", "accounts.js")),
     ("/*__MODULE_PRODUCTION_SERVICE__*/", ("js", "services", "production.js")),
     ("/*__MODULE_REFINING__*/", ("js", "domain", "refining.js")),
     ("/*__MODULE_MATERIAL_ECONOMICS__*/", ("js", "domain", "material-economics.js")),

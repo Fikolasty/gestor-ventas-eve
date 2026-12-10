@@ -1,42 +1,86 @@
-/* EVE SSO v1: PKCE public client; no client secret or persistent access tokens. */
+/* EVE SSO v2: PKCE public client; no client secret or persistent access tokens.
+   ESI-ACC-001: several characters, one refresh token each, stored and serialized by Accounts. */
 (function eveLogin(){
   const $e=id=>document.getElementById(id), button=$e('eveIdentityButton'), menu=$e('eveIdentityMenu');
   // Pages serves both / and /index.html. CCP requires an exact registered
   // callback: never derive two production redirect URIs from those aliases.
   const pagesHost=location.hostname==='fikolasty.github.io'&&/^\/gestor-ventas-eve\/(?:index\.html)?$/.test(location.pathname);
-  const base=location.origin+(pagesHost?'/gestor-ventas-eve/':location.pathname), key='mm.eve.pkce', persistentKey='mm.eve.session.v1';
+  const base=location.origin+(pagesHost?'/gestor-ventas-eve/':location.pathname), key='mm.eve.pkce';
   // Configurar una sola vez tras registrar Market Moves+ en EVE Developers. Es público, nunca un Client Secret.
   const EVE_CLIENT_ID='114bbd2659384151ac3b0096f183dd3b';
-  const skillScope='esi-skills.read_skills.v1',standingsScope='esi-characters.read_standings.v1',implantsScope='esi-clones.read_implants.v1';
+  const skillScope='esi-skills.read_skills.v1',standingsScope='esi-characters.read_standings.v1',implantsScope=ESI_SCOPES.optional.implants;
   const assetsScope='esi-assets.read_assets.v1';
   const structureScope='esi-universe.read_structures.v1';
-  // Owner-approved single consent for the implemented read capabilities.
-  const requestedScopes=[skillScope,standingsScope,implantsScope,assetsScope,structureScope];
+  const PERMS=Object.entries(ESI_SCOPES.optional);
+  const PERM_LABEL={implants:'sso.accounts.perm.implants',blueprints:'sso.accounts.perm.blueprints',jobs:'sso.accounts.perm.jobs',
+    wallet:'sso.accounts.perm.wallet',contracts:'sso.accounts.perm.contracts',mining:'sso.accounts.perm.mining'};
+  const BASE_STATE={noAccess:'sso.accounts.noAccess',baseOk:'sso.accounts.baseOk',basePartial:'sso.accounts.basePartial'};
   const syncButton=$e('eveSync');
-  const scopesOf=token=>{try{const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');const v=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'='))).scp;return Array.isArray(v)?v:typeof v==='string'?v.split(/\s+/):[];}catch(e){return [];}};
+  const scopesOf=token=>Accounts.scopesOf(Accounts.decodeJwt(token)?.payload);
+  const jsonPart=x=>JSON.parse(atob(x.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(x.length/4)*4,'=')));
+  // JWKS is cached in memory for this tab only.
+  let jwksWait=null;
+  function jwks(){
+    if(!jwksWait)jwksWait=(async()=>{
+      const metadata=await fetch('https://login.eveonline.com/.well-known/oauth-authorization-server').then(r=>{if(!r.ok)throw Error('Metadatos SSO HTTP '+r.status);return r.json()});
+      const jwksUrl=new URL(metadata.jwks_uri);if(jwksUrl.protocol!=='https:'||jwksUrl.hostname!=='login.eveonline.com')throw Error('JWKS inesperado.');
+      return fetch(jwksUrl.href).then(r=>{if(!r.ok)throw Error('JWKS HTTP '+r.status);return r.json()});
+    })().catch(err=>{jwksWait=null;throw err;});
+    return jwksWait;
+  }
+  // Shared by the login callback and the first refresh of an imported record.
+  async function verifyJwt(token,{signature=true}={}){
+    const parts=String(token).split('.');if(parts.length!==3)throw Error('Token JWT inválido.');
+    const header=jsonPart(parts[0]),pilot=jsonPart(parts[1]);
+    if(header.alg!=='RS256'||!header.kid)throw Error('Algoritmo JWT no permitido.');
+    if(signature){
+      const keys=await jwks();
+      const jwk=keys.keys.find(k=>k.kid===header.kid&&k.kty==='RSA');if(!jwk)throw Error('No se encontró la clave de firma.');
+      const publicKey=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+      const sig=Uint8Array.from(atob(parts[2].replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(parts[2].length/4)*4,'=')),c=>c.charCodeAt(0));
+      if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',publicKey,sig,new TextEncoder().encode(parts[0]+'.'+parts[1])))throw Error('Firma JWT inválida.');
+    }
+    const audience=Array.isArray(pilot.aud)?pilot.aud:[pilot.aud];
+    // CCP puede emitir el issuer con o sin barra final; ambos identifican el mismo emisor.
+    const issuerOK=['https://login.eveonline.com','https://login.eveonline.com/','login.eveonline.com'].includes(pilot.iss);
+    if(!issuerOK)throw Error('Emisor del token de EVE no reconocido.');
+    if(!(audience.includes(EVE_CLIENT_ID)&&audience.includes('EVE Online')))throw Error('Token emitido para otra aplicación.');
+    if(!Number.isFinite(pilot.exp)||pilot.exp*1000<=Date.now())throw Error('Token de EVE expirado.');
+    return pilot;
+  }
+  let storage=null;try{storage=window.localStorage;}catch(e){}
+  if(!storage){const m=new Map();storage={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
+  // Backup validators reuse each module's reader; resolved lazily (those modules load after this one).
+  // The Omega library and mining draft use the structural gate of their readers (OmegaPersistence is not in this build).
+  const validators=Accounts.validatorsFrom({
+    readProductionPlan:raw=>readProductionPlan(raw),readProductionResult:raw=>readProductionResult(raw),
+    readChecklistPlan:raw=>readChecklistPlan(raw),readJobsBatch:raw=>readJobsBatch(raw),
+    nullMarkets:NULL_MARKETS
+  });
+  const accounts=Accounts.create({storage,locks:navigator.locks||null,fetch:(url,opt)=>fetch(url,opt),client:EVE_CLIENT_ID,
+    base:ESI_SCOPES.base,catalog:ESI_SCOPE_CATALOG,verifyJwt:(token,opt)=>verifyJwt(token,opt),validators});
   let session=null,refreshPending=null,sessionEpoch=0,syncSerial=0,applyingESI=false;
   const revisions=new Map();
   const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted)delete e.target.dataset.mmSettingSource;}};
   $e('settings').addEventListener('input',trackEdit);$e('settings').addEventListener('change',trackEdit);
-  const stored=()=>{try{const v=JSON.parse(localStorage.getItem(persistentKey)||'null');return v&&v.client===EVE_CLIENT_ID&&typeof v.refresh==='string'&&Number.isSafeInteger(v.id)&&typeof v.name==='string'?v:null;}catch(e){return null;}};
-  const persist=()=>{try{if(session?.refresh)localStorage.setItem(persistentKey,JSON.stringify({id:session.id,name:session.name,refresh:session.refresh,client:EVE_CLIENT_ID}));}catch(e){console.warn('Cannot persist EVE session',e);}};
-  const clearSaved=()=>{try{localStorage.removeItem(persistentKey);}catch(e){}};
   async function renew(){
     if(refreshPending)return refreshPending;
     refreshPending=(async()=>{
-      const epoch=sessionEpoch;
-      const v=session?.refresh?{id:session.id,name:session.name,refresh:session.refresh}:stored();
-      if(!v)return false;
-      const body=new URLSearchParams({grant_type:'refresh_token',refresh_token:v.refresh,client_id:EVE_CLIENT_ID});
-      const resp=await fetch('https://login.eveonline.com/v2/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,cache:'no-store'});
-      if(epoch!==sessionEpoch)return false;
-      if(!resp.ok){if(resp.status===400||resp.status===401){clearSaved();session=null;window.mmOmegaSkills?.(null);refreshUI();}else if(resp.status===403)window.mmOmegaSkills?.(null);throw Error('EVE token refresh HTTP '+resp.status);}
-      const tokens=await resp.json();
-      if(!tokens.access_token)throw Error('No access token received from EVE SSO');
-      if(epoch!==sessionEpoch)return false; // Logout happened during token renewal.
-      session={id:v.id,name:v.name,token:tokens.access_token,scopes:scopesOf(tokens.access_token),expires:Date.now()+(tokens.expires_in||1200)*1000-30000,refresh:tokens.refresh_token||v.refresh};
+      const epoch=sessionEpoch,id=session?.id??accounts.read().active;
+      if(id==null)return false;
+      const memo=session?.id===id?{refresh:session.refresh,gen:session.gen,expires:session.expires}:{};
+      let r;
+      try{r=await accounts.refresh(id,memo);}
+      catch(err){if(err.httpStatus===403&&epoch===sessionEpoch)window.mmOmegaSkills?.(null);throw err;}
+      if(epoch!==sessionEpoch)return false; // Logout or switch happened during token renewal.
+      if(r.status==='current'){if(session?.id===id){session.refresh=r.refresh;return true;}r={status:'stale'};}
+      if(r.status!=='ok'){
+        if(r.status!=='stale')dropSession();
+        throw Error('EVE token refresh '+(r.httpStatus?'HTTP '+r.httpStatus:r.status));
+      }
+      session={id,name:r.name,token:r.token,scopes:r.scopes,expires:r.expires,refresh:r.refresh,gen:r.gen};
       if(!session.scopes.includes(skillScope))window.mmOmegaSkills?.(null);
-      persist();refreshUI();return true;
+      refreshUI();return true;
     })().finally(()=>{refreshPending=null;});
     return refreshPending;
   }
@@ -46,16 +90,47 @@
   async function challenge(v){return b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));}
   function closeMenu(focus=false){if(menu.hidePopover&&menu.matches(':popover-open'))menu.hidePopover();menu.hidden=true;button.setAttribute('aria-expanded','false');if(focus)button.focus();}
   function openProfile(){closeMenu();togglePanel('settings',true);$e('mm-settings-tab-1').click();$e('eveAccessTitle').focus({preventScroll:true});$e('eveAccessPanel').scrollIntoView({block:'start',behavior:'auto'});}
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  // «Permisos Y Respaldo»: characters × permissions. Switch state = scopes of the stored token.
+  function renderAccounts(){
+    const host=$e('eveAccountsTable'),doc=accounts.read(),chars=Object.values(doc.chars);
+    const focused=host.contains(document.activeElement)?document.activeElement:null;
+    const focusKey=focused?.dataset.char?[focused.dataset.char,focused.dataset.perm||'',focused.dataset.act||'']:null;
+    host.hidden=!chars.length;
+    if(!chars.length){host.replaceChildren();return;}
+    const ghost=chars.some(c=>c.refresh==null);
+    const cell=(cls,inner,role='cell')=>`<span role="${role}" class="${cls}">${inner}</span>`;
+    const head=`<div role="row" class="eve-acc-row eve-acc-head">${cell('eve-acc-who',esc(tx('sso.accounts.character')),'columnheader')}${cell('eve-acc-c',esc(tx('sso.accounts.base')),'columnheader')}${
+      PERMS.map(([k])=>cell('eve-acc-c',esc(tx(PERM_LABEL[k])),'columnheader')).join('')}${cell('eve-acc-acts','','columnheader')}</div>`;
+    const rows=chars.map(c=>{
+      const access=c.refresh!=null,baseOk=access&&ESI_SCOPES.base.every(s=>c.scopes.includes(s));
+      const state=!access?'noAccess':baseOk?'baseOk':'basePartial';
+      const chip=`<span class="eve-acc-lbl" aria-hidden="true">${esc(tx('sso.accounts.base'))}</span><span class="eve-chip" data-base-state="${state}">${esc(tx(BASE_STATE[state]))}</span>`;
+      const perms=PERMS.map(([k,scope])=>{const on=access&&c.scopes.includes(scope),label=tx(PERM_LABEL[k]);
+        return cell('eve-acc-c',`<span class="eve-acc-lbl" aria-hidden="true">${esc(label)}</span><button type="button" role="switch" class="eve-switch" data-char="${c.id}" data-perm="${k}" aria-checked="${on}" aria-label="${esc(tx('sso.accounts.switchLabel',{permission:label,name:c.name}))}"${access?'':' disabled'}></button>`);}).join('');
+      const act=(name,keyName)=>`<button type="button" class="ghost" data-char="${c.id}" data-act="${name}">${esc(tx(keyName))}</button>`;
+      const actions=(doc.active===c.id?`<span class="eve-chip eve-chip-active">${esc(tx('sso.accounts.active'))}</span>`:act('use','sso.accounts.use'))+
+        (!access?act('reconnect','sso.accounts.reconnect'):ghost?`<span class="eve-acc-ghost" aria-hidden="true">${esc(tx('sso.accounts.reconnect'))}</span>`:'')+
+        act('forget','sso.accounts.forget');
+      return `<div role="row" class="eve-acc-row" data-row="${c.id}" data-access="${access}">${cell('eve-acc-who',`<img src="https://images.evetech.net/characters/${c.id}/portrait?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"><b title="${esc(c.name)}">${esc(c.name)}</b>`)}${cell('eve-acc-c',chip)}${perms}${cell('eve-acc-acts',actions)}</div>`;
+    }).join('');
+    host.innerHTML=head+rows;
+    if(focusKey){
+      const [char,perm,act]=focusKey;
+      const sel=`[data-char="${char}"]`+(perm?`[data-perm="${perm}"]`:'')+(act?`[data-act="${act}"]`:'');
+      (host.querySelector(sel)||host.querySelector(`[data-char="${char}"]`))?.focus({preventScroll:true});
+    }
+  }
   const refreshUI=()=>{const on=!!session;
     if(on){$e('evePilotName').removeAttribute('data-i18n');$e('evePilotName').classList.add('no-tr');$e('evePilotName').textContent=session.name;}
     else{$e('evePilotName').classList.remove('no-tr');$e('evePilotName').dataset.i18n='sso.connect';$e('evePilotName').textContent=tx('sso.connect');}
     $e('eveProfile').hidden=$e('eveLogout').hidden=syncButton.hidden=!on;
     $e('eveConnect').hidden=$e('eveProfileConnect').hidden=on;
-    $e('eveAuthorizeSettings').hidden=!on||requestedScopes.every(scope=>session.scopes.includes(scope));
+    $e('eveAddCharacter').hidden=!on;
+    $e('eveAuthorizeSettings').hidden=!on||ESI_SCOPES.base.every(scope=>session.scopes.includes(scope));
     $e('eveInventoryAccess').hidden=!on;
     $e('eveAccessPilot').textContent=on?session.name:tx('sso.access.offline');
-    const scopes={skills:skillScope,standings:standingsScope,implants:implantsScope,assets:assetsScope,structures:structureScope};
-    for(const [key,scope] of Object.entries(scopes)){const e=document.querySelector('[data-access-state="'+key+'"]'),allowed=on&&session.scopes.includes(scope);e.dataset.i18n=!on?'sso.access.offline':allowed?'sso.access.authorized':'sso.access.optional';e.textContent=tx(e.dataset.i18n);e.dataset.allowed=String(!!allowed);}
+    renderAccounts();
     button.setAttribute('aria-label',tx(on?'sso.characterOptions':'sso.connect'));
     $e('evePortrait').hidden=!on;if(on)$e('evePortrait').src='https://images.evetech.net/characters/'+session.id+'/portrait?size=64';else $e('evePortrait').removeAttribute('src');window.dispatchEvent(new Event('mm-eve-identity'));};
   window.mmEveRefreshUI=refreshUI;
@@ -70,15 +145,21 @@
   document.addEventListener('click',e=>{if(!e.target.closest('#eveIdentity'))closeMenu();});
   window.addEventListener('resize',()=>closeMenu());
   $e('eveProfile').addEventListener('click',openProfile);
-  [$e('eveConnect'),$e('eveProfileConnect')].forEach(b=>b.addEventListener('click',()=>{closeMenu();startLogin();}));
-  async function startLogin(){
+  // «Conectar»: base ∪ scopes already granted to the active record (C8).
+  [$e('eveConnect'),$e('eveProfileConnect')].forEach(b=>b.addEventListener('click',()=>{closeMenu();startLogin({char:null,scopes:accounts.scopesFor(accounts.read().active)});}));
+  $e('eveAddCharacter').addEventListener('click',()=>startLogin({char:null,scopes:accounts.scopesFor(null)}));
+  // intent.char: the character this consent is for (null = any). Every request is base ∪ granted ∪ new.
+  async function startLogin(intent={}){
     const client=EVE_CLIENT_ID;
     if(!client){alert(tx('sso.missingClient'));return;}
-    try{const verifier=rand(48),state=rand(24);sessionStorage.setItem(key,JSON.stringify({verifier,state,client,redirect:base,route:location.hash,at:Date.now()}));
-      const u=new URL('https://login.eveonline.com/v2/oauth/authorize');u.searchParams.set('response_type','code');u.searchParams.set('client_id',client);u.searchParams.set('redirect_uri',base);u.searchParams.set('scope',requestedScopes.join(' '));u.searchParams.set('state',state);u.searchParams.set('code_challenge',await challenge(verifier));u.searchParams.set('code_challenge_method','S256');location.assign(u.href);
+    const char=Number.isSafeInteger(intent?.char)?intent.char:null;
+    const scopes=Array.isArray(intent?.scopes)&&intent.scopes.length?esiScopeUnion(intent.scopes):accounts.scopesFor(char);
+    try{const verifier=rand(48),state=rand(24);sessionStorage.setItem(key,JSON.stringify({verifier,state,client,redirect:base,route:location.hash,at:Date.now(),intent:{char,scopes}}));
+      const u=new URL('https://login.eveonline.com/v2/oauth/authorize');u.searchParams.set('response_type','code');u.searchParams.set('client_id',client);u.searchParams.set('redirect_uri',base);u.searchParams.set('scope',scopes.join(' '));u.searchParams.set('state',state);u.searchParams.set('code_challenge',await challenge(verifier));u.searchParams.set('code_challenge_method','S256');location.assign(u.href);
     }catch(err){const message=tx('sso.loginOpenFailed',{error:err?.message||String(err)});openProfile();status(message);console.error('EVE SSO redirect failed',err);}
   }
-  function saveSkill(id,level){const e=$e(id);if(!e)return false;const v=String(level);if(![...e.options].some(o=>o.value===v))return false;e.dataset.mmSkillSource='esi';e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));return true;}
+  // C3: the first time ESI overwrites a field that was not ESI, its manual value is kept in data-mm-manual.
+  function saveSkill(id,level){const e=$e(id);if(!e)return false;const v=String(level);if(![...e.options].some(o=>o.value===v))return false;if(e.dataset.mmSkillSource!=='esi')e.dataset.mmManual=e.value;e.dataset.mmSkillSource='esi';e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));return true;}
   const processingNames=[...new Set(Object.values(ORE_SKILL))];
   const mapping=[['Accounting','skAcc'],['Broker Relations','skBR'],['Advanced Broker Relations','cAbr'],['Reprocessing','skRep'],['Reprocessing Efficiency','skRepE']];
   async function jsonESI(path,token){const resp=await fetch('https://esi.evetech.net/latest/'+path+'?compatibility_date=2026-10-01',{headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store'});if(!resp.ok)throw Error('ESI HTTP '+resp.status);return resp.json();}
@@ -102,16 +183,43 @@
   const inventoryRequest=(suffix,body)=>productionRead('characters/'+session?.id+'/assets/'+suffix,assetsScope,body);
   window.mmProductionInventoryAuth=Object.freeze({
     identity:()=>session?{id:session.id,name:session.name,assets:session.scopes.includes(assetsScope),structures:session.scopes.includes(structureScope)}:null,
-    authorize:async()=>{if(!session&&stored()){try{await renew();}catch(e){/* Consent can establish a new session. */}}return startLogin();},
+    authorize:async()=>{const active=accounts.read().active;if(!session&&active!=null){try{await renew();}catch(e){/* Consent can establish a new session. */}}
+      return startLogin({char:session?.id??null,scopes:accounts.scopesFor(session?.id??active)});},
     structure:id=>{if(!Number.isSafeInteger(id)||id<=0)throw Error('Invalid structure ID');return productionRead('universe/structures/'+id+'/?compatibility_date=2026-10-01',structureScope);},
     assets:page=>{if(!Number.isSafeInteger(page)||page<1)throw Error('Invalid page');return inventoryRequest('?compatibility_date=2026-10-01&page='+page);},
     names:ids=>{if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>!Number.isSafeInteger(id)||id<=0))throw Error('Invalid asset IDs');return inventoryRequest('names/?compatibility_date=2026-10-01',ids);}
   });
-  function clearSources(){
-    document.querySelectorAll('#settings [data-mm-skill-source="esi"]').forEach(e=>{e.dataset.mmSkillSource='manual';e.dispatchEvent(new Event('change',{bubbles:true}));});
-    ['cStdFac','cStdCorp','refImp'].forEach(id=>{delete $e(id).dataset.mmSettingSource;});
+  // C3: every ESI-sourced field goes back to the manual value it replaced and is marked manual.
+  function restoreManual(){
+    applyingESI=true;
+    try{
+      document.querySelectorAll('#settings [data-mm-skill-source="esi"]').forEach(e=>{
+        const manual=e.dataset.mmManual;e.dataset.mmSkillSource='manual';delete e.dataset.mmManual;
+        if(manual!==undefined&&[...e.options].some(o=>o.value===manual))e.value=manual;
+        e.dispatchEvent(new Event('change',{bubbles:true}));
+      });
+      ['cStdFac','cStdCorp','refImp'].forEach(id=>{
+        const e=$e(id);if(e.dataset.mmSettingSource!=='esi')return;
+        const manual=e.dataset.mmManual;delete e.dataset.mmSettingSource;delete e.dataset.mmManual;
+        if(manual!==undefined&&e.value!==manual){e.value=manual;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}
+      });
+    }finally{applyingESI=false;}
+    mmUpdateSettingsSkillNotes();
   }
-  function saveSetting(id,value){const e=$e(id);e.dataset.mmSettingSource='esi';e.value=String(value);e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}
+  function saveSetting(id,value){const e=$e(id);if(e.dataset.mmSettingSource!=='esi')e.dataset.mmManual=e.value;e.dataset.mmSettingSource='esi';e.value=String(value);e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}
+  // Usar otro, Olvidar/Quitar en el activo, logout or another tab invalidating it: nothing of the previous
+  // character survives in memory or in the Settings fields.
+  function dropSession(){
+    sessionEpoch++;esiProcessingSkills=null;restoreManual();readSkills(false);SkillUI.setPilot(null);
+    window.mmProductionSkills?.(null);window.mmOmegaSkills?.(null);session=null;marketAlliance='';refreshMarketControls();syncNullRouteLabels();refreshUI();
+  }
+  // Session for the active record: refresh → alliance → sync.
+  async function activate(){
+    const epoch=sessionEpoch,id=accounts.read().active;
+    if(id==null||accounts.read().chars[id]?.refresh==null){refreshUI();return;}
+    try{await renew();if(epoch!==sessionEpoch||session?.id!==id)return;await syncAlliance();await sync();}
+    catch(err){console.warn('EVE session restore failed',err);}
+  }
   async function syncAlliance(){
     if(!session)return;
     const epoch=sessionEpoch,pilotId=session.id;
@@ -163,7 +271,8 @@
       window.mmProductionSkills?.(data.skills);
       window.mmOmegaSkills?.({id:pilotId,name:session.name,skills:data.skills});
     })()]:[];
-    const missing=requestedScopes.some(scope=>!allowed.includes(scope));
+    // Optional scopes (Implantes…) never count as missing access (ESI-ACC-001 §5).
+    const missing=ESI_SCOPES.base.some(scope=>!allowed.includes(scope));
     if(allowed.includes(standingsScope))tasks.push((async()=>{
       const data=await jsonESI('characters/'+pilotId+'/standings/',token);
       if(!Array.isArray(data)||data.some(x=>!Number.isSafeInteger(x.from_id)||!['faction','npc_corp','agent'].includes(x.from_type)||!Number.isFinite(x.standing)||x.standing < -10||x.standing > 10))throw Error('Invalid ESI standings');
@@ -197,48 +306,107 @@
     catch(err){if(epoch===sessionEpoch)status(tx('sso.syncFailed',{error:err.message}));}
     finally{syncButton.disabled=false;}
   });
-  $e('eveAuthorizeSettings').addEventListener('click',()=>{if(session)startLogin();});
+  $e('eveAuthorizeSettings').addEventListener('click',()=>{if(session)startLogin({char:session.id,scopes:accounts.scopesFor(session.id)});});
   $e('eveInventoryAccess').addEventListener('click',()=>{selectAppModule('production');ProductionUI.setTab('materials');const trigger=document.querySelector('[data-import-open]');if(trigger?.getAttribute('aria-expanded')!=='true')trigger?.click();});
-  $e('eveLogout').addEventListener('click',()=>{sessionEpoch++;esiProcessingSkills=null;clearSources();readSkills(false);SkillUI.setPilot(null);window.mmProductionSkills?.(null);window.mmOmegaSkills?.(null);clearSaved();session=null;marketAlliance='';refreshMarketControls();syncNullRouteLabels();closeMenu();refreshUI();status(tx('sso.disconnected'));});
+  // «Desconectar» = Olvidar Personaje on the active record; the next record (if any) becomes active.
+  $e('eveLogout').addEventListener('click',()=>{
+    const id=session?.id??accounts.read().active;
+    dropSession();closeMenu();status(tx('sso.disconnected'));
+    if(id!=null)accounts.forget(id).then(r=>{refreshUI();if(r.wasActive&&!session)activate();});
+  });
+  // Row actions and permission switches.
+  $e('eveAccountsTable').addEventListener('click',async e=>{
+    const b=e.target.closest('button[data-char]');if(!b||b.disabled)return;
+    const id=Number(b.dataset.char);
+    if(b.dataset.perm){
+      const scope=ESI_SCOPES.optional[b.dataset.perm];if(!scope)return;
+      if(b.getAttribute('aria-checked')!=='true'){startLogin({char:id,scopes:accounts.scopesFor(id,{add:[scope]})});return;}
+      // EVE never narrows an issued token: forget it locally and ask for a new one without this scope.
+      const scopes=await accounts.removePermission(id,scope);
+      if(session?.id===id)dropSession();else refreshUI();
+      if(scopes)startLogin({char:id,scopes});
+      return;
+    }
+    if(b.dataset.act==='use'){await accounts.use(id);if(session?.id!==id){dropSession();activate();}else refreshUI();}
+    else if(b.dataset.act==='reconnect')startLogin({char:id,scopes:accounts.scopesFor(id)});
+    else if(b.dataset.act==='forget'){if(session?.id===id)dropSession();const r=await accounts.forget(id);refreshUI();if(r.wasActive&&!session)activate();}
+  });
+  // Another tab changed the records: re-read; drop this tab's session if its record changed identity or access.
+  window.addEventListener('storage',e=>{
+    if(e.key!==null&&e.key!==Accounts.KEY)return;
+    const doc=accounts.read(),activeOK=doc.active!=null&&doc.chars[doc.active]?.refresh!=null;
+    if(session){
+      const c=doc.chars[session.id];
+      if(doc.active!==session.id||!c||c.gen!==session.gen||c.refresh==null){dropSession();if(activeOK)activate();return;}
+      session.refresh=c.refresh;
+    }else if(activeOK&&!refreshPending){activate();return;}
+    refreshUI();
+  });
+  // Backup. «Incluir Acceso» is never saved: unchecked on every load and after every export (C7).
+  const accessBox=document.querySelector('[data-backup-access]'),accessWarning=document.querySelector('[data-backup-warning]'),backupFile=document.querySelector('[data-backup-file]');
+  const resetAccess=()=>{accessBox.checked=false;accessWarning.hidden=true;};
+  resetAccess();
+  accessBox.addEventListener('change',()=>{accessWarning.hidden=!accessBox.checked;});
+  $e('eveBackupExport').addEventListener('click',()=>{
+    const data=accounts.exportBackup({includeAccess:accessBox.checked});resetAccess();
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='market-moves-'+data.exportedAt.slice(0,10)+'.json';a.hidden=true;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  $e('eveBackupImport').addEventListener('click',()=>{backupFile.value='';backupFile.click();});
+  const clearDrafts=()=>{try{sessionStorage.removeItem(key);sessionStorage.removeItem('mm.production.authDraft');}catch(e){}};
+  backupFile.addEventListener('change',async()=>{
+    const file=backupFile.files?.[0];backupFile.value='';if(!file)return;
+    const invalid=()=>{openProfile();status(tx('sso.accounts.invalidBackup'));};
+    if(file.size>5*1024*1024){invalid();return;}
+    let text;try{text=await file.text();}catch(e){invalid();return;}
+    if(accounts.validateBackup(text).status!=='ok'){invalid();return;}
+    if(!confirm(tx('sso.accounts.importConfirm')))return;
+    stFreeze();
+    const r=await accounts.importBackup(text);
+    if(r.status==='ok'){clearDrafts();location.reload();}else{stThaw();invalid();}
+  });
+  $e('eveClearCache').addEventListener('click',async()=>{await accounts.clearCache();esiClearCache();status(tx('sso.accounts.cacheCleared'));});
+  $e('eveClearAll').addEventListener('click',async()=>{
+    if(!confirm(tx('sso.accounts.clearAllConfirm')))return;
+    stFreeze();await accounts.clearAll();clearDrafts();location.reload();
+  });
   refreshUI();
-  (async()=>{const u=new URL(location.href),code=u.searchParams.get('code'),state=u.searchParams.get('state');
-    if(!code&&!u.searchParams.has('error')){if(stored()){try{await renew();if(session){await syncAlliance();await sync();}}catch(err){console.warn('EVE session restore failed',err);}}return;}
+  (async()=>{
+    try{await accounts.migrate();}catch(e){console.warn('EVE session migration failed',e);}
+    const u=new URL(location.href),code=u.searchParams.get('code'),state=u.searchParams.get('state');
+    if(!code&&!u.searchParams.has('error')){await activate();return;}
     u.searchParams.delete('code');u.searchParams.delete('state');u.searchParams.delete('error');u.searchParams.delete('error_description');history.replaceState(null,'',u.pathname+u.search+u.hash);
     const saved=sessionStorage.getItem(key);sessionStorage.removeItem(key);
-    if(!saved){openProfile();status(tx('sso.requestMissing'));return;}
+    if(!saved){openProfile();status(tx('sso.requestMissing'));await activate();status(tx('sso.requestMissing'));return;}
     try{const req=JSON.parse(saved);
       if(!code||!state||req.state!==state||req.redirect!==base||Date.now()-req.at>600000)throw Error('Callback no coincide o expiró.');
       const data=new URLSearchParams({grant_type:'authorization_code',code,client_id:req.client,code_verifier:req.verifier,redirect_uri:req.redirect});
       const tokenResp=await fetch('https://login.eveonline.com/v2/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:data});
       if(!tokenResp.ok)throw Error('Intercambio de token HTTP '+tokenResp.status);const tokens=await tokenResp.json();
-      const parts=tokens.access_token.split('.');if(parts.length!==3)throw Error('Token JWT inválido.');
-      const jsonPart=x=>JSON.parse(atob(x.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(x.length/4)*4,'=')));
-      const header=jsonPart(parts[0]),pilot=jsonPart(parts[1]);
-      if(header.alg!=='RS256'||!header.kid)throw Error('Algoritmo JWT no permitido.');
-      const metadata=await fetch('https://login.eveonline.com/.well-known/oauth-authorization-server').then(r=>{if(!r.ok)throw Error('Metadatos SSO HTTP '+r.status);return r.json()});
-      const jwksUrl=new URL(metadata.jwks_uri);if(jwksUrl.protocol!=='https:'||jwksUrl.hostname!=='login.eveonline.com')throw Error('JWKS inesperado.');
-      const keys=await fetch(jwksUrl.href).then(r=>{if(!r.ok)throw Error('JWKS HTTP '+r.status);return r.json()});
-      const jwk=keys.keys.find(k=>k.kid===header.kid&&k.kty==='RSA');if(!jwk)throw Error('No se encontró la clave de firma.');
-      const publicKey=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
-      const signature=Uint8Array.from(atob(parts[2].replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(parts[2].length/4)*4,'=')),c=>c.charCodeAt(0));
-      if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',publicKey,signature,new TextEncoder().encode(parts[0]+'.'+parts[1])))throw Error('Firma JWT inválida.');
-      const audience=Array.isArray(pilot.aud)?pilot.aud:[pilot.aud];
-      // CCP puede emitir el issuer con o sin barra final; ambos identifican el mismo emisor.
-      const issuerOK=['https://login.eveonline.com','https://login.eveonline.com/','login.eveonline.com'].includes(pilot.iss);
-      const audienceOK=audience.includes(req.client)&&audience.includes('EVE Online');
+      const pilot=await verifyJwt(tokens.access_token,{signature:true});
       const scopeOK=Array.isArray(pilot.scp)?pilot.scp.includes(skillScope):typeof pilot.scp==='string'&&pilot.scp.split(/\s+/).includes(skillScope);
-      if(!issuerOK)throw Error('Emisor del token de EVE no reconocido.');
-      if(!audienceOK)throw Error('Token emitido para otra aplicación.');
-      if(!Number.isFinite(pilot.exp)||pilot.exp*1000<=Date.now())throw Error('Token de EVE expirado.');
       if(!scopeOK)throw Error('EVE no concedió el permiso de lectura de skills.');
       const id=Number(String(pilot.sub||'').match(/^CHARACTER:EVE:(\d+)$/)?.[1]),name=pilot.name;
       if(!Number.isSafeInteger(id)||!name)throw Error('Identidad de personaje no verificada.');
-      session={id,name,token:tokens.access_token,scopes:scopesOf(tokens.access_token),expires:Date.now()+(tokens.expires_in||1200)*1000-30000,refresh:tokens.refresh_token||null};persist();refreshUI();closeMenu();
+      const want=Number.isSafeInteger(req.intent?.char)?req.intent.char:null,scopes=scopesOf(tokens.access_token);
+      const result=await accounts.login({id,name,refresh:tokens.refresh_token||null,scopes},{char:want});
+      // C2: the token of another character, or one that would narrow an existing record, is discarded.
+      if(result.status==='other'||result.status==='already'){
+        const message=tx(result.status==='other'?'sso.accounts.otherCharacter':'sso.accounts.alreadyConnected');
+        openProfile();status(message);await activate();status(message);return;
+      }
+      if(result.status!=='ok')throw Error('Character limit');
+      if(result.doc.active===id){
+        if(session&&session.id!==id)dropSession();
+        session={id,name,token:tokens.access_token,scopes,expires:Date.now()+(tokens.expires_in||1200)*1000-30000,refresh:result.char.refresh,gen:result.char.gen};
+      }
+      refreshUI();closeMenu();
       if(!location.hash&&typeof req.route==='string'&&req.route.startsWith('#')){
         applyAppRoute(req.route);
         syncAppRoute(true);
       }
-      await syncAlliance();await sync();
-    }catch(err){openProfile();status(tx('sso.callbackFailed',{error:err.message}));}
+      if(session?.id===id){await syncAlliance();await sync();}else if(!session)await activate();
+    }catch(err){const message=tx('sso.callbackFailed',{error:err.message});openProfile();status(message);if(!session){await activate();status(message);}}
   })();
 })();

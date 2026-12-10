@@ -69,19 +69,47 @@ body .top.mm-ho-root #eveIdentityMenu #eveLogout{border-top:1px solid var(--line
 #settings #eveAccessTitle:focus-visible{outline:2px solid var(--ion);outline-offset:5px}
 #settings .eve-access-card header p{font:400 13px/1.5 var(--f-ui);color:var(--mut);margin:6px 0 0}
 #settings #eveAccessPilot{font:650 14px/1.4 var(--f-ui);overflow-wrap:anywhere;text-align:right}
-#settings .eve-access-row{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:20px;align-items:center;padding:15px 22px;background:var(--surface-card)}
-#settings .eve-access-row+.eve-access-row{border-top:1px solid var(--line2)}
-#settings .eve-access-row h4{font:650 14px/1.4 var(--f-ui);margin:0 0 4px;color:var(--txt)}
-#settings .eve-access-row p{font:400 13px/1.5 var(--f-ui);color:var(--mut);margin:0;max-width:72ch}
-#settings .eve-access-state{font:600 12px/1.4 var(--f-ui);color:var(--mut);border-left:1px solid var(--line2);padding-left:18px;align-self:stretch;display:flex;align-items:center}
-#settings .eve-access-state[data-allowed="true"]{color:var(--txt)}
-#settings .eve-access-card>footer{padding:16px 22px;border-top:1px solid var(--line2)}
-#settings .eve-access-card>footer>p{font:400 12px/1.5 var(--f-ui);color:var(--mut);margin:0}
-#settings .eve-access-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
-#settings .eve-access-actions button{font:600 13px/1.4 var(--f-ui);min-height:36px;padding:8px 12px}
+/* ESI-ACC-001 «Permisos Y Respaldo»: one shared grid for every character row; no fixed widths. */
+#settings .eve-accounts{display:block;background:var(--surface-card);border-bottom:1px solid var(--line2)}
+#settings .eve-acc-row{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(7,minmax(0,1fr)) minmax(0,3fr);align-items:center;padding:0 14px;min-height:56px}
+#settings .eve-acc-row+.eve-acc-row{border-top:1px solid var(--line2)}
+#settings .eve-acc-head{min-height:40px;font:650 12px/1.3 var(--f-ui);color:var(--mut)}
+#settings .eve-acc-row>[role]{min-width:0;padding:0 6px;display:flex;align-items:center}
+#settings .eve-acc-c{justify-content:center;text-align:center;overflow-wrap:anywhere}
+#settings .eve-acc-who{gap:10px}
+#settings .eve-acc-who img{width:32px;height:32px;border-radius:6px;background:var(--hull2);flex:none}
+#settings .eve-acc-who b{font:650 14px/1.4 var(--f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#settings .eve-acc-acts{justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#settings .eve-acc-lbl{display:none}
+#settings .eve-chip{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--line2);font:600 12px/1.3 var(--f-ui);color:var(--mut);white-space:nowrap;flex:none}
+#settings .eve-chip[data-base-state="baseOk"],#settings .eve-chip-active{color:var(--txt)}
+#settings .eve-chip-active{border-color:var(--ion)}
+#settings .eve-acc-acts button,#settings .eve-acc-ghost{font:600 13px/1.4 var(--f-ui);min-height:36px;padding:8px 12px;white-space:nowrap;width:auto;flex:none}
+#settings .eve-acc-ghost{visibility:hidden;border:1px solid transparent}
+#settings .eve-switch{position:relative;flex:none;width:36px;height:20px;min-height:0;padding:0;border-radius:999px;border:1px solid var(--line2);background:var(--hull2);cursor:pointer}
+#settings .eve-switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--mut)}
+#settings .eve-switch[aria-checked="true"]{background:var(--ion);border-color:var(--ion)}
+#settings .eve-switch[aria-checked="true"]::after{left:18px;background:var(--void)}
+#settings .eve-switch:disabled{opacity:.35;cursor:not-allowed}
+#settings .eve-switch:focus-visible,#settings .eve-acc-acts button:focus-visible,#settings .eve-revoke:focus-visible{outline:2px solid var(--ion);outline-offset:2px}
+#settings .eve-access-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 22px;border-bottom:1px solid var(--line2)}
+#settings .eve-access-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;flex:1 1 auto}
+#settings .eve-access-bar button,#settings .eve-backup-row button{font:600 13px/1.4 var(--f-ui);min-height:36px;padding:8px 12px;width:auto;flex:none}
+#settings .eve-revoke{font:600 13px/1.4 var(--f-ui);color:var(--txt);text-decoration:none;white-space:nowrap}
+#settings .eve-revoke:hover{text-decoration:underline}
+#settings .eve-backup{padding:14px 22px;border-bottom:1px solid var(--line2)}
+#settings .eve-backup h4{font:650 12px/1.3 var(--f-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+#settings .eve-backup-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#settings .eve-backup-access{display:inline-flex;align-items:center;gap:8px;min-height:36px;font:600 13px/1.4 var(--f-ui);color:var(--txt);cursor:pointer}
+#settings .eve-backup-access input{width:16px;height:16px;margin:0}
+#settings .eve-backup-warning{font:600 12px/1.4 var(--f-ui);color:var(--loss)}
+#settings #eveBackupImport{margin-left:auto}
+#settings .eve-access-danger{justify-content:flex-end;border-bottom:0}
+#settings .eve-danger{color:var(--loss);border-color:var(--loss)}
 #settings .eve-access-card [hidden]{display:none!important}
-#settings .eve-access-card #eveLoginStatus{display:block;font:400 13px/1.5 var(--f-ui);margin-top:12px;overflow-wrap:anywhere}
-@media(max-width:630px){#settings .eve-access-card>header{align-items:flex-start;flex-direction:column;gap:10px;padding:16px}#settings #eveAccessPilot{text-align:left}#settings .eve-access-row{grid-template-columns:minmax(0,1fr) 112px;gap:12px;padding:14px 16px}#settings .eve-access-state{padding-left:12px}#settings .eve-access-card>footer{padding:16px}#settings .eve-access-actions{align-items:stretch;flex-direction:column}}
+#settings .eve-access-card #eveLoginStatus{display:block;font:400 13px/1.5 var(--f-ui);margin:0;padding:0 22px 16px;overflow-wrap:anywhere}
+@media(max-width:629px){#settings .eve-acc-head{display:none}#settings .eve-acc-row{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 16px;row-gap:4px}#settings .eve-acc-who,#settings .eve-acc-acts{grid-column:1/-1}#settings .eve-acc-acts{justify-content:flex-start;padding-top:6px}#settings .eve-acc-c{justify-content:space-between;min-height:40px;gap:8px;text-align:left}#settings .eve-acc-lbl{display:inline;font:600 13px/1.3 var(--f-ui);color:var(--mut);min-width:0;overflow-wrap:anywhere}#settings .eve-acc-ghost{display:none}#settings .eve-access-bar,#settings .eve-backup{padding:14px 16px}#settings #eveBackupImport{margin-left:0}#settings .eve-access-danger{justify-content:flex-start}#settings .eve-access-card #eveLoginStatus{padding:0 16px 16px}}
+@media(max-width:630px){#settings .eve-access-card>header{align-items:flex-start;flex-direction:column;gap:10px;padding:16px}#settings #eveAccessPilot{text-align:left}}
 
 body .foot .mm-header-clock{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 8px;color:var(--mut);font:400 12px/1.4 var(--f-ui)}
 body .top.mm-ho-root #mmTabs .mm-modgroup .mm-mod+.mm-mod::before{content:"";position:absolute;inset-block:25%;inset-inline-start:-3px;width:1px;background:var(--line2);pointer-events:none}
