@@ -674,7 +674,7 @@ class ThemeBrowserTests(unittest.TestCase):
                 self.assertIn('requires a buyer',self.page.locator('#dLead').inner_text())
                 self.assertIn('Item Exchange',self.page.locator('#dClose').inner_text())
             else:
-                self.assertIn('PRECIO DE OFERTA',self.page.locator('.disc-offer-row').inner_text())
+                self.assertIn('Precio de Oferta',self.page.locator('.disc-offer-row').inner_text())
                 self.assertIn('requiere comprador',self.page.locator('#dLead').inner_text())
             for light in (False,True):
                 self.page.evaluate('(on)=>document.documentElement.classList.toggle("light",on)',light)
@@ -1259,7 +1259,7 @@ class ThemeBrowserTests(unittest.TestCase):
                 expect(self.page.locator('#vRouteCaption')).to_have_text('Recommended Route')
                 expect(self.page.locator('#vEstimate')).to_be_hidden()
                 self.assertIn('orders may take time',self.page.locator('#vEstimateHelp').text_content())
-                expect(self.page.locator('#bDeep .step-toggle-copy strong')).to_have_text('View selling steps')
+                expect(self.page.locator('#bDeep .step-toggle-copy strong')).to_have_text('Selling Steps')
             expect(self.page.locator('#vFinanceDetails')).to_have_attribute('open','')
             self.assertIn('280 ISK',self.page.locator('#ovFlow').inner_text())
             for width,height in [(1440,900),(390,844)]:
