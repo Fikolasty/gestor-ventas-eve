@@ -550,6 +550,61 @@ class AccountsTests(unittest.TestCase):
   p.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Respaldo No Válido'")
   self.assertEqual(p.evaluate(f"localStorage.getItem('{lib_key}')"),lib)
 
+ def test_forget_during_the_first_refresh_without_web_locks_activates_the_promoted_record(self):
+  # REVISION-3-1 P0: no navigator.locks; A's first refresh is held when the same page forgets A.
+  self.page.add_init_script("Object.defineProperty(Navigator.prototype,'locks',{get:()=>undefined,configurable:true})")
+  self.seed([record(A,'ra',BASE+[IMPLANTS]),record(B,'rb',BASE)]);p=self.page
+  self.assertIsNone(p.evaluate("navigator.locks"))
+  self.wait_session(A)
+  self.hold_refresh={'ra'};p.reload(wait_until='domcontentloaded');self.wait_held(p)
+  self.assertIsNone(p.evaluate("window.mmProductionInventoryAuth.identity()"))
+  self.open_profile();p.locator(f'#eveAccountsTable [data-row="{A}"] [data-act="forget"]').click()
+  p.wait_for_timeout(300)
+  route,refresh=self.held.pop();self.hold_refresh=set();self.answer_refresh(route,refresh)
+  p.wait_for_function(f"()=>!JSON.parse(localStorage.getItem('{KEY}')).chars['{A}']")
+  self.wait_session(B);p.wait_for_timeout(500)
+  self.assertEqual(self.doc()['active'],B)
+  self.assertEqual(p.evaluate("window.mmProductionInventoryAuth.identity()?.id"),B,'Production uses the promoted record')
+  self.assertEqual(p.evaluate("document.querySelector('#evePilotName').textContent"),NAMES[B])
+
+ def test_a_rolled_back_import_thaws_the_other_page_instead_of_reloading_it(self):
+  # REVISION-3-1 P1: page 1's import fails after the signal (cache write over quota) and is rolled back.
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  # Page 2's Settings save stays pending long enough to cross the whole import.
+  p2.evaluate("""()=>{window.__alive=1;const later=window.setTimeout;window.setTimeout=(f,ms,...a)=>later(f,ms===250?3000:ms,...a);
+   const e=$('cMargin');e.value='77';e.dispatchEvent(new Event('input',{bubbles:true}));}""")
+  p1.evaluate("""()=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+   if(k==='mm.esi.cache.v1')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v);};}""")
+  self.open_profile(p1)
+  self.import_file(json.dumps({'version':1,'app':'market-moves','exportedAt':'2026-12-10T10:00:00.000Z','plans':{},
+   'settings':{'mm.nullMarket.v1':'UALX-3'}}))
+  p1.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Respaldo No Válido'")
+  self.assertIsNone(p1.evaluate("localStorage.getItem('mm.backup.restoring')"))
+  p2.wait_for_function("()=>(localStorage.getItem('gestorVentas.ajustes.v1')||'').includes('\"cMargin\":\"77\"')",timeout=WAIT)
+  self.assertEqual(p2.evaluate("window.__alive"),1,'page 2 was not reloaded')
+  self.assertEqual(p2.evaluate("$('cMargin').value"),'77')
+
+ def test_add_character_with_the_active_record_sin_acceso_asks_only_for_the_base(self):
+  # REVISION-3-1 P1: A is active without access and has optional permissions; B is a new character.
+  wallet='esi-wallet.read_character_wallet.v1'
+  self.seed([record(A,None,BASE+[IMPLANTS,wallet])]);p=self.page;self.open_profile()
+  p.wait_for_function(f"()=>document.querySelector('#eveAccountsTable [data-row=\"{A}\"]')")
+  self.assertTrue(p.locator('#eveAddCharacter').is_visible(),'«Añadir Personaje» stays available')
+  # «Conectar» is aimed at A and keeps A's permissions.
+  p.locator('#eveProfileConnect').click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"),A)
+  self.assertEqual(self.last_scopes(),set(BASE+[IMPLANTS,wallet]))
+  p.evaluate("sessionStorage.removeItem('mm.eve.pkce')")
+  p.locator('#eveAddCharacter').click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.assertIsNone(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"))
+  self.assertEqual(self.last_scopes(),set(BASE),'an open consent asks only for the base')
+  self.callback(B,BASE,'rb2')
+  p.wait_for_function(f"()=>!!JSON.parse(localStorage.getItem('{KEY}')).chars['{B}']")
+  d=self.doc()
+  self.assertEqual(d['chars'][str(B)]['scopes'],BASE)
+  self.assertEqual((d['chars'][str(A)]['refresh'],d['chars'][str(A)]['scopes']),(None,BASE+[IMPLANTS,wallet]),'A untouched')
+
  def test_clear_cache_sends_the_next_lookup_back_to_esi(self):
   self.seed([record(A,'ra',BASE)]);self.wait_session(A);self.open_profile();p=self.page
   count=lambda:sum('/universe/ids/' in u and 'compatibility_date' not in u for u in self.requests)

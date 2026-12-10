@@ -471,3 +471,56 @@ test('the Plan Omega library joins the backup only where its module is present (
  assert.equal((await tab(memory({})).importBackup(text)).status,'invalid');
  await tab(pub).clearAll();assert.notEqual(pub.getItem(OmegaPersistence.key),null);
 });
+
+test('12 · REVISION-3-1 P0: with an exact quota a failed import also restores the record revision byte for byte',async()=>{
+ // Revision 9 rises to 10 with the imported records: that extra byte must never keep the originals from fitting.
+ const seed={[KEY]:doc([{id:1,refresh:'R0',gen:9},{id:2,refresh:'S0',gen:3}]),[Accounts.REV_KEY]:'9',...APP,
+  [CACHE_KEY]:JSON.stringify({version:1,chars:{1:{x:1}}}),'foreign.key':'kept'};
+ const from=memory({...APP,[KEY]:doc([{id:1,refresh:'N0'},{id:2,refresh:'N1'}])});
+ const text=JSON.stringify(tab(from).exportBackup({includeAccess:true}));
+ const base=quota(seed,Infinity).size(),signal=Accounts.RESTORE_KEY.length+String(Date.now()).length;
+ let failures=0;
+ for(let limit=base+signal;limit<base+signal+400;limit++){
+  const st=quota(seed,limit),before=st.snapshot(),r=await tab(st).importBackup(text);
+  if(r.status==='ok')continue;
+  failures++;
+  assert.equal(r.status,'write-failed',String(limit));assert.equal(r.restored,true,'limit '+limit);
+  assert.equal(st.snapshot(),before,'every original key is back at limit '+limit);
+ }
+ assert.ok(failures>0,'some limit makes the import fail');
+});
+
+test('13 · REVISION-3-1 P1: a backup that empties the records still raises the revision',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0',gen:9}]),[Accounts.REV_KEY]:'9'}),a=tab(st);
+ const started=a.revision();assert.equal(started,9);
+ const text=JSON.stringify({version:1,app:'market-moves',exportedAt:'2026-12-10T10:00:00.000Z',plans:{},settings:{},
+  accounts:{client:CLIENT,active:null,chars:[]}});
+ assert.equal((await a.importBackup(text)).status,'ok');
+ assert.deepEqual(a.read().chars,{});assert.ok(a.revision()>started);
+ // A consent started before the restore never recreates the record it removed.
+ assert.equal((await a.login({id:1,name:'Pilot 1',refresh:'Z',scopes:BASE},{char:1,rev:started})).status,'stale');
+ assert.deepEqual(a.read().chars,{});
+});
+
+test('14 · REVISION-3-1 P1: other tabs are told when an import or Borrar Todo was rolled back',async()=>{
+ const trace=st=>{const seen=[],set=st.setItem,remove=st.removeItem;
+  st.setItem=(k,v)=>{set.call(st,k,v);if(k===Accounts.RESTORE_KEY)seen.push(String(v));};
+  st.removeItem=k=>{if(k===Accounts.RESTORE_KEY&&st.getItem(k)!=null)seen.push(null);remove.call(st,k);};return seen;};
+ const text=JSON.stringify(tab(memory({...APP,'mm.nullMarket.v1':'UALX-3'})).exportBackup({includeAccess:false}));
+ // Rolled back: the signal's last value says so before it goes.
+ const failed=memory({[KEY]:doc([{id:1,refresh:'R0'}]),...APP}),failedSeen=trace(failed);
+ const real=failed.setItem;failed.setItem=(k,v)=>{if(k===CACHE_KEY)throw Error('QuotaExceededError');real(k,v);};
+ const r=await tab(failed).importBackup(text);
+ assert.equal(r.status,'write-failed');assert.equal(r.restored,true);
+ assert.equal(failedSeen.at(-2),Accounts.RESTORE_REVERTED);assert.equal(failedSeen.at(-1),null);
+ assert.equal(failed.getItem(Accounts.RESTORE_KEY),null);
+ // Committed: the signal goes without that mark.
+ const done=memory({[KEY]:doc([{id:1,refresh:'R0'}]),...APP}),doneSeen=trace(done);
+ assert.equal((await tab(done).importBackup(text)).status,'ok');
+ assert.notEqual(doneSeen.at(-2),Accounts.RESTORE_REVERTED);assert.equal(doneSeen.at(-1),null);
+ // Borrar Todo that cannot raise the revision clears nothing and is reported as rolled back too.
+ const refused=memory({[KEY]:doc([{id:1,refresh:'R0'}]),...APP}),refusedSeen=trace(refused);
+ const realSet=refused.setItem;refused.setItem=(k,v)=>{if(k===Accounts.REV_KEY)throw Error('QuotaExceededError');realSet(k,v);};
+ assert.equal((await tab(refused).clearAll()).status,'signal-failed');
+ assert.equal(refusedSeen.at(-2),Accounts.RESTORE_REVERTED);assert.equal(refusedSeen.at(-1),null);
+});

@@ -137,7 +137,8 @@
     else{$e('evePilotName').classList.remove('no-tr');$e('evePilotName').dataset.i18n='sso.connect';$e('evePilotName').textContent=tx('sso.connect');}
     $e('eveProfile').hidden=$e('eveLogout').hidden=syncButton.hidden=!on;
     $e('eveConnect').hidden=$e('eveProfileConnect').hidden=on;
-    $e('eveAddCharacter').hidden=!on;
+    // REVISION-3-1 P1: also with the active record «Sin Acceso», a new character can be added.
+    $e('eveAddCharacter').hidden=!on&&!Object.keys(accounts.read().chars).length;
     $e('eveAuthorizeSettings').hidden=!on||ESI_SCOPES.base.every(scope=>session.scopes.includes(scope));
     $e('eveInventoryAccess').hidden=!on;
     $e('eveAccessPilot').textContent=on?session.name:tx('sso.access.offline');
@@ -156,8 +157,9 @@
   document.addEventListener('click',e=>{if(!e.target.closest('#eveIdentity'))closeMenu();});
   window.addEventListener('resize',()=>closeMenu());
   $e('eveProfile').addEventListener('click',openProfile);
-  // «Conectar»: base ∪ scopes already granted to the active record (C8).
-  [$e('eveConnect'),$e('eveProfileConnect')].forEach(b=>b.addEventListener('click',()=>{closeMenu();startLogin({char:null,scopes:accounts.scopesFor(accounts.read().active)});}));
+  // «Conectar»: aimed at the active record with base ∪ its granted scopes (C8); with no record, an open consent.
+  // REVISION-3-1 P1: the permissions of one record are never asked for another character.
+  [$e('eveConnect'),$e('eveProfileConnect')].forEach(b=>b.addEventListener('click',()=>{closeMenu();const active=accounts.read().active;startLogin({char:active,scopes:accounts.scopesFor(active)});}));
   $e('eveAddCharacter').addEventListener('click',()=>startLogin({char:null,scopes:accounts.scopesFor(null)}));
   // intent.char: the character this consent is for (null = any). Every request is base ∪ granted ∪ new.
   // intent.rev: revision of the records when it started; a newer change discards it on return (OQ-032).
@@ -165,7 +167,8 @@
     const client=EVE_CLIENT_ID;
     if(!client){alert(tx('sso.missingClient'));return;}
     const char=Number.isSafeInteger(intent?.char)?intent.char:null;
-    const scopes=Array.isArray(intent?.scopes)&&intent.scopes.length?esiScopeUnion(intent.scopes):accounts.scopesFor(char);
+    // An open consent (no character) asks only for the base (REVISION-3-1 P1).
+    const scopes=char!=null&&Array.isArray(intent?.scopes)&&intent.scopes.length?esiScopeUnion(intent.scopes):accounts.scopesFor(char);
     try{const verifier=rand(48),state=rand(24);sessionStorage.setItem(key,JSON.stringify({verifier,state,client,redirect:base,route:location.hash,at:Date.now(),intent:{char,scopes,rev:accounts.revision()}}));
       const u=new URL('https://login.eveonline.com/v2/oauth/authorize');u.searchParams.set('response_type','code');u.searchParams.set('client_id',client);u.searchParams.set('redirect_uri',base);u.searchParams.set('scope',scopes.join(' '));u.searchParams.set('state',state);u.searchParams.set('code_challenge',await challenge(verifier));u.searchParams.set('code_challenge_method','S256');location.assign(u.href);
     }catch(err){const message=tx('sso.loginOpenFailed',{error:err?.message||String(err)});openProfile();status(message);console.error('EVE SSO redirect failed',err);}
@@ -202,7 +205,7 @@
   window.mmProductionInventoryAuth=Object.freeze({
     identity:()=>session?{id:session.id,name:session.name,assets:session.scopes.includes(assetsScope),structures:session.scopes.includes(structureScope)}:null,
     authorize:async()=>{const active=accounts.read().active;if(!session&&active!=null){try{await renew();}catch(e){/* Consent can establish a new session. */}}
-      return startLogin({char:session?.id??null,scopes:accounts.scopesFor(session?.id??active)});},
+      const char=session?.id??accounts.read().active;return startLogin({char,scopes:accounts.scopesFor(char)});},
     structure:id=>{if(!Number.isSafeInteger(id)||id<=0)throw Error('Invalid structure ID');return productionRead('universe/structures/'+id+'/?compatibility_date=2026-10-01',structureScope);},
     assets:page=>{if(!Number.isSafeInteger(page)||page<1)throw Error('Invalid page');return inventoryRequest('?compatibility_date=2026-10-01&page='+page);},
     names:ids=>{if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>!Number.isSafeInteger(id)||id<=0))throw Error('Invalid asset IDs');return inventoryRequest('names/?compatibility_date=2026-10-01',ids);}
@@ -345,7 +348,7 @@
   $e('eveLogout').addEventListener('click',()=>{
     const id=session?.id??accounts.read().active;
     dropSession();closeMenu();status(tx('sso.disconnected'));
-    if(id!=null)accounts.forget(id).then(r=>{refreshUI();if(r.wasActive&&!session)activate();});
+    if(id!=null)accounts.forget(id).then(reconcile);
   });
   // Row actions and permission switches.
   $e('eveAccountsTable').addEventListener('click',async e=>{
@@ -362,14 +365,13 @@
     }
     if(b.dataset.act==='use'){await accounts.use(id);if(session?.id!==id){dropSession();activate();}else refreshUI();}
     else if(b.dataset.act==='reconnect')startLogin({char:id,scopes:accounts.scopesFor(id)});
-    else if(b.dataset.act==='forget'){if(session?.id===id)dropSession();const r=await accounts.forget(id);refreshUI();if(r.wasActive&&!session)activate();}
+    // REVISION-3-1 P0: without Web Locks a refresh still in flight may install the session while Forget waits;
+    // the session follows what the records say once Forget is done.
+    else if(b.dataset.act==='forget'){if(session?.id===id)dropSession();await accounts.forget(id);reconcile();}
   });
-  // Another tab changed the records: re-read; drop this tab's session if its record changed identity or access.
-  window.addEventListener('storage',e=>{
-    // REVISION-1-1 P1: another tab is importing a backup or running «Borrar Todo». No pending or pagehide save
-    // of this tab may write the keys it replaces; once it is done this tab reloads with what is stored.
-    if(e.key===Accounts.RESTORE_KEY){if(e.newValue!=null)stFreeze();else if(e.oldValue!=null)location.reload();return;}
-    if(e.key!==null&&e.key!==Accounts.KEY)return;
+  // The records changed (another tab, or a write of this tab that waited for the lock): drop this tab's session if
+  // its record changed identity or access, and activate the active record.
+  function reconcile(){
     const doc=accounts.read(),activeOK=doc.active!=null&&doc.chars[doc.active]?.refresh!=null;
     if(session){
       const c=doc.chars[session.id];
@@ -380,6 +382,19 @@
       sessionEpoch++;if(activeOK){activate();return;}
     }else if(activeOK&&!refreshPending){activate();return;}
     refreshUI();
+  }
+  window.addEventListener('storage',e=>{
+    // REVISION-1-1 P1: another tab is importing a backup or running «Borrar Todo». No pending or pagehide save
+    // of this tab may write the keys it replaces; once it is done this tab reloads with what is stored.
+    // REVISION-3-1 P1: a rolled-back operation marks the signal before removing it; then nothing was replaced and
+    // this tab thaws (its pending saves are written) instead of reloading.
+    if(e.key===Accounts.RESTORE_KEY){
+      if(e.newValue!=null){if(e.newValue!==Accounts.RESTORE_REVERTED)stFreeze();}
+      else if(e.oldValue===Accounts.RESTORE_REVERTED)stThaw();else if(e.oldValue!=null)location.reload();
+      return;
+    }
+    if(e.key!==null&&e.key!==Accounts.KEY)return;
+    reconcile();
   });
   // Backup. «Incluir Acceso» is never saved: unchecked on every load and after every export (C7).
   const accessBox=document.querySelector('[data-backup-access]'),accessWarning=document.querySelector('[data-backup-warning]'),backupFile=document.querySelector('[data-backup-file]');

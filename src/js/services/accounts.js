@@ -6,6 +6,9 @@ const Accounts=(()=>{
   const KEY='mm.eve.accounts.v1',CACHE_KEY='mm.esi.cache.v1',LEGACY_KEY='mm.eve.session.v1',LOCK='mm.eve.accounts';
   // Transient: present only while an import or «Borrar Todo» rewrites storage (never holds data).
   const RESTORE_KEY='mm.backup.restoring';
+  // REVISION-3-1 P1: its last value before it goes when the operation was rolled back, so the other tabs thaw
+  // their pending saves instead of reloading.
+  const RESTORE_REVERTED='reverted';
   // OQ-032 (accepted by the owner, REVISION-2-2): revision of the records. It rises with every new generation,
   // Forget and Clear All, never with a rotation, and survives Clear All: a generation is never repeated for an ID
   // and a consent started before a newer change is discarded. A bare integer, never exported.
@@ -88,7 +91,9 @@ const Accounts=(()=>{
     // Other tabs freeze their pending saves while an import or «Borrar Todo» rewrites the whitelist (REVISION-1-1 P1).
     // Set before the first write and removed after the last one; storage events keep that order in every tab.
     // REVISION-1-2 P1: false when it cannot be stored (quota); then nothing is cleared or imported.
-    const signal=on=>{try{if(on)storage.setItem(RESTORE_KEY,String(now()));else storage.removeItem(RESTORE_KEY);return true;}catch(e){return false;}};
+    // REVISION-3-1 P1: a rollback marks the signal before removing it (shorter than the time it holds, so it fits).
+    const signal=(on,reverted=false)=>{try{if(on)storage.setItem(RESTORE_KEY,String(now()));
+      else{if(reverted){try{storage.setItem(RESTORE_KEY,RESTORE_REVERTED);}catch(e){}}storage.removeItem(RESTORE_KEY);}return true;}catch(e){return false;}};
     const validChar=(c,id)=>object(c)&&c.id===id&&typeof c.name==='string'&&c.name.length>=1&&
       (c.refresh===null||typeof c.refresh==='string'&&c.refresh.length>=1)&&Array.isArray(c.scopes)&&
       c.scopes.every(s=>typeof s==='string')&&Number.isSafeInteger(c.gen)&&typeof c.verified==='boolean';
@@ -210,7 +215,7 @@ const Accounts=(()=>{
     const clearCache=()=>withLock(()=>{storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));return {status:'ok'};});
     const clearAll=()=>withLock(()=>{
       if(!signal(true))return {status:'signal-failed'};
-      try{bump();}catch(e){signal(false);return {status:'signal-failed'};}
+      try{bump();}catch(e){signal(false,true);return {status:'signal-failed'};}
       try{for(const k of [...planKeys(),...SETTING_KEYS,KEY,CACHE_KEY,LEGACY_KEY])storage.removeItem(k);}
       finally{signal(false);}
       return {status:'ok'};
@@ -274,20 +279,26 @@ const Accounts=(()=>{
       if(checked.status!=='ok')return Promise.resolve(checked);
       const b=checked.data;
       return withLock(()=>{
-        const plans=planKeys(),keys=[...plans,...SETTING_KEYS,KEY,CACHE_KEY],snapshot=new Map();
+        // REVISION-3-1 P0: the revision is part of the snapshot, so a rollback never lacks the byte it grew by.
+        const plans=planKeys(),keys=[...plans,...SETTING_KEYS,KEY,CACHE_KEY,REV_KEY],snapshot=new Map();
         try{for(const k of keys)snapshot.set(k,storage.getItem(k));}catch(e){return {status:'write-failed',restored:true};}
         // REVISION-2-1 P1: nothing was written; its own status, so the page reports the full storage, not the file.
         if(!signal(true))return {status:'signal-failed'};
+        let reverted=false;
         try{
           for(const [group,list] of [['plans',plans],['settings',SETTING_KEYS]])
             for(const k of list){if(own(b[group],k))storage.setItem(k,b[group][k]);else storage.removeItem(k);}
+          // REVISION-3-1 P1: replacing the records always takes a new revision, even when none is left; it is
+          // stored last, so a failed write before it leaves nothing to undo there.
+          const rev=b.accounts?revision()+1:null;
           if(b.accounts){
             const d=empty();d.active=b.accounts.active;
             for(const c of b.accounts.chars)d.chars[c.id]={id:c.id,name:c.name,refresh:c.refresh,scopes:[...c.scopes],
-              gen:bump(),verified:false,addedAt:now()};
+              gen:rev,verified:false,addedAt:now()};
             write(d);
           }
           storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));
+          if(rev!=null)storage.setItem(REV_KEY,String(rev));
           return {status:'ok'};
         }catch(e){
           // Free the space of every whitelisted key first: the originals fitted together, so they fit again
@@ -296,13 +307,14 @@ const Accounts=(()=>{
           for(const [k,v] of snapshot){try{if(v!=null)storage.setItem(k,v);}catch(_){}}
           let restored=true;
           for(const [k,v] of snapshot){try{if(storage.getItem(k)!==v)restored=false;}catch(_){restored=false;}}
+          reverted=restored;
           return {status:'write-failed',restored};
-        }finally{signal(false);}
+        }finally{signal(false,reverted);}
       });
     }
     return Object.freeze({read,revision,withLock,refresh,login,removePermission,forget,use,clearCache,clearAll,migrate,
       exportBackup,validateBackup,importBackup,scopesFor});
   }
-  return Object.freeze({KEY,CACHE_KEY,LEGACY_KEY,LOCK,RESTORE_KEY,REV_KEY,PLAN_KEYS,SETTING_KEYS,decodeJwt,scopesOf,claimsOk,validatorsFrom,create});
+  return Object.freeze({KEY,CACHE_KEY,LEGACY_KEY,LOCK,RESTORE_KEY,RESTORE_REVERTED,REV_KEY,PLAN_KEYS,SETTING_KEYS,decodeJwt,scopesOf,claimsOk,validatorsFrom,create});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Accounts;
