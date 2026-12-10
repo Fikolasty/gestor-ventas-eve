@@ -174,13 +174,24 @@ const Accounts=(()=>{
         if(!jwt||!claimsOk(jwt.payload,id,client,now())){lose(id,c.gen,used);return {status:'invalid'};}
         if(!c.verified){
           // A JWKS lookup that never ends is a network failure, not a bad signature: the record keeps its access.
-          let signed=false;try{signed=!!verifyJwt&&!!await deadline(()=>verifyJwt(token,{signature:true}));}catch(e){if(e?.timeout){rotate(id,c.gen,used,tokens.refresh_token);throw e;}signed=false;}
+          // REVISION-4-1 P1: the deadline aborts the lookup too, so the next renewal of this tab starts a new one.
+          const stop=typeof AbortController==='function'?new AbortController():null;
+          let signed=false;try{signed=!!verifyJwt&&!!await deadline(()=>verifyJwt(token,{signature:true,...(stop?{signal:stop.signal}:{})}),stop);}catch(e){if(e?.timeout){rotate(id,c.gen,used,tokens.refresh_token);throw e;}signed=false;}
           if(!signed){lose(id,c.gen,used);return {status:'invalid'};}
         }
         const d=read(),cur=d.chars[id];
         if(!cur||cur.gen!==c.gen||cur.refresh!==used)return {status:'stale'};
         cur.refresh=typeof tokens.refresh_token==='string'&&tokens.refresh_token?tokens.refresh_token:used;
-        cur.scopes=scopesOf(jwt.payload);cur.verified=true;write(d);
+        cur.scopes=scopesOf(jwt.payload);cur.verified=true;
+        // REVISION-4-1 P0: EVE consumed the refresh used and storage refuses the rotated one: the record goes
+        // Sin Acceso now (if it is still the one this POST used), so the row offers «Reconectar» at once.
+        try{write(d);}
+        catch(e){
+          if(cur.refresh===used)throw e;
+          const stored=read().chars[id];if(!stored||stored.gen!==c.gen||stored.refresh!==used)return {status:'stale'};
+          try{lose(id,c.gen,used);}catch(err){/* Storage refuses every write: report the loss all the same. */}
+          return {status:'lost'};
+        }
         return {status:'ok',id,name:cur.name,token,scopes:[...cur.scopes],refresh:cur.refresh,gen:cur.gen,
           expires:now()+(Number(tokens.expires_in)||1200)*1000-30000};
       }

@@ -599,6 +599,25 @@ class AccountsTests(unittest.TestCase):
   self.assertEqual(p2.evaluate("window.__alive"),1,'page 2 was not reloaded')
   self.assertEqual(p2.evaluate("$('cMargin').value"),'77')
 
+ def test_a_rolled_back_import_never_rewrites_a_settings_save_already_done_in_the_other_page(self):
+  # REVISION-4-1 P1: page 2 saved its edit long ago; page 1 saves a newer one, then its import is rolled back.
+  # Page 2 thaws with nothing pending: the newer Settings of page 1 stay.
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  saved=lambda:json.loads(p1.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')") or '{"f":{}}')['f'].get('cMargin')
+  p2.evaluate("()=>{const e=$('cMargin');e.value='70';e.dispatchEvent(new Event('input',{bubbles:true}));}")
+  p2.wait_for_timeout(600);self.assertEqual(saved(),'70','page 2 saved its edit')
+  p1.evaluate("()=>{const e=$('cMargin');e.value='71';e.dispatchEvent(new Event('input',{bubbles:true}));}")
+  p1.wait_for_timeout(600);self.assertEqual(saved(),'71','page 1 saved the newer edit')
+  p1.evaluate("""()=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+   if(k==='mm.esi.cache.v1')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v);};}""")
+  self.open_profile(p1)
+  self.import_file(json.dumps({'version':1,'app':'market-moves','exportedAt':'2026-12-10T10:00:00.000Z','plans':{},
+   'settings':{'mm.nullMarket.v1':'UALX-3'}}))
+  p1.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Respaldo No Válido'")
+  p2.wait_for_timeout(1000)
+  self.assertEqual(saved(),'71','the page with nothing pending never writes its older Settings again')
+
  def test_add_character_with_the_active_record_sin_acceso_asks_only_for_the_base(self):
   # REVISION-3-1 P1: A is active without access and has optional permissions; B is a new character.
   wallet='esi-wallet.read_character_wallet.v1'

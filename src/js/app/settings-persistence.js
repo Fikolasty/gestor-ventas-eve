@@ -34,7 +34,8 @@ function stSavedValue(e){
 function stSaveNow(){if(stBusy)return;const o={v:1,f:{},ui:{light:!$('themeLight').checked}};
   stFields().forEach(e=>{o.f[e.id]=e.type==='checkbox'?e.checked:stSavedValue(e);});
   try{localStorage.setItem(ST_KEY,JSON.stringify(o));}catch(e){}}
-function stSave(){clearTimeout(stT);stT=setTimeout(stSaveNow,250);}
+// REVISION-4-1 P1: a save that ran is no longer pending (stFreeze would otherwise hold and rewrite it on thaw).
+function stSave(){clearTimeout(stT);stT=setTimeout(()=>{stT=0;stSaveNow();},250);}
 // C5: before an import or «Borrar Todo» reloads the page, no pending or pagehide save may write Settings again,
 // and neither may Mining's (REVISION-1-1 P1): it listens to mm-storage-freeze / mm-storage-thaw.
 // REVISION-2-2 P1: a refused operation (storage full) thaws them again, and an edit still pending is saved then.

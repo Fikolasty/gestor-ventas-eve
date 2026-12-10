@@ -188,7 +188,8 @@ function checklistV1Valid(data){
  if(!Object.entries(over).every(([id,v])=>CHECKLIST_V1_BUY.includes(id)&&!Object.hasOwn(done,id)&&CHECKLIST_OPTIONS.includes(v)))return false;
  const prices=entry=>checklistObject(entry)&&Object.entries(entry).every(([k,v])=>CHECKLIST_EDITABLE.includes(k)&&checklistIsk(v));
  return Object.entries(custom).every(([id,v])=>id==='bp'?checklistIsk(v):CHECKLIST_V1_BUY.includes(id)&&prices(v))&&
-  Object.keys(custom.ozone??{}).every(k=>!Object.hasOwn(custom.ice??{},k)||checklistIsk(custom.ice[k]+custom.ozone[k]));
+  // REVISION-4-1 P1: an ozone price is kept only by adding it to the same ice price; alone, the reader drops it.
+  Object.keys(custom.ozone??{}).every(k=>Object.hasOwn(custom.ice??{},k)&&checklistIsk(custom.ice[k]+custom.ozone[k]));
 }
 // Whitelist writer of one plan: confirm, copied, editing and draft can never reach storage.
 function serializeChecklist(state){

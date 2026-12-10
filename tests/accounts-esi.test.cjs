@@ -211,7 +211,10 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
    'checklist v1 seven steps and an extra key':{done:{pi:'make',ice:'order',ozone:'order',haul:true,stock:true,jobs:true,sell:true,extra:true}},
    // REVISION-3-2 P1: an explicit null is not an absent field; the reader would restore an empty default checklist.
    'checklist v1 null done, over and custom':{done:null,over:null,custom:null},'checklist v1 null done':{done:null},
-   'checklist v1 null over':{over:null},'checklist v1 null custom':{custom:null}}).map(([name,plan])=>
+   'checklist v1 null over':{over:null},'checklist v1 null custom':{custom:null},
+   // REVISION-4-1 P1: an ozone price without its ice price has no joined total; the reader would drop it.
+   'checklist v1 ozone price without ice':{custom:{ozone:{order:3}}},
+   'checklist v1 ozone price without that ice price':{custom:{ice:{local:5},ozone:{order:3}}}}).map(([name,plan])=>
    [name,JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:1,...plan}}})}})])),
   ...Object.fromEntries(Object.entries({'jobs v1 unexpected field':{...JSON.parse(APP['mm.production.jobs.v1']),extra:1},
    'jobs v1 with a split':{...JSON.parse(APP['mm.production.jobs.v1']),split:[2]},
@@ -454,6 +457,65 @@ test('a rotated refresh that cannot be stored after a JWKS timeout leaves the re
  st.setItem=(k,v)=>{if(k===KEY&&String(v).includes('"R1"'))throw Error('QuotaExceededError');set(k,v);};
  await assert.rejects(tab(st,{srv,timeoutMs:40,verifyJwt:()=>new Promise(()=>{})}).refresh(1),/timeout/i);
  assert.equal(JSON.parse(st.getItem(KEY)).chars[1].refresh,null,'«Sin Acceso»: the row shows «Reconectar»');
+});
+
+test('a valid renewal whose rotated refresh cannot be stored leaves the record without access at once',async()=>{
+ // REVISION-4-1 P0: EVE consumed R0 and the quota refuses R1: «Reconectar» from this first failure, no second POST.
+ for(const verified of [true,false]){
+  const st=memory({[KEY]:doc([{id:1,refresh:'R0',verified},{id:2,refresh:'S0'}])}),srv=server({R0:{id:1,next:'R1'}}),set=st.setItem;
+  st.setItem=(k,v)=>{if(k===KEY&&String(v).includes('"R1"'))throw Error('QuotaExceededError');set(k,v);};
+  const r=await tab(st,{srv}).refresh(1);
+  assert.equal(r.status,'lost',String(verified));assert.equal(r.token,undefined,'no access is installed');
+  const d=JSON.parse(st.getItem(KEY));
+  assert.equal(d.chars[1].refresh,null,'«Sin Acceso»: the row shows «Reconectar»');
+  assert.equal(d.chars[1].gen,1,'same generation');assert.equal(d.chars[2].refresh,'S0','the other record is untouched');
+  assert.deepEqual(srv.posts,['R0']);
+ }
+});
+
+test('a rotation storage refuses after another tab changed the record never marks it Sin Acceso',async()=>{
+ // REVISION-4-1 P0: the generation and the refresh used are checked before «Sin Acceso».
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'}])}),srv=server({R0:{id:1,next:'R1'}}),set=st.setItem;
+ const newer=doc([{id:1,refresh:'N0',gen:5}]);
+ st.setItem=(k,v)=>{if(k===KEY&&String(v).includes('"R1"')){set(k,newer);throw Error('QuotaExceededError');}set(k,v);};
+ assert.equal((await tab(st,{srv}).refresh(1)).status,'stale');
+ assert.equal(st.getItem(KEY),newer);
+});
+
+test('a stalled JWKS lookup is aborted at the deadline, so the next renewal in the same tab looks it up again',async()=>{
+ // REVISION-4-1 P1: eve-sso.js's own jwks() and verifyJwt(), run with Accounts as the page runs them.
+ const source=read('src/js/auth/eve-sso.js'),from=source.indexOf('  let jwksWait'),to=source.indexOf('  let storage=null');
+ assert.ok(from>0&&to>from);
+ const {subtle}=require('node:crypto').webcrypto;
+ const keys=await subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const jwk={...await subtle.exportKey('jwk',keys.publicKey),kid:'k'};
+ const signed=async token=>{const body=token.split('.').slice(0,2).join('.');
+  return body+'.'+Buffer.from(await subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(body))).toString('base64url');};
+ const srv=server({R0:{id:1,next:'R1'},R1:{id:1,next:'R2'}}),tokenFetch=srv.fetch;
+ const lookups=[];let stall=true;
+ const fetch=async(url,opt={})=>{
+  if(String(url).includes('/oauth/token')){const r=await tokenFetch(url,opt);const body=await r.json();
+   return {...r,json:async()=>({...body,access_token:await signed(body.access_token)})};}
+  lookups.push(String(url));
+  if(String(url).includes('.well-known')){
+   if(stall)return new Promise((_,reject)=>opt.signal?.addEventListener('abort',()=>reject(Error('aborted'))));
+   return {ok:true,json:async()=>({jwks_uri:'https://login.eveonline.com/oauth/jwks'})};
+  }
+  return {ok:true,json:async()=>({keys:[jwk]})};
+ };
+ const ctx=vm.createContext({fetch,URL,AbortController,TextEncoder,Uint8Array,Error,Date,Array,Number,String,JSON,
+  crypto:{subtle},atob:s=>Buffer.from(s,'base64').toString('binary'),EVE_CLIENT_ID:CLIENT,
+  jsonPart:x=>JSON.parse(Buffer.from(x,'base64url').toString())});
+ vm.runInContext(source.slice(from,to),ctx);
+ const verifyJwt=vm.runInContext('verifyJwt',ctx);
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0',verified:false}])});
+ const a=tab(st,{fetch,verifyJwt:(t,o)=>verifyJwt(t,o),timeoutMs:60});
+ await assert.rejects(a.refresh(1),/timeout/i,'first renewal: the lookup stalls');
+ stall=false;
+ const r=await a.refresh(1);
+ assert.equal(r.status,'ok','second renewal in the same tab');
+ assert.equal(lookups.filter(u=>u.includes('.well-known')).length,2,'the stalled lookup is not reused');
+ assert.equal(JSON.parse(st.getItem(KEY)).chars[1].verified,true);
 });
 
 test('app data with every optional field is accepted (plan name and repeat, Result price of my system)',async()=>{

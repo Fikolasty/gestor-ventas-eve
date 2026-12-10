@@ -19,22 +19,32 @@
   const scopesOf=token=>Accounts.scopesOf(Accounts.decodeJwt(token)?.payload);
   const jsonPart=x=>JSON.parse(atob(x.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(x.length/4)*4,'=')));
   // JWKS is cached in memory for this tab only.
+  // REVISION-4-1 P1: a caller's signal (the renewal deadline) aborts a lookup still in flight and frees jwksWait,
+  // so a stalled lookup is never reused by the next renewal of this tab.
   let jwksWait=null;
-  function jwks(){
-    if(!jwksWait)jwksWait=(async()=>{
-      const metadata=await fetch('https://login.eveonline.com/.well-known/oauth-authorization-server').then(r=>{if(!r.ok)throw Error('Metadatos SSO HTTP '+r.status);return r.json()});
-      const jwksUrl=new URL(metadata.jwks_uri);if(jwksUrl.protocol!=='https:'||jwksUrl.hostname!=='login.eveonline.com')throw Error('JWKS inesperado.');
-      return fetch(jwksUrl.href).then(r=>{if(!r.ok)throw Error('JWKS HTTP '+r.status);return r.json()});
-    })().catch(err=>{jwksWait=null;throw err;});
-    return jwksWait;
+  function jwks(signal){
+    if(!jwksWait){
+      const ctrl=typeof AbortController==='function'?new AbortController():null,opt=ctrl?{signal:ctrl.signal}:{};
+      let settled=false;
+      const wait=(async()=>{
+        const metadata=await fetch('https://login.eveonline.com/.well-known/oauth-authorization-server',opt).then(r=>{if(!r.ok)throw Error('Metadatos SSO HTTP '+r.status);return r.json()});
+        const jwksUrl=new URL(metadata.jwks_uri);if(jwksUrl.protocol!=='https:'||jwksUrl.hostname!=='login.eveonline.com')throw Error('JWKS inesperado.');
+        return fetch(jwksUrl.href,opt).then(r=>{if(!r.ok)throw Error('JWKS HTTP '+r.status);return r.json()});
+      })().then(keys=>{settled=true;return keys;},err=>{settled=true;if(jwksWait===wait)jwksWait=null;throw err;});
+      wait.stop=()=>{if(settled)return;if(jwksWait===wait)jwksWait=null;try{ctrl?.abort();}catch(e){}};
+      jwksWait=wait;
+    }
+    const wait=jwksWait;
+    if(signal){if(signal.aborted)wait.stop();else signal.addEventListener('abort',()=>wait.stop(),{once:true});}
+    return wait;
   }
   // Shared by the login callback and the first refresh of an imported record.
-  async function verifyJwt(token,{signature=true}={}){
+  async function verifyJwt(token,{signature=true,signal=null}={}){
     const parts=String(token).split('.');if(parts.length!==3)throw Error('Token JWT inválido.');
     const header=jsonPart(parts[0]),pilot=jsonPart(parts[1]);
     if(header.alg!=='RS256'||!header.kid)throw Error('Algoritmo JWT no permitido.');
     if(signature){
-      const keys=await jwks();
+      const keys=await jwks(signal);
       const jwk=keys.keys.find(k=>k.kid===header.kid&&k.kty==='RSA');if(!jwk)throw Error('No se encontró la clave de firma.');
       const publicKey=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
       const sig=Uint8Array.from(atob(parts[2].replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(parts[2].length/4)*4,'=')),c=>c.charCodeAt(0));
