@@ -61,7 +61,7 @@ html[lang=en] #mining .lunar-guide-title span:last-child{color:inherit}
 #mining .mn-scenario-hero{scroll-margin-top:85px}
 #mining .mn-scenario-hero h2 span{color:var(--clay)}
 #mining .mn-scenario-hero h2 .guide-title-text{color:inherit}
-#mining .mn-spotlight-card{position:relative;isolation:isolate;overflow:hidden;min-height:180px;margin:12px 0;border:1px solid var(--thrust);border-radius:8px;background:#211a12;color:#faf9f5}
+#mining .mn-spotlight-card{position:relative;isolation:isolate;overflow:hidden;min-height:180px;margin:12px 0;border:1px solid var(--thrust);border-radius:8px;background:#211a12;color:#f1f1f1}
 #mining .mn-result-spotlight[hidden]{display:none}
 #mining .mn-spotlight-card>img{position:absolute;right:0;top:0;width:55%;height:100%;object-fit:cover;object-position:center;z-index:-2}
 #mining .mn-spotlight-card::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#211a12 30%,#211a12a0 52%,transparent);z-index:-1}
@@ -279,7 +279,7 @@ html.light #mining #mnRoot .mn-price select{color-scheme:light}
 #mining #mnRoot .mn-result-spotlight:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 #mining #mnRoot .mn-spotlight-card{min-height:270px;display:flex;align-items:center;margin:0;border-color:var(--clay)}
 #mining #mnRoot .mn-spotlight-copy{padding:clamp(16px,4vw,42px)}
-#mining #mnRoot .mn-spotlight-copy strong{font-size:clamp(27px,5vw,64px)!important;color:#faf9f5}
+#mining #mnRoot .mn-spotlight-copy strong{font-size:clamp(27px,5vw,64px)!important;color:#f1f1f1}
 #mining #mnRoot .mn-spotlight-copy h3{font-size:clamp(24px,3vw,38px)}
 #mining #mnRoot .mn-spotlight-card>img{width:63%;object-fit:cover}
 #mining #mnRoot :is(.mn-spotlight-rank,.mn-spotlight-first td:last-child){color:var(--clay)}

@@ -13,7 +13,7 @@ test('C.4b: Settings field card keeps its winning CSS declaration', () => {
   assert.doesNotMatch(legacy, /#settings \.st-f\{background:#151515;border-color:/);
   assert.equal((legacy.match(/#settings \.st-f\{/g)||[]).length, 1);
   assert.match(legacy, /#settings \.st-f\{padding:10px 12px 12px;border-radius:10px;background:linear-gradient\(/);
-  assert.match(legacy, /border:1px solid rgba\(222,220,209,\.07\);box-shadow:inset/);
+  assert.match(legacy, /border:1px solid rgba\(255,255,255,\.07\);box-shadow:inset/);
 });
 
 test('C.4b: Settings tool actions keep their final alignment and margins', () => {

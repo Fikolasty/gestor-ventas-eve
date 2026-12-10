@@ -9,7 +9,7 @@ body .top.mm-ho-root{
   width:100%!important;max-width:none!important;
   min-height:0!important;margin:0!important;
   padding:10px max(20px,calc((100vw - 1490px)/2)) 0!important;
-  border-bottom:1px solid rgba(222,220,209,.13)!important;
+  border-bottom:1px solid rgba(255,255,255,.13)!important;
   background:var(--header-surface)!important;
   box-shadow:0 5px 22px rgba(0,0,0,.24)!important;
 }
@@ -35,7 +35,7 @@ body .top.mm-ho-root #mmTabs>.mm-ho-main{
   justify-self:center!important;justify-content:center!important;
   gap:2px!important;min-width:0!important;width:auto!important;
   min-height:46px!important;padding:4px!important;
-  border:1px solid rgba(222,220,209,.18)!important;
+  border:1px solid rgba(255,255,255,.18)!important;
   border-radius:999px!important;background:rgba(0,0,0,.27)!important;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.25)!important;
 }
@@ -55,7 +55,7 @@ body .top.mm-ho-root .mm-ho-main .mm-mod{
   border:0!important;border-radius:999px!important;
   background:transparent!important;box-shadow:none!important;
   font:600 13px/1.2 var(--f-ui,system-ui)!important;
-  color:var(--mut,#c2c0b6)!important;white-space:nowrap!important;
+  color:var(--mut,#aaaaaa)!important;white-space:nowrap!important;
   transition:background .15s,color .15s;
 }
 body .top.mm-ho-root .mm-ho-main .mm-home::after{content:var(--mm-i18n-home, "")}
@@ -65,7 +65,7 @@ body .top.mm-ho-root .mm-ho-main .mm-mining-icon,
 body .top.mm-ho-root .mm-ho-main .mm-skills-icon{display:none!important}
 body .top.mm-ho-root .mm-ho-main .mm-home:hover,
 body .top.mm-ho-root .mm-ho-main .mm-mod:hover{
-  color:var(--txt)!important;background:rgba(222,220,209,.1)!important;
+  color:var(--txt)!important;background:rgba(255,255,255,.1)!important;
 }
 body .top.mm-ho-root .mm-ho-main .mm-mod[aria-selected="true"]{
   color:var(--txt)!important;font-weight:750!important;
@@ -89,13 +89,13 @@ body .top.mm-ho-root>.mm-top-actions>.top-guide-action{
   justify-content:center!important;flex:0 0 auto!important;gap:7px!important;
   width:auto!important;min-width:0!important;height:38px!important;min-height:38px!important;
   margin:0!important;padding:8px 11px!important;
-  border:1px solid rgba(222,220,209,.2)!important;border-radius:999px!important;
+  border:1px solid rgba(255,255,255,.2)!important;border-radius:999px!important;
   background:rgba(255,255,255,.055)!important;box-shadow:none!important;
   color:var(--txt)!important;font:650 12px/1.2 var(--f-ui)!important;
 }
 body .top.mm-ho-root>.mm-top-actions>.top-header-action:hover,
 body .top.mm-ho-root>.mm-top-actions>.top-guide-action:hover{
-  background:rgba(222,220,209,.13)!important;border-color:rgba(222,220,209,.35)!important;
+  background:rgba(255,255,255,.13)!important;border-color:rgba(255,255,255,.35)!important;
 }
 body .top.mm-ho-root .mm-top-actions .top-header-action .ic,
 body .top.mm-ho-root .mm-top-actions .top-guide-action .ic{
@@ -110,7 +110,7 @@ body .top.mm-ho-root .mm-top-actions .mm-theme{
   display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;
   gap:7px!important;min-width:0!important;min-height:38px!important;
   height:38px!important;margin:0!important;padding:0 9px!important;
-  border-radius:999px!important;border:1px solid rgba(222,220,209,.16)!important;
+  border-radius:999px!important;border:1px solid rgba(255,255,255,.16)!important;
   background:rgba(255,255,255,.045)!important;
   font:650 12px/1.2 var(--f-ui)!important;white-space:nowrap!important;
 }
@@ -120,7 +120,7 @@ body .top.mm-ho-root>.mm-top-actions>.mm-profile-row{
   justify-content:flex-start!important;grid-column:auto!important;grid-row:auto!important;
   flex:0 0 auto!important;width:auto!important;min-width:0!important;
   padding:0 0 0 7px!important;margin:0!important;
-  border-left:1px solid rgba(222,220,209,.16)!important;
+  border-left:1px solid rgba(255,255,255,.16)!important;
 }
 body .top.mm-ho-root .mm-profile-row .eve-identity{
   display:flex!important;position:relative!important;width:auto!important;
@@ -132,7 +132,7 @@ body .top.mm-ho-root .mm-profile-row .eve-identity-button{
   width:auto!important;max-width:203px!important;min-width:0!important;
   min-height:40px!important;height:40px!important;
   padding:3px 10px 3px 4px!important;margin:0!important;
-  border:1px solid rgba(222,220,209,.2)!important;border-radius:999px!important;
+  border:1px solid rgba(255,255,255,.2)!important;border-radius:999px!important;
   background:rgba(255,255,255,.065)!important;box-shadow:none!important;
 }
 body .top.mm-ho-root .mm-profile-row .eve-identity-button:hover{

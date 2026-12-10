@@ -3534,3 +3534,7 @@ Pedido explícito del propietario; solo layout de Planeación. Ninguna fórmula,
 **Limitaciones:** ESI/SSO real no probado extremo a extremo.
 
 **Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE.
+
+## Tema oscuro neutro estilo YouTube — FONDO-NEUTRO-01 (2026-12-10, candidata local)
+
+**Decisión nueva del propietario:** el tema Dark pasa a negros/grises neutros sin tinte (fondo `#0f0f0f`, tarjetas `#181818`, paneles `#212121`, líneas blancas .10/.12, texto `#f1f1f1`/`#aaaaaa`) y sustituye la «profundidad gris cálida» aprobada en §56 (B.14) solo para Dark. La foto de fondo queda al 5 % mediante `--bg-photo-opacity` (WebP 1280 px) y `body::after` sin overlay. Light, acentos, semánticos y rarezas sin cambios. Candidata local, sin aprobación de publicación; no es LIVE.
