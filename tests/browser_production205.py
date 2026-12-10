@@ -1570,9 +1570,14 @@ class ProductionJobsTests(unittest.TestCase):
      # CAMBIO-3: Main's Trabajos sits in its Runs · ME · TE · implant zone, its right edge on the Alts' Trabajos.
      jobs=page.evaluate('''()=>({head:!!document.querySelector('[data-char-row="0"] .fp-char-head [data-char-field]'),
        zone:!!document.querySelector('[data-char-row="0"] .fp-char-fields [data-char-field="jobs"]'),
-       right:[0,1].map(i=>document.querySelector(`[data-char-field="jobs"][data-char="${i}"]`).closest('.fp-cf-box').getBoundingClientRect().right)})''')
+       right:[0,1].map(i=>document.querySelector(`[data-char-field="jobs"][data-char="${i}"]`).closest('.fp-cf-box').getBoundingClientRect().right),
+       top:['jobs','runs'].map(k=>document.querySelector(`[data-char-field="${k}"][data-char="0"]`).closest('.fp-cf').getBoundingClientRect().top),
+       w:['jobs','runs'].map(k=>document.querySelector(`[data-char-field="${k}"][data-char="0"]`).closest('.fp-cf-box').getBoundingClientRect().width)})''')
      self.assertEqual((jobs['head'],jobs['zone']),(False,True),label)
      if width in (390,630,980,1440):self.assertLessEqual(abs(jobs['right'][0]-jobs['right'][1]),1,(label,'Main Trabajos lines up with the Alts',jobs['right']))
+     # trabajos-main-fila-runs-me: Main's Trabajos looks like Runs (label above, same box) and, with room, shares its row.
+     self.assertLessEqual(abs(jobs['w'][0]-jobs['w'][1]),1,(label,'Main Trabajos box = Runs box',jobs['w']))
+     if width==1440:self.assertLessEqual(abs(jobs['top'][0]-jobs['top'][1]),2,(label,'Main Trabajos on the Runs row',jobs['top']))
      if width<=980:self.assertTrue(all(row['stacked'] for row in info),(label,'two lines'))
   page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light");ProductionUI.render()}')
 

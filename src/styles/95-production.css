@@ -397,14 +397,16 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production .fp-char-remove{flex:none;width:var(--fp-char-x);height:28px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--prod-blue);opacity:.7;font-size:20px;line-height:1;cursor:pointer}
 #production .fp-char-remove:hover{background:none;color:var(--prod-blue-text);opacity:1}
 #production .fp-char-remove:focus-visible{outline:2px solid var(--prod-blue);outline-offset:-2px;opacity:1}
-/* Trabajos sits on the row line, compact: its label beside the field. CAMBIO-3: Main's sits at the right of its zone,
-   then a slot of --fp-char-x with the head's 8 px gap, so its right edge is the Alts' one. */
-#production .fp-char-head .fp-cf,#production .fp-char-end .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
-#production .fp-char-head .fp-cf-box,#production .fp-char-end .fp-cf-box{width:56px}
+/* An Alt's Trabajos sits on the row line, compact: its label beside the field. CAMBIO-3: Main's sits at the right of its zone
+   painted like Runs (label above, 72 px), then a slot of --fp-char-x with the head's 8 px gap, so its right edge is the Alts' one. */
+#production .fp-char-head .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
+#production .fp-char-head .fp-cf-box{width:56px}
+#production .fp-char-fields .fp-char-end .fp-cf{flex:none;width:72px}
 #production .fp-char-fields{display:grid;grid-template-columns:repeat(3,72px) auto;align-items:end;gap:8px 12px}
 #production .fp-char-fields:has(.fp-char-end){grid-template-columns:repeat(3,72px) auto minmax(0,1fr)}
 #production .fp-char-fields .fp-implant{align-self:center;margin-top:18px}
 #production .fp-char-end{display:flex;align-items:center;gap:8px;justify-self:end;min-width:0}
+#production .fp-char-fields .fp-char-end{align-items:flex-end}
 #production .fp-char-x{flex:none;width:var(--fp-char-x)}
 /* Alt: Trabajos + × are one indivisible group at the right edge of whichever line it lands on (same 8 px gap as Main's). */
 #production .fp-char-head .fp-char-end{flex:none;margin-left:auto}
