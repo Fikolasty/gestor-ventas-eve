@@ -13,6 +13,13 @@ const readers=vm.runInNewContext(read('src/js/domain/production-materials.js')+r
  read('src/js/domain/production.js')+read('src/js/domain/production-result.js')+read('src/js/domain/production-checklist.js')+
  read('src/js/ui/production-jobs.js')+'\n({readProductionPlan,readProductionResult,readChecklistPlan,readJobsBatch,productionPlanText,readProductionRepeat,recipes:FUEL_RECIPES})');
 const OmegaPersistence=require('../src/js/domain/omega-persistence.js');
+// REVISION-1-2 P1: the Mining plan is validated with Mining's own reader (src/mining.js), run here on its defaults.
+const miningSource=read('src/mining.js');
+const miningPart=(a,b)=>{const i=miningSource.indexOf(a),j=miningSource.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a+' -> '+b);return miningSource.slice(i,j);};
+const miningReader=()=>vm.runInNewContext(read('src/mining_data.js')+'\n'+miningPart('  const COLS=MINE.cols','  let saveTimer=0')+
+ miningPart('  function readMiningPlan(','  function restoreMiningPlan(')+'\n({miningPlanExact})');
+// A missing reader is not swallowed: every Mining case of test 3 and the round trip of test 4 then fail.
+try{readers.miningPlanExact=miningReader().miningPlanExact;}catch(e){readers.miningPlanExact=()=>{throw e;};}
 
 const CLIENT='114bbd2659384151ac3b0096f183dd3b';
 const BASE=['esi-skills.read_skills.v1','esi-characters.read_standings.v1','esi-assets.read_assets.v1','esi-universe.read_structures.v1'];
@@ -79,7 +86,9 @@ const APP={
  'mm.production.result.v1':JSON.stringify({v:1,where:'system',price:'jita',materials:{}}),
  'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:2,done:{},mode:'profit',includeBp:false,over:{},custom:{}}}}),
  'mm.production.jobs.v1':JSON.stringify({v:1,id:'batch-1',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:2,slots:2,perJob:3600,startedAt:1,marks:{0:'done'}}),
- 'marketMoves.miningPlan.v1':JSON.stringify({version:1,values:{acc:3,hrs:2}}),
+ 'marketMoves.miningPlan.v1':JSON.stringify({version:1,values:{mat:'ice',lv:3,imp:5,boost:'',met:'isk',tier:'T2',shipClass:'exhumer',
+  costShip:'Hulk',att:'remap',patt:'base',acc:3,hrs:2.5,daysAfter:12,barge:'Covetor',ptier:'T1',plexManual:null,esPlex:0,omegaPlex:500,
+  cmp:false,base:'sell',boost2:'',pimp:'1',dmat:'moon',freeSP:0,iceLoc:'jita',unloadSec:65,item:{moon:'Monazite',ice:'Krystallos',gas:'Golden Cytoserocin'}}}),
  'gestorVentas.ajustes.v1':JSON.stringify({v:1,f:{skAcc:'4',cTax:'4.2',shipOn:true,refImp:'0.02'},ui:{light:false}}),
  'mm.nullMarket.v1':'HY-RWO',
  'marketmoves.skillbooks.v1':JSON.stringify({skAcc:true,skBR:false})
@@ -167,6 +176,15 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
   'checklist':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{abc:{v:2}}})}}),
   'jobs':JSON.stringify({...good,plans:{'mm.production.jobs.v1':JSON.stringify({v:1,id:'',fuel:1})}}),
   'mining':JSON.stringify({...good,plans:{'marketMoves.miningPlan.v1':JSON.stringify({version:2,values:{}})}}),
+  // REVISION-1-2 P1: fields Mining's reader ignores or replaces are discarded values, never a valid plan.
+  ...Object.fromEntries(Object.entries({'mining review case':{version:1,values:{hrs:'bad',other:1}},
+   'mining wrong type':{version:1,values:{hrs:'bad'}},'mining unknown field':{version:1,values:{acc:3,other:1}},
+   'mining unknown top field':{version:1,values:{acc:3},extra:1},'mining values array':{version:1,values:[]},
+   'mining clamped hours':{version:1,values:{hrs:99}},'mining level':{version:1,values:{lv:2}},'mining implant':{version:1,values:{imp:3}},
+   'mining ship':{version:1,values:{costShip:'Raven'}},'mining tier':{version:1,values:{tier:'T3'}},
+   'mining item':{version:1,values:{item:{moon:5}}},'mining item field':{version:1,values:{item:{rock:'x'}}},
+   'mining null number':{version:1,values:{acc:null}}}).map(([name,plan])=>
+   [name,JSON.stringify({...good,plans:{'marketMoves.miningPlan.v1':JSON.stringify(plan)}})])),
   'omega candidate key':JSON.stringify({...good,plans:{'marketMoves.omegaLibrary.v1':JSON.stringify({version:1})}}),
   // REVISION-1-1 P1: a known version whose inner fields the reader would drop or replace with defaults.
   'plan null char':JSON.stringify({...good,plans:{'mm.production.plan.v1':JSON.stringify({v:2,chars:[null]})}}),
@@ -197,6 +215,18 @@ test('3b · a quota failure after the first write restores the whole snapshot',a
  const r=await tab(st).importBackup(text);
  st.setItem=real;
  assert.equal(r.status,'write-failed');assert.equal(st.snapshot(),before);
+});
+
+test('3d · Borrar Todo and an import refuse to write when other tabs cannot be told to freeze (REVISION-1-2 P1)',async()=>{
+ const st=memory({[KEY]:doc([{id:1,refresh:'R0'}]),...APP,'foreign.key':'x'});
+ const real=st.setItem.bind(st);st.setItem=(k,v)=>{if(k===Accounts.RESTORE_KEY)throw Error('QuotaExceededError');real(k,v);};
+ const a=tab(st),before=st.snapshot();
+ const cleared=await a.clearAll();
+ assert.equal(cleared.status,'signal-failed');assert.equal(st.snapshot(),before,'nothing removed');
+ const text=JSON.stringify(tab(memory({...APP,'mm.nullMarket.v1':'UALX-3'})).exportBackup({includeAccess:false}));
+ const imported=await a.importBackup(text);
+ assert.equal(imported.status,'write-failed');assert.equal(imported.restored,true);
+ assert.equal(st.snapshot(),before,'nothing written');
 });
 
 test('3c · with a cumulative quota the rollback frees the imported values before restoring the originals',async()=>{

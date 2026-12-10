@@ -59,8 +59,8 @@ const Accounts=(()=>{
           return plan.v===2&&same({v:2,done:o.done,mode:o.mode,includeBp:o.includeBp,over:o.over,custom:o.custom},plan);
         });}),
       'mm.production.jobs.v1':safe(raw=>{const o=r.readJobsBatch(raw);return !!o&&!o.unreadable&&o.batch!=null;}),
-      // Same gate as restoreMiningPlan() in mining.js, which then reads field by field.
-      'marketMoves.miningPlan.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.version===1&&object(p.values);}),
+      // Mining's own reader (readMiningPlan in mining.js): every field known and kept as written (REVISION-1-2 P1).
+      'marketMoves.miningPlan.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.version===1&&object(p.values)&&r.miningPlanExact(raw)===true;}),
       'gestorVentas.ajustes.v1':safe(raw=>{const p=parse(raw);
         return object(p)&&p.v===1&&onlyKeys(p,['v','f','ui'])&&object(p.f)&&
           (p.ui===undefined||object(p.ui)&&Object.values(p.ui).every(v=>typeof v==='boolean'))&&
@@ -81,7 +81,8 @@ const Accounts=(()=>{
     const validatorOf=k=>typeof validators[k]==='function'?validators[k]:extras().find(p=>p.key===k)?.validate;
     // Other tabs freeze their pending saves while an import or «Borrar Todo» rewrites the whitelist (REVISION-1-1 P1).
     // Set before the first write and removed after the last one; storage events keep that order in every tab.
-    const signal=on=>{try{if(on)storage.setItem(RESTORE_KEY,String(now()));else storage.removeItem(RESTORE_KEY);}catch(e){}};
+    // REVISION-1-2 P1: false when it cannot be stored (quota); then nothing is cleared or imported.
+    const signal=on=>{try{if(on)storage.setItem(RESTORE_KEY,String(now()));else storage.removeItem(RESTORE_KEY);return true;}catch(e){return false;}};
     const validChar=(c,id)=>object(c)&&c.id===id&&typeof c.name==='string'&&c.name.length>=1&&
       (c.refresh===null||typeof c.refresh==='string'&&c.refresh.length>=1)&&Array.isArray(c.scopes)&&
       c.scopes.every(s=>typeof s==='string')&&Number.isSafeInteger(c.gen)&&typeof c.verified==='boolean';
@@ -192,7 +193,7 @@ const Accounts=(()=>{
     const use=id=>withLock(()=>{const d=read();if(!d.chars[id])return {status:'missing',doc:d};d.active=id;write(d);return {status:'ok',doc:d};});
     const clearCache=()=>withLock(()=>{storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));return {status:'ok'};});
     const clearAll=()=>withLock(()=>{
-      signal(true);
+      if(!signal(true))return {status:'signal-failed'};
       try{for(const k of [...planKeys(),...SETTING_KEYS,KEY,CACHE_KEY,LEGACY_KEY])storage.removeItem(k);}
       finally{signal(false);}
       return {status:'ok'};
@@ -258,7 +259,7 @@ const Accounts=(()=>{
       return withLock(()=>{
         const plans=planKeys(),keys=[...plans,...SETTING_KEYS,KEY,CACHE_KEY],snapshot=new Map();
         try{for(const k of keys)snapshot.set(k,storage.getItem(k));}catch(e){return {status:'write-failed',restored:true};}
-        signal(true);
+        if(!signal(true))return {status:'write-failed',restored:true};
         try{
           for(const [group,list] of [['plans',plans],['settings',SETTING_KEYS]])
             for(const k of list){if(own(b[group],k))storage.setItem(k,b[group][k]);else storage.removeItem(k);}

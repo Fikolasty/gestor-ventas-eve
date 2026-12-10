@@ -1384,11 +1384,18 @@ const ProductionUI=(()=>{
   if(e.target.closest('[data-install-retry]'))refreshInstall();
   if(e.target.closest('[data-production-skills]')){
    if(!pilotSkills){skillNotice=t('noSkills');render();return;}
+   // ESI-ACC-001 (REVISION-1-2 P0): keep the manual levels the first time a character's levels replace them.
+   for(const key of ['industry','advanced'])if(!(key in skillManual))skillManual[key]=state[key];
    state.industry=pilotSkills.get(3380)??0;state.advanced=pilotSkills.get(3388)??0;skillNotice=t('skillSource');render();
   }
  });
- let pilotSkills=null;
- window.mmProductionSkills=skills=>{pilotSkills=skills?new Map(skills.map(x=>[x.skill_id,x.active_skill_level])):null;};
+ // A level typed after applying a character's levels is manual from then on.
+ root.addEventListener('change',e=>{const key=e.target.dataset?.state;if(key==='industry'||key==='advanced')delete skillManual[key];},true);
+ let pilotSkills=null,skillManual={};
+ // null = the character changed or left: its levels go and the manual ones come back.
+ window.mmProductionSkills=skills=>{pilotSkills=skills?new Map(skills.map(x=>[x.skill_id,x.active_skill_level])):null;
+  if(skills||!Object.keys(skillManual).length)return;
+  Object.assign(state,skillManual);skillManual={};skillNotice='';if(active)render();};
  const cacheNames=()=>active?fuels.flatMap(f=>[f.name,f.name+' Blueprint',...f.materials.map(m=>m.name)]):[];
  window.mmProductionCacheNames=cacheNames;
  window.mmProductionRender=()=>{if(document.body.dataset.mmView==='production')render();};

@@ -44,6 +44,8 @@ class AccountsTests(unittest.TestCase):
   # refresh token -> (character, scopes, next refresh); code grant -> self.code
   self.refreshes={'ra':(A,BASE+[IMPLANTS],None),'rb':(B,BASE,None)}
   self.hold_refresh=set();self.code=None;self.jwk=None
+  # (character, kind) of ESI reads held by the simulated route until answer_esi releases them.
+  self.hold_esi=set();self.held_esi=[]
   self.failing={B:{'standings'}}
   self.implants={A:[27169],B:[]}
   self.context.route('**/*',self.route)
@@ -77,16 +79,21 @@ class AccountsTests(unittest.TestCase):
   m=re.search(r'/characters/(\d+)/(skills|standings|implants)/',u)
   if m:
    character,kind=int(m.group(1)),m.group(2)
-   if kind in self.failing.get(character,set()):r.fulfill(status=500,json={'error':'synthetic'});return
-   if kind=='skills':r.fulfill(json={'skills':[{'skill_id':IDS[n],'active_skill_level':4 if character==A else 1,'trained_skill_level':5,'skillpoints_in_skill':1} for n in SKILL_NAMES]})
-   elif kind=='standings':r.fulfill(json=[{'from_type':'faction','from_id':500001,'standing':5},{'from_type':'npc_corp','from_id':1000035,'standing':2}])
-   else:r.fulfill(json=self.implants[character])
-   return
+   if (character,kind) in self.hold_esi:self.held_esi.append((r,character,kind));return
+   self.answer_esi(r,character,kind);return
   if re.search(r'/characters/\d+/\?',u):r.fulfill(json={'name':'x','corporation_id':1});return
   if '/universe/ids/' in u:
    names=json.loads(r.request.post_data or '[]')
    r.fulfill(json={'inventory_types':[{'name':n,'id':IDS.get(n,34)} for n in names]});return
   r.abort()
+ def answer_esi(self,r,character,kind):
+  if kind in self.failing.get(character,set()):r.fulfill(status=500,json={'error':'synthetic'});return
+  # Industry (3380) and Advanced Industry (3388) feed Production's time; A has 5/4, B 1/1.
+  industry=[{'skill_id':3380,'active_skill_level':5 if character==A else 1},{'skill_id':3388,'active_skill_level':4 if character==A else 1}]
+  if kind=='skills':r.fulfill(json={'skills':[{'skill_id':IDS[n],'active_skill_level':4 if character==A else 1,'trained_skill_level':5,'skillpoints_in_skill':1} for n in SKILL_NAMES]+
+   [{**x,'trained_skill_level':5,'skillpoints_in_skill':1} for x in industry]})
+  elif kind=='standings':r.fulfill(json=[{'from_type':'faction','from_id':500001,'standing':5},{'from_type':'npc_corp','from_id':1000035,'standing':2}])
+  else:r.fulfill(json=self.implants[character])
  def answer_refresh(self,r,refresh):
   if refresh not in self.refreshes:r.fulfill(status=400,json={'error':'invalid_grant'});return
   character,scopes,nxt=self.refreshes[refresh]
@@ -238,6 +245,76 @@ class AccountsTests(unittest.TestCase):
   self.assertAlmostEqual(p.evaluate('C.tax'),.04)
   p.evaluate('stSaveNow()');p.reload(wait_until='domcontentloaded');self.wait_session(B)
   self.assertEqual(p.evaluate(fields),[['2','manual'],['x','manual'],['4','manual']],'after reload')
+
+ def use(self,character,page=None):
+  page=page or self.page;self.open_profile(page)
+  page.locator(f'#eveAccountsTable [data-row="{character}"] [data-act="use"]').click();self.wait_session(character,page)
+
+ def test_switching_character_restores_manual_production_skills(self):
+  # REVISION-1-2 P0: A's Industry levels applied in Production never time B's jobs.
+  self.seed([record(A,'ra',BASE),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
+  levels="[ProductionUI.state.industry,ProductionUI.state.advanced]";time_="ProductionUI.calculate().seconds"
+  show="""()=>{togglePanel('settings',false);selectAppModule('production');ProductionUI.setTab('plan');
+   document.querySelector('#fp-industry-profile').open=true;ProductionUI.render()}"""
+  p.evaluate("()=>{ProductionUI.state.industry=2;ProductionUI.state.advanced=1}");p.evaluate(show)
+  manual=p.evaluate(time_);self.assertGreater(manual,0)
+  p.locator('[data-production-skills]').click()
+  self.assertEqual(p.evaluate(levels),[5,4],'A applied its levels')
+  self.assertLess(p.evaluate(time_),manual)
+  self.use(B)
+  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never A\'s')
+  self.assertEqual(p.evaluate(time_),manual)
+  # A level typed after applying ESI is the user's: it stays when the character changes again.
+  p.evaluate(show);p.locator('[data-production-skills]').click();self.assertEqual(p.evaluate(levels),[1,1])
+  p.evaluate("""()=>{const e=document.querySelector('#fp-industry-profile input[data-state="industry"]');e.value='3';
+   e.dispatchEvent(new Event('change',{bubbles:true}))}""")
+  self.use(A)
+  self.assertEqual(p.evaluate(levels),[3,1])
+
+ def test_custom_jita_broker_survives_sync_switch_and_reload(self):
+  # REVISION-1-2 P1: a typed 4 % Jita broker (Broker Relations and standings at zero) is the manual value.
+  self.failing={B:{'standings','skills'}}
+  self.seed([record(A,'ra',BASE),record(B,'rb',BASE)],settings={'v':1,'f':{'cBroker':'4'},'ui':{'light':False}})
+  self.wait_session(A);p=self.page
+  self.assertNotEqual(p.evaluate("$('cBroker').value"),'4','A synced Broker Relations and standings')
+  p.evaluate('stSaveNow()')
+  self.assertEqual(json.loads(p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"))['f']['cBroker'],'4','saved while synced')
+  self.use(B)
+  self.assertEqual(p.evaluate("$('cBroker').value"),'4','after the switch');self.assertAlmostEqual(p.evaluate('C.broker'),.04)
+  p.evaluate('stSaveNow()');p.reload(wait_until='domcontentloaded');self.wait_session(B)
+  self.assertEqual(p.evaluate("$('cBroker').value"),'4','after reload');self.assertAlmostEqual(p.evaluate('C.broker'),.04)
+
+ def test_switching_while_a_profile_update_is_in_flight_syncs_the_new_character(self):
+  # REVISION-1-2 P1: «Actualizar Perfil» of A is held when B becomes active; B still syncs by itself.
+  self.seed([record(A,'ra',BASE),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
+  self.hold_esi={(A,'skills')};p.evaluate("$('eveSync').click()")
+  deadline=time.time()+15
+  while not self.held_esi and time.time()<deadline:p.wait_for_timeout(50)
+  self.assertTrue(self.held_esi,'A\'s update is in flight');self.assertTrue(p.evaluate("$('eveSync').disabled"))
+  self.use(B)
+  self.assertEqual(self.values()[3],['1','esi'],'B synced its own skills')
+  self.assertFalse(p.evaluate("$('eveSync').disabled"))
+  route,character,kind=self.held_esi.pop();self.hold_esi=set();self.answer_esi(route,character,kind)
+  p.wait_for_timeout(800)
+  self.assertEqual(self.values()[3],['1','esi'],'A\'s late answer changes nothing')
+  self.assertFalse(p.evaluate("$('eveSync').disabled"))
+
+ def test_clear_all_is_refused_when_other_pages_cannot_be_told(self):
+  # REVISION-1-2 P1: the quota rejects the cross-page signal, so nothing is cleared and saves keep working.
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  p1.evaluate("""()=>{const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+   if(k==='mm.backup.restoring')throw new DOMException('full','QuotaExceededError');return real.call(this,k,v);};}""")
+  edit="v=>{const e=$('cMargin');e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}"
+  p2.evaluate(edit,'66')
+  self.open_profile(p1);p1.locator('#eveClearAll').click()
+  p1.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Almacenamiento Lleno'")
+  p1.wait_for_timeout(600)
+  self.assertEqual(self.doc(p1)['chars'][str(A)]['refresh'],'ra','nothing was cleared')
+  self.assertEqual(p1.evaluate("document.querySelector('#evePilotName').textContent"),NAMES[A],'no reload')
+  self.assertIn('66',p1.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"),'the other page saved normally')
+  p1.evaluate(edit,'55');p1.wait_for_timeout(600)
+  self.assertIn('55',p1.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"),'this page thawed its saves')
 
  def test_clear_all_discards_pending_mining_and_other_page_saves(self):
   # REVISION-1-1 P1: page 1 has a pending Mining save; page 2 has a session whose invalidation restores fields.

@@ -14,12 +14,13 @@ const stFields=()=>[...document.querySelectorAll('#settings input,#settings sele
 // C3: a field whose value came from ESI is saved with the manual value it replaced, never the character's value.
 const stEsiField=e=>e.dataset.mmSkillSource==='esi'||e.dataset.mmSettingSource==='esi';
 // REVISION-1-1 P0: a rate driven by an ESI field is saved as its manual counterpart, never the character's.
-// Sales Tax keeps the value it had before the first ESI Accounting write (it may be «Personalizado»);
-// Broker is the one the saved manual Broker Relations and standings give.
-const ST_LINKED=Object.freeze({cTax:['skAcc']});
+// Sales Tax and the Jita broker keep the value they had before the first ESI write of a field that drives them
+// (a custom tax, or a typed broker such as 4 % that no level gives: REVISION-1-2 P1). Without that value (the user
+// changed a driving field by hand), Broker is the one the saved manual Broker Relations and standings give.
+const ST_LINKED=Object.freeze({cTax:['skAcc'],cBroker:['skBR','cStdFac','cStdCorp']});
 const stManual=e=>stEsiField(e)&&e.dataset.mmManual!==undefined?e.dataset.mmManual:e.value;
 function stSavedValue(e){
-  if(e.id==='cTax'&&stEsiField($('skAcc'))&&e.dataset.mmManual!==undefined)return e.dataset.mmManual;
+  if(ST_LINKED[e.id]?.some(id=>stEsiField($(id)))&&e.dataset.mmManual!==undefined)return e.dataset.mmManual;
   if(e.id==='cBroker'&&['skBR','cStdFac','cStdCorp'].some(id=>stEsiField($(id)))){
     const br=parseInt(stManual($('skBR')),10),std=id=>Math.max(-10,Math.min(10,parseFloat(stManual($(id)))||0));
     if(!isNaN(br))return String(+(brkOf(br,std('cStdFac'),std('cStdCorp'))*100).toFixed(3));

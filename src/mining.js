@@ -67,33 +67,51 @@ const MineUI=(()=>{
   let saveFrozen=false,frozenPending=false;
   window.addEventListener('mm-storage-freeze',()=>{saveFrozen=true;frozenPending=frozenPending||!!saveTimer;clearTimeout(saveTimer);saveTimer=0;});
   window.addEventListener('mm-storage-thaw',()=>{saveFrozen=false;if(frozenPending){frozenPending=false;scheduleMiningSave();}});
+  // Reads a stored plan into target exactly as Mining restores it. Returns true only when every stored field is known
+  // and kept as written (ESI-ACC-001 REVISION-1-2 P1: a backup is accepted only if this reader keeps it whole).
+  function readMiningPlan(raw,target){
+    const saved=JSON.parse(raw||'null'),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    if(saved?.version!==1||!saved.values)return false;
+    const values=saved.values,items=['moon','ice','gas'];
+    let exact=typeof values==='object'&&!Array.isArray(values)&&Object.keys(saved).every(k=>k==='version'||k==='values')&&
+      Object.keys(values).every(k=>savedKeys.includes(k));
+    for(const key of savedKeys){
+      if(!own(values,key))continue;
+      const v=values[key],current=target[key];
+      if(key==='item'){
+        if(v&&typeof v==='object')for(const m of items)if(typeof v[m]==='string'&&v[m].length<100)target.item[m]=v[m];
+        exact=exact&&!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(m=>items.includes(m)&&typeof v[m]==='string'&&v[m].length<100);
+      }else if(typeof current==='number'&&Number.isFinite(v)&&typeof v==='number')target[key]=v;
+      else if(current===null&&(v===null||typeof v==='number'&&Number.isFinite(v)))target[key]=v;
+      else if(typeof current==='string'&&typeof v==='string'&&v.length<100)target[key]=v;
+      else if(typeof current==='boolean'&&typeof v==='boolean')target[key]=v;
+      else exact=false;
+    }
+    const ships=()=>SHIPS.filter(ship=>EX.has(ship)===(target.shipClass==='exhumer'));
+    target.lv=[3,4,5].includes(target.lv)?target.lv:5;
+    target.imp=[0,4,5].includes(target.imp)?target.imp:0;
+    if(target.lv===3)target.imp=0;
+    target.shipClass=['barge','exhumer'].includes(target.shipClass)?target.shipClass:'barge';
+    target.costShip=ships().includes(target.costShip)?target.costShip:ships()[0];
+    target.tier=TIERS.includes(target.tier)?target.tier:'Faction';
+    target.mat=items.includes(target.mat)?target.mat:'moon';
+    target.unloadSec=Math.max(0,Math.min(900,target.unloadSec));
+    target.daysAfter=Math.max(1,Math.min(30,target.daysAfter));
+    target.acc=Math.max(1,Math.min(1000,target.acc));
+    target.hrs=Math.max(.5,Math.min(24,target.hrs));
+    target.att=['base','remap','remap3','remap5'].includes(target.att)?target.att:'base';
+    // A value the normalisation replaces was discarded too. The implant under level III and the cost ship follow
+    // other fields (the app itself saves them that way), so only their own range is checked.
+    for(const key of ['lv','shipClass','tier','mat','unloadSec','daysAfter','acc','hrs','att'])if(own(values,key)&&target[key]!==values[key])exact=false;
+    if(own(values,'imp')&&![0,4,5].includes(values.imp))exact=false;
+    if(own(values,'costShip')&&!SHIPS.includes(values.costShip))exact=false;
+    return exact;
+  }
+  const MINING_DEFAULTS=JSON.stringify(S);
+  // Backup validator: the plan is read on a copy of the defaults, as on a fresh page load.
+  function miningPlanExact(raw){return typeof raw==='string'&&readMiningPlan(raw,JSON.parse(MINING_DEFAULTS))===true;}
   function restoreMiningPlan(){
-    try{
-      const saved=JSON.parse(localStorage.getItem(MINING_PLAN_KEY)||'null');
-      if(saved?.version!==1||!saved.values)return;
-      for(const key of savedKeys){
-        if(!Object.prototype.hasOwnProperty.call(saved.values,key))continue;
-        const v=saved.values[key],current=S[key];
-        if(key==='item'){
-          if(v&&typeof v==='object')for(const m of ['moon','ice','gas'])if(typeof v[m]==='string'&&v[m].length<100)S.item[m]=v[m];
-        }else if(typeof current==='number'&&Number.isFinite(v)&&typeof v==='number')S[key]=v;
-        else if(current===null&&(v===null||typeof v==='number'&&Number.isFinite(v)))S[key]=v;
-        else if(typeof current==='string'&&typeof v==='string'&&v.length<100)S[key]=v;
-        else if(typeof current==='boolean'&&typeof v==='boolean')S[key]=v;
-      }
-      S.lv=[3,4,5].includes(S.lv)?S.lv:5;
-      S.imp=[0,4,5].includes(S.imp)?S.imp:0;
-      if(S.lv===3)S.imp=0;
-      S.shipClass=['barge','exhumer'].includes(S.shipClass)?S.shipClass:'barge';
-      S.costShip=selectedShips().includes(S.costShip)?S.costShip:selectedShips()[0];
-      S.tier=TIERS.includes(S.tier)?S.tier:'Faction';
-      S.mat=['moon','ice','gas'].includes(S.mat)?S.mat:'moon';
-      S.unloadSec=Math.max(0,Math.min(900,S.unloadSec));
-      S.daysAfter=Math.max(1,Math.min(30,S.daysAfter));
-      S.acc=Math.max(1,Math.min(1000,S.acc));
-      S.hrs=Math.max(.5,Math.min(24,S.hrs));
-      S.att=['base','remap','remap3','remap5'].includes(S.att)?S.att:'base';
-    }catch(e){}
+    try{readMiningPlan(localStorage.getItem(MINING_PLAN_KEY),S);}catch(e){}
   }
   let esSaved=null; // PLEX de Expert System guardado al pasar a Exhumer (que pone esPlex en 0)
   // Exhumers en el plan: el primer mes se mina con la barge equivalente mientras se entrena Exhumers
@@ -2076,5 +2094,5 @@ const MineUI=(()=>{
   const toolsOpen=()=>root?.dataset.guideView==='omega'||(root?.dataset.guideView==='compare'&&$q('.mn-comparison-tools')?.open);
   let plexLoading=false;
   function showView(){paint();needPrices();}
-  return{mount,showView,shown(){if(root){paint();requestAnimationFrame(drawCharts);}}};
+  return{mount,showView,planExact:miningPlanExact,shown(){if(root){paint();requestAnimationFrame(drawCharts);}}};
 })();

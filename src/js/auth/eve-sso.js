@@ -51,11 +51,11 @@
   let storage=null;try{storage=window.localStorage;}catch(e){}
   if(!storage){const m=new Map();storage={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
   // Backup validators reuse each module's reader; resolved lazily (those modules load after this one).
-  // The mining draft uses the structural gate of its reader.
   const validators=Accounts.validatorsFrom({
     readProductionPlan:raw=>readProductionPlan(raw),readProductionResult:raw=>readProductionResult(raw),
     readChecklistPlan:raw=>readChecklistPlan(raw),readJobsBatch:raw=>readJobsBatch(raw),
     productionPlanText:(chars,repeat)=>productionPlanText(chars,repeat),readProductionRepeat:raw=>readProductionRepeat(raw),
+    miningPlanExact:raw=>MineUI.planExact(raw),
     nullMarkets:NULL_MARKETS
   });
   // Plan keys of modules that only some builds assemble register here with their reader (the Plan Omega library of
@@ -65,7 +65,9 @@
     base:ESI_SCOPES.base,catalog:ESI_SCOPE_CATALOG,verifyJwt:(token,opt)=>verifyJwt(token,opt),validators,extraPlans});
   let session=null,refreshPending=null,pendingFor=null,sessionEpoch=0,syncSerial=0,applyingESI=false;
   const revisions=new Map();
-  const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted)delete e.target.dataset.mmSettingSource;}};
+  // A field driving a linked rate changed by hand: the rate no longer has a manual value of its own (REVISION-1-2 P1).
+  const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted){delete e.target.dataset.mmSettingSource;
+    for(const [rate,sources] of Object.entries(ST_LINKED))if(sources.includes(e.target.id))delete $e(rate).dataset.mmManual;}}};
   $e('settings').addEventListener('input',trackEdit);$e('settings').addEventListener('change',trackEdit);
   async function renew(){
     const want=session?.id??accounts.read().active;
@@ -233,7 +235,8 @@
   // Usar otro, Olvidar/Quitar en el activo, logout or another tab invalidating it: nothing of the previous
   // character survives in memory or in the Settings fields.
   function dropSession(){
-    sessionEpoch++;esiProcessingSkills=null;restoreManual();readSkills(false);SkillUI.setPilot(null);
+    // REVISION-1-2 P1: a profile update of the previous character never blocks the next one's sync.
+    sessionEpoch++;syncButton.disabled=false;esiProcessingSkills=null;restoreManual();readSkills(false);SkillUI.setPilot(null);
     window.mmProductionSkills?.(null);window.mmOmegaSkills?.(null);session=null;marketAlliance='';refreshMarketControls();syncNullRouteLabels();refreshUI();
   }
   // Session for the active record: refresh → alliance → sync.
@@ -327,7 +330,7 @@
     syncButton.disabled=true;
     try{await sync(true);}
     catch(err){if(epoch===sessionEpoch)status(tx('sso.syncFailed',{error:err.message}));}
-    finally{syncButton.disabled=false;}
+    finally{if(epoch===sessionEpoch)syncButton.disabled=false;}
   });
   $e('eveAuthorizeSettings').addEventListener('click',()=>{if(session)startLogin({char:session.id,scopes:accounts.scopesFor(session.id)});});
   $e('eveInventoryAccess').addEventListener('click',()=>{selectAppModule('production');ProductionUI.setTab('materials');const trigger=document.querySelector('[data-import-open]');if(trigger?.getAttribute('aria-expanded')!=='true')trigger?.click();});
@@ -398,7 +401,10 @@
   $e('eveClearCache').addEventListener('click',async()=>{await accounts.clearCache();esiClearCache();status(tx('sso.accounts.cacheCleared'));});
   $e('eveClearAll').addEventListener('click',async()=>{
     if(!confirm(tx('sso.accounts.clearAllConfirm')))return;
-    stFreeze();await accounts.clearAll();clearDrafts();location.reload();
+    stFreeze();const r=await accounts.clearAll();
+    // REVISION-1-2 P1: other tabs could not be told to freeze their saves (storage full): nothing was cleared.
+    if(r.status!=='ok'){stThaw();openProfile();status(tx('sso.accounts.storageFull'));return;}
+    clearDrafts();location.reload();
   });
   refreshUI();
   (async()=>{
