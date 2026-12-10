@@ -3538,3 +3538,23 @@ Pedido explícito del propietario; solo layout de Planeación. Ninguna fórmula,
 ## Tema oscuro neutro estilo YouTube — FONDO-NEUTRO-01 (2026-12-10, candidata local)
 
 **Decisión nueva del propietario:** el tema Dark pasa a negros/grises neutros sin tinte (fondo `#0f0f0f`, tarjetas `#181818`, paneles `#212121`, líneas blancas .10/.12, texto `#f1f1f1`/`#aaaaaa`) y sustituye la «profundidad gris cálida» aprobada en §56 (B.14) solo para Dark. La foto de fondo queda al 5 % mediante `--bg-photo-opacity` (WebP 1280 px) y `body::after` sin overlay. Light, acentos, semánticos y rarezas sin cambios. Candidata local, sin aprobación de publicación; no es LIVE.
+
+## Cuentas ESI: «Permisos Y Respaldo» — ESI-ACC-001 (2026-12-10, candidata local)
+
+**Decisión del propietario:** base de cuentas ESI sin backend dentro de Ajustes → Piloto (`#eveAccessPanel`), que pasa a llamarse «Permisos Y Respaldo»; sin pantalla nueva y sin leer datos nuevos de ESI.
+
+- **Almacenes separados:** fichas con refresh token en `mm.eve.accounts.v1` (`refresh:null` = «Sin Acceso», la ficha se conserva), caché ESI en `mm.esi.cache.v1` y las claves existentes de planes y ajustes (lista blanca en `src/js/services/accounts.js`). Access tokens solo en memoria; la sesión única `mm.eve.session.v1` migra una vez a la primera ficha.
+- **Un candado global** (`navigator.locks`, `mm.eve.accounts`) para toda escritura de fichas, incluido el POST de refresco con timeout de 15 s; siempre releer → comprobar → escribir. Otra pestaña que cambie la ficha activa invalida la sesión (`dropSession`). Sin locks: una sola promesa por pestaña y, ante un 400, se usa el refresh guardado o la ficha pasa a «Sin Acceso».
+- **Identidad:** cada refresco exige `sub`, `aud`, `iss` y `exp`; las fichas importadas verifican además la firma JWKS en su primer refresco. Un consentimiento dirigido a un personaje que vuelve con otro se descarta («Otro Personaje»); uno sin personaje fijado no reduce los scopes de una ficha existente («Ya Conectado»). El borrador de Producción recuerda el personaje y no importa automáticamente el inventario de otro.
+- **Implantes pasa a opcional** para altas nuevas; quien ya lo tiene lo conserva porque toda solicitud pide base ∪ scopes ya concedidos ∪ nuevo. Standings sigue en la base (comisión de Jita). Opcionales por personaje: Implantes, Planos, Trabajos, Billetera, Contratos, Minería. Quitar = olvidar el refresh local + login con menos scopes + «Revocar En EVE».
+- **Cambio de personaje (C3):** ESI guarda el valor manual que sustituye (`data-mm-manual`); al cambiar, olvidar o desconectar se restauran los manuales y Ajustes nunca guarda valores de un personaje como manuales.
+- **Respaldo:** JSON `version:1`, validación estricta por clave con el lector de cada módulo (mercado en texto plano), todo o nada con instantánea en memoria; importar = restaurar. «Incluir Acceso» es una casilla por descarga fuera de Ajustes (excepción OQ-027). Desviación: la biblioteca Omega candidata queda fuera (OQ-028, invariante D5).
+- **Diseño:** tabla de 9 columnas compartidas cuando la sección mide ≥ 1000 px; por debajo, tarjeta por personaje con permisos en 4 o 2 columnas (container query). Interruptores `role="switch"` con nombre «Permiso · Personaje», foco conservado al repintar, hueco invisible donde otra fila tiene «Reconectar».
+
+**Pruebas:** `tests/accounts-esi.test.cjs` (16, dos pestañas simuladas con almacén y locks falsos), `tests/browser_accounts_esi.py` (7) y contratos actualizados en `browser_esi_settings.py`, `browser_profile208.py` y `browser_inventory207.py` (nuevo caso sin Implantes → solo base). Focales Chromium 53/53 PASS en local; capturas 390/630/980/1024/1440, ES/EN, Light/Dark en `.qa-audit/accounts-esi/` (no versionadas).
+
+**Criterio de salida antes de publicar:** (1) el propietario confirma en developers.eveonline.com que los 6 scopes opcionales están habilitados en el registro del cliente `114bbd26…` (el login simulado no lo detecta); (2) dictamen independiente de Codex sobre el diff final; (3) `APRUEBA cuenta-base-esi`; (4) etiqueta de rollback previa; (5) flujo Fiko de la cadena sin push manual; (6) certificación Actions, Pages y HTTPS. URL de revocación por confirmar (OQ-029).
+
+**Limitaciones:** ESI/SSO real no probado extremo a extremo; ESI simulado ≠ conexión real.
+
+**Estado:** candidata local. Sin aprobación del propietario para publicar; no es LIVE.

@@ -70,14 +70,15 @@ body .top.mm-ho-root #eveIdentityMenu #eveLogout{border-top:1px solid var(--line
 #settings .eve-access-card header p{font:400 13px/1.5 var(--f-ui);color:var(--mut);margin:6px 0 0}
 #settings #eveAccessPilot{font:650 14px/1.4 var(--f-ui);overflow-wrap:anywhere;text-align:right}
 /* ESI-ACC-001 «Permisos Y Respaldo»: one shared grid for every character row; no fixed widths. */
-#settings .eve-accounts{display:block;background:var(--surface-card);border-bottom:1px solid var(--line2)}
+#settings .eve-accounts{display:block;container:eve-accounts/inline-size;background:var(--surface-card);border-bottom:1px solid var(--line2)}
 #settings .eve-acc-row{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(7,minmax(0,1fr)) minmax(0,3fr);align-items:center;padding:0 14px;min-height:56px}
 #settings .eve-acc-row+.eve-acc-row{border-top:1px solid var(--line2)}
 #settings .eve-acc-head{min-height:40px;font:650 12px/1.3 var(--f-ui);color:var(--mut)}
 #settings .eve-acc-row>[role]{min-width:0;padding:0 6px;display:flex;align-items:center}
 #settings .eve-acc-c{justify-content:center;text-align:center;overflow-wrap:anywhere}
 #settings .eve-acc-who{gap:10px}
-#settings .eve-acc-who img{width:32px;height:32px;border-radius:6px;background:var(--hull2);flex:none}
+#settings .eve-acc-face{width:32px;height:32px;border-radius:6px;background:var(--hull2);flex:none;overflow:hidden}
+#settings .eve-acc-face img{display:block;width:100%;height:100%}
 #settings .eve-acc-who b{font:650 14px/1.4 var(--f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #settings .eve-acc-acts{justify-content:flex-end;gap:8px;flex-wrap:wrap}
 #settings .eve-acc-lbl{display:none}
@@ -108,7 +109,10 @@ body .top.mm-ho-root #eveIdentityMenu #eveLogout{border-top:1px solid var(--line
 #settings .eve-danger{color:var(--loss);border-color:var(--loss)}
 #settings .eve-access-card [hidden]{display:none!important}
 #settings .eve-access-card #eveLoginStatus{display:block;font:400 13px/1.5 var(--f-ui);margin:0;padding:0 22px 16px;overflow-wrap:anywhere}
-@media(max-width:629px){#settings .eve-acc-head{display:none}#settings .eve-acc-row{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 16px;row-gap:4px}#settings .eve-acc-who,#settings .eve-acc-acts{grid-column:1/-1}#settings .eve-acc-acts{justify-content:flex-start;padding-top:6px}#settings .eve-acc-c{justify-content:space-between;min-height:40px;gap:8px;text-align:left}#settings .eve-acc-lbl{display:inline;font:600 13px/1.3 var(--f-ui);color:var(--mut);min-width:0;overflow-wrap:anywhere}#settings .eve-acc-ghost{display:none}#settings .eve-access-bar,#settings .eve-backup{padding:14px 16px}#settings #eveBackupImport{margin-left:0}#settings .eve-access-danger{justify-content:flex-start}#settings .eve-access-card #eveLoginStatus{padding:0 16px 16px}}
+/* Narrower than the nine shared columns need: one card per character, permissions on a shared grid. */
+@container eve-accounts (max-width:999px){#settings .eve-acc-head{display:none}#settings .eve-acc-row{grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 16px;row-gap:4px;column-gap:16px}#settings .eve-acc-who,#settings .eve-acc-acts{grid-column:1/-1}#settings .eve-acc-acts{justify-content:flex-start;padding-top:6px}#settings .eve-acc-c{justify-content:space-between;min-height:40px;gap:8px;text-align:left}#settings .eve-acc-lbl{display:inline;font:600 13px/1.3 var(--f-ui);color:var(--mut);min-width:0;overflow-wrap:anywhere}#settings .eve-acc-ghost{display:none}}
+@container eve-accounts (max-width:559px){#settings .eve-acc-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:629px){#settings .eve-access-bar,#settings .eve-backup{padding:14px 16px}#settings #eveBackupImport{margin-left:0}#settings .eve-access-danger{justify-content:flex-start}#settings .eve-access-card #eveLoginStatus{padding:0 16px 16px}}
 @media(max-width:630px){#settings .eve-access-card>header{align-items:flex-start;flex-direction:column;gap:10px;padding:16px}#settings #eveAccessPilot{text-align:left}}
 
 body .foot .mm-header-clock{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 8px;color:var(--mut);font:400 12px/1.4 var(--f-ui)}

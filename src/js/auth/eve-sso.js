@@ -112,13 +112,13 @@
       const actions=(doc.active===c.id?`<span class="eve-chip eve-chip-active">${esc(tx('sso.accounts.active'))}</span>`:act('use','sso.accounts.use'))+
         (!access?act('reconnect','sso.accounts.reconnect'):ghost?`<span class="eve-acc-ghost" aria-hidden="true">${esc(tx('sso.accounts.reconnect'))}</span>`:'')+
         act('forget','sso.accounts.forget');
-      return `<div role="row" class="eve-acc-row" data-row="${c.id}" data-access="${access}">${cell('eve-acc-who',`<img src="https://images.evetech.net/characters/${c.id}/portrait?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"><b title="${esc(c.name)}">${esc(c.name)}</b>`)}${cell('eve-acc-c',chip)}${perms}${cell('eve-acc-acts',actions)}</div>`;
+      return `<div role="row" class="eve-acc-row" data-row="${c.id}" data-access="${access}">${cell('eve-acc-who',`<span class="eve-acc-face"><img src="https://images.evetech.net/characters/${c.id}/portrait?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer" onerror="this.hidden=true"></span><b title="${esc(c.name)}">${esc(c.name)}</b>`)}${cell('eve-acc-c',chip)}${perms}${cell('eve-acc-acts',actions)}</div>`;
     }).join('');
     host.innerHTML=head+rows;
     if(focusKey){
       const [char,perm,act]=focusKey;
       const sel=`[data-char="${char}"]`+(perm?`[data-perm="${perm}"]`:'')+(act?`[data-act="${act}"]`:'');
-      (host.querySelector(sel)||host.querySelector(`[data-char="${char}"]`))?.focus({preventScroll:true});
+      (host.querySelector(sel+':not(:disabled)')||host.querySelector(`button[data-char="${char}"]:not(:disabled)`))?.focus({preventScroll:true});
     }
   }
   const refreshUI=()=>{const on=!!session;

@@ -1,0 +1,300 @@
+"""ESI-ACC-001 «Permisos Y Respaldo»: several characters, per-character optional scopes, cross-tab lock,
+character switch without carried data, backup and responsive geometry. Synthetic SSO/ESI only: every request
+that is not simulated is aborted; callbacks carry an RSA-signed JWT made with an ephemeral key in the page."""
+import base64,json,re,time,unittest
+from pathlib import Path
+from urllib.parse import urlparse,parse_qs
+from playwright.sync_api import sync_playwright
+
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'.qa-audit/accounts-esi'
+CLIENT='114bbd2659384151ac3b0096f183dd3b'
+KEY='mm.eve.accounts.v1'
+SKILL='esi-skills.read_skills.v1';STANDINGS='esi-characters.read_standings.v1';ASSETS='esi-assets.read_assets.v1'
+STRUCTURES='esi-universe.read_structures.v1';IMPLANTS='esi-clones.read_implants.v1';BLUEPRINTS='esi-characters.read_blueprints.v1'
+BASE=[SKILL,STANDINGS,ASSETS,STRUCTURES]
+A,B=90000001,90000002
+NAMES={A:'Synthetic pilot',B:'Second Pilot With A Very Long Name For Layout'}
+SKILL_NAMES=['Accounting','Broker Relations','Advanced Broker Relations','Reprocessing','Reprocessing Efficiency',
+'Simple Ore Processing','Coherent Ore Processing','Variegated Ore Processing','Complex Ore Processing',
+'Abyssal Ore Processing','Mercoxit Ore Processing','Ubiquitous Moon Ore Processing','Common Moon Ore Processing',
+'Uncommon Moon Ore Processing','Rare Moon Ore Processing','Exceptional Moon Ore Processing','Ice Processing']
+IDS={name:99000+i for i,name in enumerate(SKILL_NAMES)}
+WAIT=20000
+
+def unsigned(character,scopes):
+ enc=lambda v:base64.urlsafe_b64encode(json.dumps(v).encode()).decode().rstrip('=')
+ return enc({'alg':'RS256','kid':'test'})+'.'+enc({'scp':scopes,'sub':f'CHARACTER:EVE:{character}','aud':[CLIENT,'EVE Online'],
+  'iss':'https://login.eveonline.com','exp':int(time.time())+86400,'name':NAMES[character]})+'.sig'
+
+def record(character,refresh,scopes,gen=1):
+ return {'id':character,'name':NAMES[character],'refresh':refresh,'scopes':scopes,'gen':gen,'verified':True,'addedAt':0}
+
+class AccountsTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.pw=sync_playwright().start();cls.browser=cls.pw.chromium.launch();OUT.mkdir(parents=True,exist_ok=True)
+ @classmethod
+ def tearDownClass(cls):
+  cls.browser.close();cls.pw.stop()
+ def setUp(self):
+  self.context=self.browser.new_context(viewport={'width':1440,'height':1000},reduced_motion='reduce',accept_downloads=True)
+  self.errors=[];self.requests=[];self.authorize=[];self.held=[]
+  # refresh token -> (character, scopes, next refresh); code grant -> self.code
+  self.refreshes={'ra':(A,BASE+[IMPLANTS],None),'rb':(B,BASE,None)}
+  self.hold_refresh=set();self.code=None;self.jwk=None
+  self.failing={B:{'standings'}}
+  self.implants={A:[27169],B:[]}
+  self.context.route('**/*',self.route)
+  self.page=self.open()
+ def tearDown(self):
+  self.assertEqual(self.errors,[]);self.context.close()
+ def open(self):
+  page=self.context.new_page()
+  page.on('pageerror',lambda e:self.errors.append(str(e)))
+  page.on('dialog',lambda d:d.accept())
+  page.set_default_timeout(WAIT)
+  return page
+ def route(self,r):
+  u=r.request.url;self.requests.append(u)
+  if u.startswith('https://mm.test/'):
+   r.fulfill(body=(ROOT/'index.html').read_text(encoding='utf8'),content_type='text/html');return
+  if 'login.eveonline.com/v2/oauth/authorize' in u:self.authorize.append(u);r.fulfill(status=204);return
+  if 'oauth/token' in u:
+   form=parse_qs(r.request.post_data or '')
+   if form.get('grant_type')==['authorization_code']:
+    token,refresh=self.code;r.fulfill(json={'access_token':token,'expires_in':1200,'refresh_token':refresh});return
+   refresh=form.get('refresh_token',[''])[0]
+   if refresh in self.hold_refresh:self.held.append((r,refresh));return
+   self.answer_refresh(r,refresh);return
+  if '.well-known/oauth-authorization-server' in u:r.fulfill(json={'jwks_uri':'https://login.eveonline.com/test/jwks'});return
+  if '/test/jwks' in u:r.fulfill(json={'keys':[self.jwk]});return
+  if 'images.evetech.net' in u:r.fulfill(status=404);return
+  if 'esi.evetech.net' not in u:r.abort();return
+  m=re.search(r'/characters/(\d+)/(skills|standings|implants)/',u)
+  if m:
+   character,kind=int(m.group(1)),m.group(2)
+   if kind in self.failing.get(character,set()):r.fulfill(status=500,json={'error':'synthetic'});return
+   if kind=='skills':r.fulfill(json={'skills':[{'skill_id':IDS[n],'active_skill_level':4 if character==A else 1,'trained_skill_level':5,'skillpoints_in_skill':1} for n in SKILL_NAMES]})
+   elif kind=='standings':r.fulfill(json=[{'from_type':'faction','from_id':500001,'standing':5},{'from_type':'npc_corp','from_id':1000035,'standing':2}])
+   else:r.fulfill(json=self.implants[character])
+   return
+  if re.search(r'/characters/\d+/\?',u):r.fulfill(json={'name':'x','corporation_id':1});return
+  if '/universe/ids/' in u:
+   names=json.loads(r.request.post_data or '[]')
+   r.fulfill(json={'inventory_types':[{'name':n,'id':IDS.get(n,34)} for n in names]});return
+  r.abort()
+ def answer_refresh(self,r,refresh):
+  if refresh not in self.refreshes:r.fulfill(status=400,json={'error':'invalid_grant'});return
+  character,scopes,nxt=self.refreshes[refresh]
+  body={'access_token':unsigned(character,scopes),'expires_in':1200}
+  if nxt:body['refresh_token']=nxt;self.refreshes[nxt]=(character,scopes,None);del self.refreshes[refresh]
+  r.fulfill(json=body)
+ # ---------- helpers ----------
+ def seed(self,chars,active=A,page=None):
+  page=page or self.page
+  page.goto('https://mm.test/index.html',wait_until='domcontentloaded')
+  page.evaluate("([k,d])=>{localStorage.clear();localStorage.setItem(k,JSON.stringify(d))}",
+   [KEY,{'version':1,'client':CLIENT,'active':active,'chars':{str(c['id']):c for c in chars}}])
+  page.reload(wait_until='domcontentloaded')
+ def wait_session(self,character,page=None):
+  page=page or self.page
+  page.wait_for_function("n=>document.querySelector('#evePilotName').textContent===n",arg=NAMES[character])
+  page.wait_for_function("()=>/sincronizad|incompleta|Completa/.test(document.querySelector('#eveLoginStatus').textContent)||document.querySelector('#eveLoginStatus').hidden")
+ def doc(self,page=None):return (page or self.page).evaluate(f"JSON.parse(localStorage.getItem('{KEY}'))")
+ def open_profile(self,page=None):
+  page=page or self.page
+  page.evaluate("()=>{togglePanel('settings',true);document.getElementById('mm-settings-tab-1').click()}")
+  page.locator('#eveAccessPanel').scroll_into_view_if_needed()
+ def switch(self,character,perm,page=None):
+  return (page or self.page).locator(f'#eveAccountsTable [data-char="{character}"][data-perm="{perm}"]')
+ def last_scopes(self):return set(parse_qs(urlparse(self.authorize[-1]).query)['scope'][0].split())
+ def sign(self,character,scopes):
+  """Ephemeral RSA key: the callback verifies a real signature (as in browser_esi_settings)."""
+  out=self.page.evaluate("""async ([payload])=>{
+   const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+   const enc=o=>btoa(JSON.stringify(o)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+   const body=enc({alg:'RS256',kid:'test'})+'.'+enc(payload);
+   const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(body));
+   const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='test';
+   return {jwk,token:body+'.'+btoa(String.fromCharCode(...new Uint8Array(sig))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')};
+  }""",[{'iss':'https://login.eveonline.com','aud':[CLIENT,'EVE Online'],'exp':int(time.time())+1200,'scp':scopes,
+         'sub':f'CHARACTER:EVE:{character}','name':NAMES[character]}])
+  self.jwk=out['jwk'];return out['token']
+ def callback(self,character,scopes,refresh):
+  state=self.page.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).state")
+  self.code=(self.sign(character,scopes),refresh);self.refreshes[refresh]=(character,scopes,None)
+  self.page.goto('https://mm.test/index.html?code=synthetic&state='+state,wait_until='domcontentloaded')
+ def values(self,page=None):
+  return (page or self.page).evaluate("['refImp','cStdFac','cStdCorp','skAcc'].map(id=>[$(id).value,$(id).dataset.mmSettingSource||$(id).dataset.mmSkillSource||'manual'])")
+
+ # ---------- flows ----------
+ def test_incremental_permission_remove_permission_and_other_character_callback(self):
+  self.seed([record(A,'ra',BASE+[IMPLANTS]),record(B,'rb',BASE)]);self.wait_session(A);self.open_profile();p=self.page
+  self.assertEqual(self.switch(A,'implants').get_attribute('aria-checked'),'true')
+  self.assertEqual(self.switch(B,'implants').get_attribute('aria-checked'),'false')
+  self.assertEqual(self.switch(B,'blueprints').get_attribute('aria-label'),'Planos · '+NAMES[B])
+  # Activar Planos on A: base ∪ granted (Implants) ∪ Planos.
+  self.switch(A,'blueprints').click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.assertEqual(self.last_scopes(),set(BASE+[IMPLANTS,BLUEPRINTS]))
+  self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"),A)
+  self.callback(A,BASE+[IMPLANTS,BLUEPRINTS],'ra2');self.wait_session(A);self.open_profile()
+  self.assertEqual(self.switch(A,'blueprints').get_attribute('aria-checked'),'true')
+  self.assertEqual(self.doc()['chars'][str(A)]['refresh'],'ra2')
+  # Quitar Planos: the local refresh is forgotten at once and EVE is asked again without that scope.
+  self.switch(A,'blueprints').click();p.wait_for_function(f"()=>JSON.parse(localStorage.getItem('{KEY}')).chars['{A}'].refresh===null")
+  p.wait_for_function("n=>document.querySelector('#evePilotName').textContent!==n",arg=NAMES[A])
+  self.assertEqual(self.last_scopes(),set(BASE+[IMPLANTS]))
+  self.assertEqual(self.doc()['chars'][str(B)]['refresh'],'rb','the other record is untouched')
+  self.assertEqual(p.locator(f'#eveAccountsTable [data-row="{A}"] [data-act="reconnect"]').count(),1)
+  # The consent for A comes back with B: the token is discarded, no record changes.
+  before=p.evaluate(f"localStorage.getItem('{KEY}')")
+  self.callback(B,BASE+[BLUEPRINTS],'rb-new')
+  p.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Otro Personaje'")
+  self.assertEqual(p.evaluate(f"localStorage.getItem('{KEY}')"),before)
+  self.assertFalse(any('rb-new' in json.dumps(v) for v in [self.doc()]))
+
+ def test_switching_character_restores_manual_values_and_settings_never_save_esi_values(self):
+  self.seed([record(A,'ra',BASE+[IMPLANTS]),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
+  self.assertEqual(self.values(),[['0.02','esi'],['5','esi'],['2','esi'],['4','esi']])
+  p.evaluate('stSaveNow()')
+  saved=json.loads(p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"))['f']
+  self.assertEqual((saved['refImp'],saved['cStdFac'],saved['cStdCorp'],saved['skAcc']),('0.04','0','0','0'),'Settings keep the manual values')
+  self.open_profile();p.locator(f'#eveAccountsTable [data-row="{B}"] [data-act="use"]').click()
+  self.wait_session(B)
+  # B has no Implants scope and its standings fail (500): the manual values come back, never A's.
+  self.assertEqual(self.values()[:3],[['0.04','manual'],['0','manual'],['0','manual']])
+  self.assertEqual(self.values()[3],['1','esi'])
+  self.assertIn('Manual',p.locator('#refImp').locator('xpath=ancestor::*[contains(@class,"st-f")][1]').locator('.mm-setting-source').inner_text())
+  self.assertAlmostEqual(p.evaluate('C.ref.imp'),.04)
+  self.assertEqual(self.doc()['active'],B)
+  p.evaluate('stSaveNow()');p.reload(wait_until='domcontentloaded');self.wait_session(B)
+  saved=json.loads(p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"))['f']
+  self.assertEqual((saved['refImp'],saved['cStdFac'],saved['cStdCorp']),('0.04','0','0'))
+
+ def test_forget_in_another_page_during_a_held_refresh_drops_the_session_and_keeps_no_token(self):
+  self.seed([record(A,'ra',BASE+[IMPLANTS])]);self.wait_session(A);p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  self.refreshes['ra']=(A,BASE+[IMPLANTS],'ra-rotated');self.hold_refresh={'ra'}
+  p1.evaluate("window.__realNow??=Date.now;Date.now=()=>window.__realNow()+3600000;$('eveSync').click()")
+  deadline=time.time()+15
+  while not self.held and time.time()<deadline:p1.wait_for_timeout(50)
+  self.assertTrue(self.held,'page 1 holds the refresh POST inside the lock')
+  self.open_profile(p2)
+  p2.locator(f'#eveAccountsTable [data-row="{A}"] [data-act="forget"]').click()
+  p2.wait_for_timeout(300)
+  self.assertIsNotNone(self.doc(p2)['chars'].get(str(A)),'Forget waits for the lock')
+  route,refresh=self.held.pop();self.hold_refresh=set();self.answer_refresh(route,refresh)
+  p2.wait_for_function(f"()=>!JSON.parse(localStorage.getItem('{KEY}')).chars['{A}']")
+  p1.wait_for_function("()=>document.querySelector('#evePilotName').dataset.i18n==='sso.connect'")
+  self.assertNotIn('ra-rotated',p1.evaluate(f"localStorage.getItem('{KEY}')"))
+  p1.wait_for_timeout(300)
+  self.assertIsNone(self.doc(p1)['chars'].get(str(A)),'page 1 never writes the record back')
+  self.assertEqual(p1.evaluate("window.mmProductionInventoryAuth.identity()"),None)
+
+ def test_include_access_is_never_saved_and_resets_after_export(self):
+  self.seed([record(A,'ra',BASE+[IMPLANTS]),record(B,None,BASE)]);self.wait_session(A);self.open_profile();p=self.page
+  box=p.locator('[data-backup-access]');warning=p.locator('[data-backup-warning]')
+  box.check();self.assertTrue(warning.is_visible());self.assertEqual(warning.inner_text(),'Contiene Acceso A Tus Personajes')
+  p.evaluate('stSaveNow()');self.assertNotIn('backup',p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"))
+  p.reload(wait_until='domcontentloaded');self.wait_session(A);self.open_profile()
+  self.assertFalse(box.is_checked());self.assertTrue(warning.is_hidden())
+  p.evaluate('stRestore()');self.assertFalse(box.is_checked())
+  box.check()
+  with p.expect_download() as info:p.locator('#eveBackupExport').click()
+  data=json.loads(Path(info.value.path()).read_text(encoding='utf8'))
+  self.assertFalse(box.is_checked());self.assertTrue(warning.is_hidden())
+  self.assertEqual(sorted(data),['accounts','app','exportedAt','plans','settings','version'])
+  self.assertEqual({c['id']:c['refresh'] for c in data['accounts']['chars']},{A:'ra',B:None})
+  with p.expect_download() as info:p.locator('#eveBackupExport').click()
+  text=Path(info.value.path()).read_text(encoding='utf8')
+  self.assertNotIn('refresh',text);self.assertNotIn('"ra"',text)
+
+ def import_file(self,payload):
+  self.page.locator('[data-backup-file]').set_input_files(files=[{'name':'backup.json','mimeType':'application/json','buffer':payload.encode()}])
+
+ def test_import_and_clear_all_discard_a_pending_settings_save(self):
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);self.open_profile();p=self.page
+  p.evaluate("localStorage.setItem('foreign.key','kept')")
+  backup={'version':1,'app':'market-moves','exportedAt':'2026-12-10T10:00:00.000Z','plans':{},
+   'settings':{'gestorVentas.ajustes.v1':json.dumps({'v':1,'f':{'cMargin':'7'},'ui':{'light':False}}),'mm.nullMarket.v1':'UALX-3'}}
+  # Invalid backup: rejected, nothing written.
+  before=p.evaluate("JSON.stringify(Object.entries(localStorage).sort())")
+  self.import_file('{"version":2}')
+  p.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Respaldo No Válido'")
+  self.assertEqual(p.evaluate("JSON.stringify(Object.entries(localStorage).sort())"),before)
+  # Valid backup imported less than 250 ms after an edit: the edit never comes back.
+  p.evaluate("()=>{const e=$('cMargin');e.value='33';e.dispatchEvent(new Event('input',{bubbles:true}));}")
+  with p.expect_navigation():self.import_file(json.dumps(backup))
+  p.wait_for_load_state('domcontentloaded');p.wait_for_timeout(600)
+  saved=json.loads(p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"))
+  self.assertEqual(saved['f'].get('cMargin'),'7')
+  self.assertEqual(p.evaluate("localStorage.getItem('mm.nullMarket.v1')"),'UALX-3')
+  self.assertEqual(self.doc()['chars'][str(A)]['refresh'],'ra','a backup without access keeps the records')
+  # Clear All with a pending edit: only the whitelist goes; the foreign key survives.
+  self.open_profile()
+  p.evaluate("()=>{const e=$('cMargin');e.value='44';e.dispatchEvent(new Event('input',{bubbles:true}));}")
+  with p.expect_navigation():p.locator('#eveClearAll').click()
+  p.wait_for_load_state('domcontentloaded');p.wait_for_timeout(600)
+  self.assertNotIn('44',p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')") or '')
+  self.assertIsNone(p.evaluate(f"localStorage.getItem('{KEY}')"))
+  self.assertEqual(p.evaluate("localStorage.getItem('foreign.key')"),'kept')
+
+ def test_clear_cache_sends_the_next_lookup_back_to_esi(self):
+  self.seed([record(A,'ra',BASE)]);self.wait_session(A);self.open_profile();p=self.page
+  count=lambda:sum('/universe/ids/' in u and 'compatibility_date' not in u for u in self.requests)
+  p.evaluate("resolveIds(['Tritanium'])");p.wait_for_function("()=>idCache.tritanium!==undefined")
+  first=count();p.evaluate("resolveIds(['Tritanium'])");p.wait_for_timeout(200)
+  self.assertEqual(count(),first,'cached')
+  p.evaluate("localStorage.setItem('mm.esi.cache.v1',JSON.stringify({version:1,chars:{'90000001':{x:1}}}))")
+  p.locator('#eveClearCache').click();p.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Caché Borrada'")
+  p.evaluate("resolveIds(['Tritanium'])");p.wait_for_timeout(300)
+  self.assertEqual(count(),first+1,'the next lookup goes back to the simulated route')
+  self.assertEqual(json.loads(p.evaluate("localStorage.getItem('mm.esi.cache.v1')")),{'version':1,'chars':{}})
+  self.assertEqual(self.doc()['chars'][str(A)]['refresh'],'ra','tokens untouched')
+
+ def test_geometry_accessibility_and_keyboard(self):
+  NAMES[90000003]='Third pilot'
+  self.seed([record(A,'ra',BASE+[IMPLANTS]),record(B,'rb',BASE),record(90000003,None,BASE)])
+  self.wait_session(A);self.open_profile();p=self.page
+  switches=p.locator('#eveAccountsTable [role=switch]')
+  self.assertEqual(switches.count(),18)
+  labels=switches.evaluate_all("s=>s.map(e=>e.getAttribute('aria-label'))")
+  self.assertTrue(all(' · ' in l and l.split(' · ')[1] for l in labels))
+  for lang in ['es','en']:
+   p.evaluate('setLang',lang)
+   for width in [1440,1024,980,630,390]:
+    p.set_viewport_size({'width':width,'height':1100});shapes=[]
+    for light in [False,True]:
+     p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+     self.assertTrue(p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(lang,width,light))
+     clipped=p.locator('#eveAccessPanel').evaluate("""panel=>[...panel.querySelectorAll('button,a,h3,h4,label,.eve-chip,.eve-acc-lbl,.eve-acc-head [role],.eve-backup-warning')]
+      .filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden')
+      .filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>panel.getBoundingClientRect().right+1)
+      .map(e=>e.textContent.trim()||e.outerHTML.slice(0,60))""")
+     self.assertEqual(clipped,[],(lang,width,light))
+     name=p.locator(f'#eveAccountsTable [data-row="{B}"] .eve-acc-who b')
+     self.assertTrue(name.evaluate("b=>getComputedStyle(b).textOverflow==='ellipsis'&&b.title.length>0"))
+     # Shared columns: every row puts the same switch at the same x; «Sin Acceso» rows included.
+     xs=p.locator('#eveAccountsTable').evaluate("""t=>['implants','mining'].map(k=>[...t.querySelectorAll(`[data-perm="${k}"]`)].map(e=>Math.round(e.getBoundingClientRect().x)))""")
+     self.assertTrue(all(len(set(col))==1 for col in xs),(lang,width,light,xs))
+     # Desktop: actions share the right edge. Mobile cards: actions start at the same left edge.
+     table=p.locator('#eveAccountsTable .eve-acc-head').is_visible()
+     self.assertEqual(table,width==1440,(lang,width,'the nine-column table only where it fits; cards below'))
+     edge='right' if table else 'left'
+     forget=p.locator('#eveAccountsTable .eve-acc-acts>:'+('last-child' if table else 'first-child')).evaluate_all(f"b=>b.map(e=>Math.round(e.getBoundingClientRect().{edge}))")
+     self.assertEqual(len(set(forget)),1,(lang,width,light,forget))
+     shapes.append(p.locator('#eveAccessPanel').evaluate("e=>{const o=e.getBoundingClientRect();return [...e.querySelectorAll('button,.eve-chip')].filter(x=>x.getClientRects().length).map(x=>{const r=x.getBoundingClientRect();return [Math.round(r.x-o.x),Math.round(r.y-o.y),Math.round(r.width),Math.round(r.height)]})}"))
+     if lang=='es' or width==1440:p.locator('#eveAccessPanel').screenshot(path=str(OUT/f'accounts-{lang}-{width}-{"light" if light else "dark"}.png'))
+    self.assertEqual(shapes[0],shapes[1],(lang,width,'Light/Dark share geometry'))
+  # Keyboard: Tab moves between switches; Space toggles; a repaint keeps focus on the same control.
+  p.evaluate('setLang','es');p.set_viewport_size({'width':1440,'height':1100})
+  self.switch(B,'implants').focus();p.keyboard.press('Tab')
+  self.assertEqual(p.evaluate("[document.activeElement.dataset.char,document.activeElement.dataset.perm]"),[str(B),'blueprints'])
+  p.keyboard.press('Space');p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.assertEqual(self.last_scopes(),set(BASE+[BLUEPRINTS]))
+  p.evaluate('mmEveRefreshUI()')
+  self.assertEqual(p.evaluate("[document.activeElement.dataset.char,document.activeElement.dataset.perm]"),[str(B),'blueprints'])
+  self.assertTrue(p.locator(f'#eveAccountsTable [data-row="90000003"] [role=switch]').first.is_disabled())
+
+if __name__=='__main__':unittest.main()
