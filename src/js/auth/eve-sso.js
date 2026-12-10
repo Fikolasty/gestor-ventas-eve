@@ -51,22 +51,29 @@
   let storage=null;try{storage=window.localStorage;}catch(e){}
   if(!storage){const m=new Map();storage={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
   // Backup validators reuse each module's reader; resolved lazily (those modules load after this one).
-  // The Omega library and mining draft use the structural gate of their readers (OmegaPersistence is not in this build).
+  // The mining draft uses the structural gate of its reader.
   const validators=Accounts.validatorsFrom({
     readProductionPlan:raw=>readProductionPlan(raw),readProductionResult:raw=>readProductionResult(raw),
     readChecklistPlan:raw=>readChecklistPlan(raw),readJobsBatch:raw=>readJobsBatch(raw),
+    productionPlanText:(chars,repeat)=>productionPlanText(chars,repeat),readProductionRepeat:raw=>readProductionRepeat(raw),
     nullMarkets:NULL_MARKETS
   });
+  // Plan keys of modules that only some builds assemble register here with their reader (the Plan Omega library of
+  // the local build, D5); read on use, so this build never names them.
+  const extraPlans=()=>Array.isArray(window.mmBackupPlans)?window.mmBackupPlans:[];
   const accounts=Accounts.create({storage,locks:navigator.locks||null,fetch:(url,opt)=>fetch(url,opt),client:EVE_CLIENT_ID,
-    base:ESI_SCOPES.base,catalog:ESI_SCOPE_CATALOG,verifyJwt:(token,opt)=>verifyJwt(token,opt),validators});
-  let session=null,refreshPending=null,sessionEpoch=0,syncSerial=0,applyingESI=false;
+    base:ESI_SCOPES.base,catalog:ESI_SCOPE_CATALOG,verifyJwt:(token,opt)=>verifyJwt(token,opt),validators,extraPlans});
+  let session=null,refreshPending=null,pendingFor=null,sessionEpoch=0,syncSerial=0,applyingESI=false;
   const revisions=new Map();
   const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted)delete e.target.dataset.mmSettingSource;}};
   $e('settings').addEventListener('input',trackEdit);$e('settings').addEventListener('change',trackEdit);
   async function renew(){
-    if(refreshPending)return refreshPending;
+    const want=session?.id??accounts.read().active;
+    // A renewal for another character is still in flight: wait for it, then renew the one wanted now.
+    if(refreshPending)return pendingFor===want?refreshPending:refreshPending.then(()=>renew(),()=>renew());
+    pendingFor=want;
     refreshPending=(async()=>{
-      const epoch=sessionEpoch,id=session?.id??accounts.read().active;
+      const epoch=sessionEpoch,id=want;
       if(id==null)return false;
       const memo=session?.id===id?{refresh:session.refresh,gen:session.gen,expires:session.expires}:{};
       let r;
@@ -78,10 +85,14 @@
         if(r.status!=='stale')dropSession();
         throw Error('EVE token refresh '+(r.httpStatus?'HTTP '+r.httpStatus:r.status));
       }
+      // REVISION-1-1 P0: install the token only if this record is still the active one, with the same
+      // generation and access; otherwise the storage listener (or the caller) activates the current one.
+      const doc=accounts.read(),rec=doc.chars[id];
+      if(doc.active!==id||!rec||rec.gen!==r.gen||rec.refresh==null)return false;
       session={id,name:r.name,token:r.token,scopes:r.scopes,expires:r.expires,refresh:r.refresh,gen:r.gen};
       if(!session.scopes.includes(skillScope))window.mmOmegaSkills?.(null);
       refreshUI();return true;
-    })().finally(()=>{refreshPending=null;});
+    })().finally(()=>{refreshPending=null;pendingFor=null;});
     return refreshPending;
   }
   const status=msg=>{const e=$e('eveLoginStatus'),key=Object.keys(UI_TEXT).find(k=>k.startsWith('sso.')&&(UI_TEXT[k].es===msg||UI_TEXT[k].en===msg));if(key)e.dataset.i18n=key;else e.removeAttribute('data-i18n');e.textContent=msg;e.hidden=!msg;};
@@ -158,8 +169,14 @@
       const u=new URL('https://login.eveonline.com/v2/oauth/authorize');u.searchParams.set('response_type','code');u.searchParams.set('client_id',client);u.searchParams.set('redirect_uri',base);u.searchParams.set('scope',scopes.join(' '));u.searchParams.set('state',state);u.searchParams.set('code_challenge',await challenge(verifier));u.searchParams.set('code_challenge_method','S256');location.assign(u.href);
     }catch(err){const message=tx('sso.loginOpenFailed',{error:err?.message||String(err)});openProfile();status(message);console.error('EVE SSO redirect failed',err);}
   }
-  // C3: the first time ESI overwrites a field that was not ESI, its manual value is kept in data-mm-manual.
-  function saveSkill(id,level){const e=$e(id);if(!e)return false;const v=String(level);if(![...e.options].some(o=>o.value===v))return false;if(e.dataset.mmSkillSource!=='esi')e.dataset.mmManual=e.value;e.dataset.mmSkillSource='esi';e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));return true;}
+  // C3: the first time ESI overwrites a field that was not ESI, its manual value is kept in data-mm-manual,
+  // and so is the manual value of the rate it drives (REVISION-1-1 P0: a custom Sales Tax survives the switch).
+  const esiSourced=e=>e.dataset.mmSkillSource==='esi'||e.dataset.mmSettingSource==='esi';
+  function keepLinked(id){
+    for(const [rate,sources] of Object.entries(ST_LINKED))
+      if(sources.includes(id)&&!sources.some(s=>esiSourced($e(s))))$e(rate).dataset.mmManual=$e(rate).value;
+  }
+  function saveSkill(id,level){const e=$e(id);if(!e)return false;const v=String(level);if(![...e.options].some(o=>o.value===v))return false;if(e.dataset.mmSkillSource!=='esi'){keepLinked(id);e.dataset.mmManual=e.value;}e.dataset.mmSkillSource='esi';e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));return true;}
   const processingNames=[...new Set(Object.values(ORE_SKILL))];
   const mapping=[['Accounting','skAcc'],['Broker Relations','skBR'],['Advanced Broker Relations','cAbr'],['Reprocessing','skRep'],['Reprocessing Efficiency','skRepE']];
   async function jsonESI(path,token){const resp=await fetch('https://esi.evetech.net/latest/'+path+'?compatibility_date=2026-10-01',{headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store'});if(!resp.ok)throw Error('ESI HTTP '+resp.status);return resp.json();}
@@ -192,6 +209,9 @@
   // C3: every ESI-sourced field goes back to the manual value it replaced and is marked manual.
   function restoreManual(){
     applyingESI=true;
+    // Rates driven by an ESI field go back last, after the skills and standings that recompute them.
+    const linked=Object.entries(ST_LINKED).filter(([rate,sources])=>sources.some(s=>esiSourced($e(s)))&&$e(rate).dataset.mmManual!==undefined)
+      .map(([rate])=>[rate,$e(rate).dataset.mmManual]);
     try{
       document.querySelectorAll('#settings [data-mm-skill-source="esi"]').forEach(e=>{
         const manual=e.dataset.mmManual;e.dataset.mmSkillSource='manual';delete e.dataset.mmManual;
@@ -203,10 +223,13 @@
         const manual=e.dataset.mmManual;delete e.dataset.mmSettingSource;delete e.dataset.mmManual;
         if(manual!==undefined&&e.value!==manual){e.value=manual;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}
       });
+      // Typing the rate is what re-derives the manual levels (a custom tax selects «Personalizado» again).
+      for(const [rate,manual] of linked){const e=$e(rate);if(e.value!==manual){e.value=manual;e.dispatchEvent(new Event('input',{bubbles:true}));}}
+      for(const rate of Object.keys(ST_LINKED))delete $e(rate).dataset.mmManual;
     }finally{applyingESI=false;}
     mmUpdateSettingsSkillNotes();
   }
-  function saveSetting(id,value){const e=$e(id);if(e.dataset.mmSettingSource!=='esi')e.dataset.mmManual=e.value;e.dataset.mmSettingSource='esi';e.value=String(value);e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}
+  function saveSetting(id,value){const e=$e(id);if(e.dataset.mmSettingSource!=='esi'){keepLinked(id);e.dataset.mmManual=e.value;}e.dataset.mmSettingSource='esi';e.value=String(value);e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}
   // Usar otro, Olvidar/Quitar en el activo, logout or another tab invalidating it: nothing of the previous
   // character survives in memory or in the Settings fields.
   function dropSession(){
@@ -333,12 +356,18 @@
   });
   // Another tab changed the records: re-read; drop this tab's session if its record changed identity or access.
   window.addEventListener('storage',e=>{
+    // REVISION-1-1 P1: another tab is importing a backup or running «Borrar Todo». No pending or pagehide save
+    // of this tab may write the keys it replaces; once it is done this tab reloads with what is stored.
+    if(e.key===Accounts.RESTORE_KEY){if(e.newValue!=null)stFreeze();else if(e.oldValue!=null)location.reload();return;}
     if(e.key!==null&&e.key!==Accounts.KEY)return;
     const doc=accounts.read(),activeOK=doc.active!=null&&doc.chars[doc.active]?.refresh!=null;
     if(session){
       const c=doc.chars[session.id];
       if(doc.active!==session.id||!c||c.gen!==session.gen||c.refresh==null){dropSession();if(activeOK)activate();return;}
       session.refresh=c.refresh;
+    }else if(refreshPending&&pendingFor!==doc.active){
+      // REVISION-1-1 P0: a restore of another record is in flight: invalidate it and activate the current one.
+      sessionEpoch++;if(activeOK){activate();return;}
     }else if(activeOK&&!refreshPending){activate();return;}
     refreshUI();
   });

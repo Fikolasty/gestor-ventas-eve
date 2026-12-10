@@ -11,7 +11,8 @@ const ROOT=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
 const readers=vm.runInNewContext(read('src/js/domain/production-materials.js')+read('src/js/domain/production-data.js')+
  read('src/js/domain/production.js')+read('src/js/domain/production-result.js')+read('src/js/domain/production-checklist.js')+
- read('src/js/ui/production-jobs.js')+'\n({readProductionPlan,readProductionResult,readChecklistPlan,readJobsBatch,recipes:FUEL_RECIPES})');
+ read('src/js/ui/production-jobs.js')+'\n({readProductionPlan,readProductionResult,readChecklistPlan,readJobsBatch,productionPlanText,readProductionRepeat,recipes:FUEL_RECIPES})');
+const OmegaPersistence=require('../src/js/domain/omega-persistence.js');
 
 const CLIENT='114bbd2659384151ac3b0096f183dd3b';
 const BASE=['esi-skills.read_skills.v1','esi-characters.read_standings.v1','esi-assets.read_assets.v1','esi-universe.read_structures.v1'];
@@ -54,8 +55,16 @@ function server(tokens){
  s.hold=()=>{let release;s.gate=new Promise(r=>release=r);return ()=>{s.gate=null;release();};};
  return s;
 }
-function tab(storage,{locks=fakeLocks(),srv=server({}),verifyJwt=async()=>true}={}){
- return Accounts.create({storage,locks,fetch:srv.fetch,client:CLIENT,base:BASE,catalog:CATALOG,validators,verifyJwt});
+function tab(storage,{locks=fakeLocks(),srv=server({}),verifyJwt=async()=>true,fetch=srv.fetch,timeoutMs,extraPlans}={}){
+ return Accounts.create({storage,locks,fetch,client:CLIENT,base:BASE,catalog:CATALOG,validators,verifyJwt,
+  ...(timeoutMs?{timeoutMs}:{}),...(extraPlans?{extraPlans}:{})});
+}
+// localStorage with a total quota (key + value lengths) that also applies while a failed import rolls back.
+function quota(seed,limit){
+ const st=memory(seed),size=()=>[...st.map].reduce((n,[k,v])=>n+k.length+v.length,0);
+ st.setItem=(k,v)=>{v=String(v);const next=size()-(st.map.has(k)?k.length+st.map.get(k).length:0)+k.length+v.length;
+  if(next>limit)throw Error('QuotaExceededError');st.map.set(k,v);};
+ st.size=size;return st;
 }
 function doc(chars,active=chars[0]?.id??null){
  return JSON.stringify({version:1,client:CLIENT,active,chars:Object.fromEntries(chars.map(c=>[c.id,
@@ -159,6 +168,18 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
   'jobs':JSON.stringify({...good,plans:{'mm.production.jobs.v1':JSON.stringify({v:1,id:'',fuel:1})}}),
   'mining':JSON.stringify({...good,plans:{'marketMoves.miningPlan.v1':JSON.stringify({version:2,values:{}})}}),
   'omega candidate key':JSON.stringify({...good,plans:{'marketMoves.omegaLibrary.v1':JSON.stringify({version:1})}}),
+  // REVISION-1-1 P1: a known version whose inner fields the reader would drop or replace with defaults.
+  'plan null char':JSON.stringify({...good,plans:{'mm.production.plan.v1':JSON.stringify({v:2,chars:[null]})}}),
+  'plan empty chars':JSON.stringify({...good,plans:{'mm.production.plan.v1':JSON.stringify({v:2,chars:[]})}}),
+  'plan bad field':JSON.stringify({...good,plans:{'mm.production.plan.v1':JSON.stringify({v:2,chars:[{jobs:3,runs:10,me:99,te:20}]})}}),
+  'plan unknown field':JSON.stringify({...good,plans:{'mm.production.plan.v1':JSON.stringify({v:2,chars:[{jobs:3,runs:10,me:10,te:20,x:1}]})}}),
+  'plan v1 bad split':JSON.stringify({...good,plans:{'mm.production.plan.v1':JSON.stringify({v:1,split:[2,'x']})}}),
+  'result bad fields':JSON.stringify({...good,plans:{'mm.production.result.v1':JSON.stringify({v:1,where:'nowhere',price:'jita',materials:{}})}}),
+  'result mine without system':JSON.stringify({...good,plans:{'mm.production.result.v1':JSON.stringify({v:1,where:'system',price:'mine',materials:{}})}}),
+  'result bad material':JSON.stringify({...good,plans:{'mm.production.result.v1':JSON.stringify({v:1,where:'system',price:'jita',materials:{1:{origin:'order'}}})}}),
+  'checklist done array':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:2,done:[],mode:'profit',includeBp:false,over:{},custom:{}}}})}}),
+  'checklist bad mode':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:2,done:{},mode:'slow',includeBp:false,over:{},custom:{}}}})}}),
+  'checklist v1 done array':JSON.stringify({...good,plans:{'mm.production.checklist.v1':JSON.stringify({v:1,plans:{[recipe.id]:{v:1,done:[]}}})}}),
   'too large':JSON.stringify({...good,exportedAt:'x'.repeat(5*1024*1024)})
  };
  for(const [name,text] of Object.entries(bad)){
@@ -176,6 +197,21 @@ test('3b · a quota failure after the first write restores the whole snapshot',a
  const r=await tab(st).importBackup(text);
  st.setItem=real;
  assert.equal(r.status,'write-failed');assert.equal(st.snapshot(),before);
+});
+
+test('3c · with a cumulative quota the rollback frees the imported values before restoring the originals',async()=>{
+ // The original plan is large; the backup brings a small plan, then large Settings that fill the quota,
+ // then skill books that no longer fit. Restoring the plan first would not fit beside the imported Settings.
+ const seed={[KEY]:doc([{id:1,refresh:'R0'}]),'mm.production.plan.v1':'x'.repeat(2000),
+  'gestorVentas.ajustes.v1':APP['gestorVentas.ajustes.v1'],'marketmoves.skillbooks.v1':APP['marketmoves.skillbooks.v1'],'foreign.key':'kept'};
+ const st=quota(seed,0);const limit=st.size()+100;const fresh=quota(seed,limit);
+ const books=Object.fromEntries(Array.from({length:60},(_,i)=>['book'+i,true]));
+ const text=JSON.stringify({version:1,app:'market-moves',exportedAt:'2026-12-10T10:00:00.000Z',
+  plans:{'mm.production.plan.v1':APP['mm.production.plan.v1']},
+  settings:{'gestorVentas.ajustes.v1':JSON.stringify({v:1,f:{cMargin:'x'.repeat(1900)}}),'marketmoves.skillbooks.v1':JSON.stringify(books)}});
+ const before=fresh.snapshot(),r=await tab(fresh).importBackup(text);
+ assert.equal(r.status,'write-failed');assert.equal(r.restored,true);
+ assert.equal(fresh.snapshot(),before,'every original value is back, the plan included');
 });
 
 test('4 · export/import round trip of application data, plain-text market and a disconnected record',async()=>{
@@ -229,6 +265,11 @@ test('7 · identity: consent for A returning B, existing B with more scopes, wro
  assert.equal((await a.login({id:2,name:'Pilot 2',refresh:'NEW',scopes:BASE},{char:1})).status,'other');
  assert.equal((await a.login({id:2,name:'Pilot 2',refresh:'NEW',scopes:BASE},{char:null})).status,'already');
  assert.equal(st.snapshot(),before,'both cases discard the token');
+ // REVISION-1-1 P1: a «Sin Acceso» record keeps its granted scopes; an open consent with fewer never replaces it.
+ const off=memory({[KEY]:doc([{id:1,refresh:null,scopes:[...BASE,IMPLANTS]}])}),offBefore=off.snapshot();
+ assert.equal((await tab(off).login({id:1,name:'Pilot 1',refresh:'NEW',scopes:BASE},{char:null})).status,'already');
+ assert.equal(off.snapshot(),offBefore);
+ assert.equal((await tab(off).login({id:1,name:'Pilot 1',refresh:'NEW',scopes:BASE},{char:1})).status,'ok','a consent fixed on the record (Reconectar, Quitar) still replaces it');
  const ok=await a.login({id:2,name:'Pilot 2',refresh:'NEW',scopes:[...BASE,IMPLANTS,BLUEPRINTS]},{char:null});
  assert.equal(ok.status,'ok');assert.equal(a.read().chars[2].gen,2);assert.equal(a.read().chars[2].refresh,'NEW');
  const added=await a.login({id:3,name:'Pilot 3',refresh:'T0',scopes:BASE},{char:null});
@@ -282,4 +323,55 @@ test('another tab already rotated and this tab still holds a valid access token:
  const st=memory({[KEY]:doc([{id:1,refresh:'R1'}])}),srv=server({R1:{id:1,next:'R2'}});
  const r=await tab(st,{srv}).refresh(1,{refresh:'R0',gen:1,expires:Date.now()+60000});
  assert.equal(r.status,'current');assert.equal(r.refresh,'R1');assert.deepEqual(srv.posts,[]);
+});
+
+test('a stalled token request, body or JWKS lookup releases the lock and keeps the record',async()=>{
+ const never=()=>new Promise(()=>{});
+ const phases={
+  headers:{fetch:never},
+  body:{fetch:async()=>({ok:true,status:200,json:never})},
+  jwks:{fetch:server({R0:{id:1,next:'R1'}}).fetch,verifyJwt:never,verified:false}
+ };
+ for(const [phase,{fetch,verifyJwt,verified=true}] of Object.entries(phases)){
+  const st=memory({[KEY]:doc([{id:1,refresh:'R0',verified}])}),locks=fakeLocks();
+  const a=tab(st,{locks,fetch,timeoutMs:40,...(verifyJwt?{verifyJwt}:{})}),b=tab(st,{locks});
+  const started=Date.now();
+  await assert.rejects(a.refresh(1),/timeout/i,phase);
+  assert.ok(Date.now()-started<2000,phase);
+  assert.equal((await b.clearCache()).status,'ok',phase+': the lock is free');
+  const c=JSON.parse(st.getItem(KEY)).chars[1];
+  assert.equal(c.refresh,'R0',phase+': the record keeps its access');assert.equal(c.verified,verified,phase);
+ }
+});
+
+test('app data with every optional field is accepted (plan name and repeat, Result price of my system)',async()=>{
+ const mat=String(recipe.materials[0].id);
+ const values={
+  'mm.production.plan.v1':JSON.stringify({v:2,chars:[{jobs:11,runs:5,me:0,te:0,name:'Main',implante:true},{jobs:1,runs:5,me:0,te:0,same:true}],repeat:3}),
+  'mm.production.result.v1':JSON.stringify({v:1,where:'jita',price:'mine',mine:30001234,materials:{[mat]:{origin:'player',paid:1500}}}),
+  'mm.production.checklist.v1':APP['mm.production.checklist.v1']
+ };
+ for(const [k,v] of Object.entries(values))assert.equal(validators[k](v),true,k);
+ assert.equal(validators['mm.production.plan.v1'](JSON.stringify({v:1,split:[2,14]})),true,'a v:1 split above 11 is kept until the user confirms the cut');
+});
+
+test('the Plan Omega library joins the backup only where its module is present (local build, D5)',async()=>{
+ const omega={key:OmegaPersistence.key,validate:raw=>{const r=OmegaPersistence.load({getItem:()=>raw});return r.status==='ok'&&JSON.stringify(r.library)===raw;}};
+ const lib={version:1,profiles:[{id:'pilot',name:'Pilot',source:'manual',skills:{3386:4}}],fittings:[],scenarios:[],draft:null};
+ const from=memory({...APP});assert.equal(OmegaPersistence.save(from,lib).status,'ok');
+ const local=tab(from,{extraPlans:()=>[omega]}),text=JSON.stringify(local.exportBackup());
+ assert.equal(JSON.parse(text).plans[OmegaPersistence.key],from.getItem(OmegaPersistence.key));
+ const to=memory({}),dest=tab(to,{extraPlans:()=>[omega]});
+ assert.equal((await dest.importBackup(text)).status,'ok');
+ assert.equal(to.getItem(OmegaPersistence.key),from.getItem(OmegaPersistence.key),'round trip');
+ const broken=JSON.parse(text);broken.plans[OmegaPersistence.key]=JSON.stringify({...lib,profiles:[{id:'pilot'}]});
+ const before=to.snapshot();
+ assert.equal((await dest.importBackup(JSON.stringify(broken))).status,'invalid');assert.equal(to.snapshot(),before);
+ to.setItem('foreign.key','x');await dest.clearAll();
+ assert.equal(to.getItem(OmegaPersistence.key),null,'Borrar Todo removes the library');assert.equal(to.getItem('foreign.key'),'x');
+ // Public build: no Omega module, the key stays outside the backup, the import and Borrar Todo.
+ const pub=memory({...APP,[OmegaPersistence.key]:from.getItem(OmegaPersistence.key)});
+ assert.ok(!JSON.stringify(tab(pub).exportBackup()).includes('omegaLibrary'));
+ assert.equal((await tab(memory({})).importBackup(text)).status,'invalid');
+ await tab(pub).clearAll();assert.notEqual(pub.getItem(OmegaPersistence.key),null);
 });

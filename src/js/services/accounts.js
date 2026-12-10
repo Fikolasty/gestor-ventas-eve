@@ -4,6 +4,8 @@
 // existing plan/setting keys (whitelist below). Access tokens never reach storage.
 const Accounts=(()=>{
   const KEY='mm.eve.accounts.v1',CACHE_KEY='mm.esi.cache.v1',LEGACY_KEY='mm.eve.session.v1',LOCK='mm.eve.accounts';
+  // Transient: present only while an import or «Borrar Todo» rewrites storage (never holds data).
+  const RESTORE_KEY='mm.backup.restoring';
   // The Plan Omega library exists only in the local candidate build (D5) and is not part of the published backup.
   const PLAN_KEYS=Object.freeze(['mm.production.plan.v1','mm.production.result.v1','mm.production.checklist.v1',
     'mm.production.jobs.v1','marketMoves.miningPlan.v1']);
@@ -32,17 +34,30 @@ const Accounts=(()=>{
       ISSUERS.includes(payload.iss)&&Number.isFinite(payload.exp)&&payload.exp*1000>now;
   }
 
-  // Backup validators per key, built from the reader each module already uses. A reader that only falls
-  // back to defaults is guarded by the same version/shape gate it applies before reading.
+  // Same data whatever the key order: a reader that kept every field returns exactly what it was given.
+  const canon=v=>Array.isArray(v)?v.map(canon):object(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canon(v[k])])):v;
+  const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));
+  // Backup validators per key, built from the reader each module already uses. The readers drop or default
+  // invalid fields one by one, so a value is accepted only when the reader keeps it whole (REVISION-1-1 P1).
   function validatorsFrom(r){
     const safe=fn=>raw=>{try{return fn(raw)===true;}catch(e){return false;}};
+    const checklistV1=plan=>onlyKeys(plan,['v','done','mode','includeBp','over','custom'])&&
+      ['done','over','custom'].every(k=>plan[k]===undefined||object(plan[k]))&&
+      (plan.mode===undefined||['profit','fast'].includes(plan.mode))&&(plan.includeBp===undefined||typeof plan.includeBp==='boolean');
     return Object.freeze({
+      // v:2 = what productionPlanText writes; v:1 = the old split, kept stored (also above 11 jobs) until the cut is confirmed.
       'mm.production.plan.v1':safe(raw=>{const p=parse(raw);
-        return object(p)&&(p.v===1&&Array.isArray(p.split)||p.v===2&&Array.isArray(p.chars))&&Array.isArray(r.readProductionPlan(raw));}),
-      'mm.production.result.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.v===1&&object(r.readProductionResult(raw));}),
+        if(object(p)&&p.v===1)return onlyKeys(p,['v','split'])&&Array.isArray(p.split)&&p.split.length>0&&p.split.every(charId);
+        return object(p)&&p.v===2&&onlyKeys(p,['v','chars','repeat'])&&Array.isArray(p.chars)&&p.chars.length>0&&
+          same(JSON.parse(r.productionPlanText(r.readProductionPlan(raw),r.readProductionRepeat(raw))),p);}),
+      'mm.production.result.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.v===1&&same(r.readProductionResult(raw),p);}),
       'mm.production.checklist.v1':safe(raw=>{const p=parse(raw);
-        return object(p)&&p.v===1&&onlyKeys(p,['v','plans'])&&object(p.plans)&&Object.entries(p.plans).every(([fuel,plan])=>
-          /^[1-9]\d{0,9}$/.test(fuel)&&object(plan)&&(plan.v===1||plan.v===2)&&object(r.readChecklistPlan(plan)));}),
+        return object(p)&&p.v===1&&onlyKeys(p,['v','plans'])&&object(p.plans)&&Object.entries(p.plans).every(([fuel,plan])=>{
+          if(!/^[1-9]\d{0,9}$/.test(fuel)||!object(plan))return false;
+          if(plan.v===1)return checklistV1(plan);
+          const o=r.readChecklistPlan(plan);
+          return plan.v===2&&same({v:2,done:o.done,mode:o.mode,includeBp:o.includeBp,over:o.over,custom:o.custom},plan);
+        });}),
       'mm.production.jobs.v1':safe(raw=>{const o=r.readJobsBatch(raw);return !!o&&!o.unreadable&&o.batch!=null;}),
       // Same gate as restoreMiningPlan() in mining.js, which then reads field by field.
       'marketMoves.miningPlan.v1':safe(raw=>{const p=parse(raw);return object(p)&&p.version===1&&object(p.values);}),
@@ -57,8 +72,16 @@ const Accounts=(()=>{
     });
   }
 
-  function create({storage,locks=null,now=()=>Date.now(),fetch,client,base=[],catalog=[],verifyJwt=null,validators={},timeoutMs=15000}){
+  // extraPlans: () => [{key, validate}] — plan keys of modules present only in some builds (the Plan Omega library
+  // of the local build, D5). Resolved on use, so a module declared later in the bundle is found.
+  function create({storage,locks=null,now=()=>Date.now(),fetch,client,base=[],catalog=[],verifyJwt=null,validators={},timeoutMs=15000,extraPlans=()=>[]}){
     const empty=()=>({version:1,client,active:null,chars:{}});
+    const extras=()=>{try{return (extraPlans()||[]).filter(p=>p&&typeof p.key==='string'&&typeof p.validate==='function');}catch(e){return [];}};
+    const planKeys=()=>[...PLAN_KEYS,...extras().map(p=>p.key).filter(k=>!PLAN_KEYS.includes(k))];
+    const validatorOf=k=>typeof validators[k]==='function'?validators[k]:extras().find(p=>p.key===k)?.validate;
+    // Other tabs freeze their pending saves while an import or «Borrar Todo» rewrites the whitelist (REVISION-1-1 P1).
+    // Set before the first write and removed after the last one; storage events keep that order in every tab.
+    const signal=on=>{try{if(on)storage.setItem(RESTORE_KEY,String(now()));else storage.removeItem(RESTORE_KEY);}catch(e){}};
     const validChar=(c,id)=>object(c)&&c.id===id&&typeof c.name==='string'&&c.name.length>=1&&
       (c.refresh===null||typeof c.refresh==='string'&&c.refresh.length>=1)&&Array.isArray(c.scopes)&&
       c.scopes.every(s=>typeof s==='string')&&Number.isSafeInteger(c.gen)&&typeof c.verified==='boolean';
@@ -82,12 +105,21 @@ const Accounts=(()=>{
       const c=id==null?null:read().chars[id];
       return ordered([...base,...(c?.scopes||[]),...add]).filter(s=>!remove.includes(s)||base.includes(s));
     }
-    async function post(refresh){
-      const ctrl=typeof AbortController==='function'?new AbortController():null,timer=ctrl?setTimeout(()=>ctrl.abort(),timeoutMs):0;
-      try{
-        return await fetch(TOKEN_URL,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    // Every wait inside the lock has a deadline: a stalled request, body or JWKS lookup rejects and frees the lock.
+    function deadline(work,ctrl=null){
+      let timer=0;
+      const late=new Promise((_,reject)=>{timer=setTimeout(()=>{try{ctrl?.abort();}catch(e){}
+        const error=Error('EVE token refresh timeout');error.timeout=true;reject(error);},timeoutMs);});
+      return Promise.race([Promise.resolve().then(work),late]).finally(()=>clearTimeout(timer));
+    }
+    // {status, ok, tokens}: the body is read under the same deadline as the headers.
+    function post(refresh){
+      const ctrl=typeof AbortController==='function'?new AbortController():null;
+      return deadline(async()=>{
+        const resp=await fetch(TOKEN_URL,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
           body:new URLSearchParams({grant_type:'refresh_token',refresh_token:refresh,client_id:client}),cache:'no-store',...(ctrl?{signal:ctrl.signal}:{})});
-      }finally{clearTimeout(timer);}
+        return resp.ok?{status:resp.status,ok:true,tokens:await resp.json()}:{status:resp.status,ok:false};
+      },ctrl);
     }
     // Mark Sin Acceso only if the record is still the one this POST used.
     function lose(id,gen,used){
@@ -111,10 +143,11 @@ const Accounts=(()=>{
           lose(id,c.gen,used);return {status:'lost',httpStatus:resp.status};
         }
         if(!resp.ok){const error=Error('EVE token refresh HTTP '+resp.status);error.httpStatus=resp.status;throw error;}
-        const tokens=await resp.json(),token=tokens?.access_token,jwt=decodeJwt(token);
+        const tokens=resp.tokens,token=tokens?.access_token,jwt=decodeJwt(token);
         if(!jwt||!claimsOk(jwt.payload,id,client,now())){lose(id,c.gen,used);return {status:'invalid'};}
         if(!c.verified){
-          let signed=false;try{signed=!!verifyJwt&&!!await verifyJwt(token,{signature:true});}catch(e){signed=false;}
+          // A JWKS lookup that never ends is a network failure, not a bad signature: the record keeps its access.
+          let signed=false;try{signed=!!verifyJwt&&!!await deadline(()=>verifyJwt(token,{signature:true}));}catch(e){if(e?.timeout)throw e;signed=false;}
           if(!signed){lose(id,c.gen,used);return {status:'invalid'};}
         }
         const d=read(),cur=d.chars[id];
@@ -127,13 +160,13 @@ const Accounts=(()=>{
       return {status:'lost'};
     }
     const refresh=(id,memo={})=>withLock(()=>refreshLocked(id,memo||{}));
-    // Login rules (C2): a consent aimed at one character never writes another; an existing record
-    // is only replaced when the new grant keeps every scope it had (or it had no access left).
+    // Login rules (C2): a consent aimed at one character never writes another; an open consent («Añadir
+    // Personaje», «Conectar») only replaces an existing record, «Sin Acceso» included, when it keeps every scope it had.
     const login=(identity,intent={})=>withLock(()=>{
       const d=read(),id=identity.id,want=intent?.char??null,c=d.chars[id];
       if(!charId(id))return {status:'invalid'};
       if(want!=null&&want!==id)return {status:'other'};
-      if(want==null&&c&&c.refresh!=null&&!c.scopes.every(s=>identity.scopes.includes(s)))return {status:'already'};
+      if(want==null&&c&&!c.scopes.every(s=>identity.scopes.includes(s)))return {status:'already'};
       if(!c&&Object.keys(d.chars).length>=MAX_CHARS)return {status:'full'};
       d.chars[id]={id,name:String(identity.name).slice(0,64),refresh:typeof identity.refresh==='string'&&identity.refresh?identity.refresh:null,
         scopes:[...identity.scopes],gen:(c?.gen||0)+1,verified:true,addedAt:c?.addedAt??now()};
@@ -159,7 +192,9 @@ const Accounts=(()=>{
     const use=id=>withLock(()=>{const d=read();if(!d.chars[id])return {status:'missing',doc:d};d.active=id;write(d);return {status:'ok',doc:d};});
     const clearCache=()=>withLock(()=>{storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));return {status:'ok'};});
     const clearAll=()=>withLock(()=>{
-      for(const k of [...PLAN_KEYS,...SETTING_KEYS,KEY,CACHE_KEY,LEGACY_KEY])storage.removeItem(k);
+      signal(true);
+      try{for(const k of [...planKeys(),...SETTING_KEYS,KEY,CACHE_KEY,LEGACY_KEY])storage.removeItem(k);}
+      finally{signal(false);}
       return {status:'ok'};
     });
     function migrate(){
@@ -178,7 +213,7 @@ const Accounts=(()=>{
     }
     function exportBackup({includeAccess=false}={}){
       const pick=keys=>{const out={};for(const k of keys){let v=null;try{v=storage.getItem(k);}catch(e){}if(typeof v==='string')out[k]=v;}return out;};
-      const out={version:1,app:'market-moves',exportedAt:new Date(now()).toISOString(),plans:pick(PLAN_KEYS),settings:pick(SETTING_KEYS)};
+      const out={version:1,app:'market-moves',exportedAt:new Date(now()).toISOString(),plans:pick(planKeys()),settings:pick(SETTING_KEYS)};
       if(includeAccess===true){
         const d=read();
         out.accounts={client,active:d.active,chars:Object.values(d.chars).map(c=>({id:c.id,name:c.name,refresh:c.refresh,scopes:[...c.scopes]}))};
@@ -192,10 +227,11 @@ const Accounts=(()=>{
       if(!object(b)||!onlyKeys(b,['version','app','exportedAt','plans','settings','accounts']))return no('shape');
       if(b.version!==1||b.app!=='market-moves')return no('version');
       if(typeof b.exportedAt!=='string'||b.exportedAt.length>64||!Number.isFinite(Date.parse(b.exportedAt)))return no('date');
-      for(const [group,keys] of [['plans',PLAN_KEYS],['settings',SETTING_KEYS]]){
+      for(const [group,keys] of [['plans',planKeys()],['settings',SETTING_KEYS]]){
         if(!object(b[group]))return no(group);
         for(const [k,v] of Object.entries(b[group])){
-          if(!keys.includes(k)||typeof v!=='string'||v.length>MAX_VALUE||typeof validators[k]!=='function'||!validators[k](v))return no(k);
+          const valid=validatorOf(k);
+          if(!keys.includes(k)||typeof v!=='string'||v.length>MAX_VALUE||typeof valid!=='function'||!valid(v))return no(k);
         }
       }
       if(own(b,'accounts')){
@@ -220,10 +256,11 @@ const Accounts=(()=>{
       if(checked.status!=='ok')return Promise.resolve(checked);
       const b=checked.data;
       return withLock(()=>{
-        const keys=[...PLAN_KEYS,...SETTING_KEYS,KEY,CACHE_KEY],snapshot=new Map();
-        try{for(const k of keys)snapshot.set(k,storage.getItem(k));}catch(e){return {status:'write-failed'};}
+        const plans=planKeys(),keys=[...plans,...SETTING_KEYS,KEY,CACHE_KEY],snapshot=new Map();
+        try{for(const k of keys)snapshot.set(k,storage.getItem(k));}catch(e){return {status:'write-failed',restored:true};}
+        signal(true);
         try{
-          for(const [group,list] of [['plans',PLAN_KEYS],['settings',SETTING_KEYS]])
+          for(const [group,list] of [['plans',plans],['settings',SETTING_KEYS]])
             for(const k of list){if(own(b[group],k))storage.setItem(k,b[group][k]);else storage.removeItem(k);}
           if(b.accounts){
             const before=read(),d=empty();d.active=b.accounts.active;
@@ -234,14 +271,19 @@ const Accounts=(()=>{
           storage.setItem(CACHE_KEY,JSON.stringify({version:1,chars:{}}));
           return {status:'ok'};
         }catch(e){
-          for(const [k,v] of snapshot){try{if(v==null)storage.removeItem(k);else storage.setItem(k,v);}catch(_){}}
-          return {status:'write-failed'};
-        }
+          // Free the space of every whitelisted key first: the originals fitted together, so they fit again
+          // even with a quota that counts what the import already wrote. Then check nothing was left behind.
+          for(const k of keys){try{storage.removeItem(k);}catch(_){}}
+          for(const [k,v] of snapshot){try{if(v!=null)storage.setItem(k,v);}catch(_){}}
+          let restored=true;
+          for(const [k,v] of snapshot){try{if(storage.getItem(k)!==v)restored=false;}catch(_){restored=false;}}
+          return {status:'write-failed',restored};
+        }finally{signal(false);}
       });
     }
     return Object.freeze({read,withLock,refresh,login,removePermission,forget,use,clearCache,clearAll,migrate,
       exportBackup,validateBackup,importBackup,scopesFor});
   }
-  return Object.freeze({KEY,CACHE_KEY,LEGACY_KEY,LOCK,PLAN_KEYS,SETTING_KEYS,decodeJwt,scopesOf,claimsOk,validatorsFrom,create});
+  return Object.freeze({KEY,CACHE_KEY,LEGACY_KEY,LOCK,RESTORE_KEY,PLAN_KEYS,SETTING_KEYS,decodeJwt,scopesOf,claimsOk,validatorsFrom,create});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Accounts;

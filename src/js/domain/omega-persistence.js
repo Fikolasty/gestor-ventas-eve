@@ -326,3 +326,7 @@ const OmegaPersistence = (() => {
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = OmegaPersistence;
+// ESI-ACC-001 (REVISION-1-1 P1): where this module is assembled (local build, D5) the library joins «Exportar
+// Respaldo», «Importar Respaldo» and «Borrar Todo». A backup value is accepted only when load() returns it unchanged.
+else if (typeof window !== 'undefined') (window.mmBackupPlans ??= []).push(Object.freeze({ key: OmegaPersistence.key,
+  validate: raw => { const r = OmegaPersistence.load({ getItem: () => raw }); return r.status === 'ok' && JSON.stringify(r.library) === raw; } }));

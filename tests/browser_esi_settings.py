@@ -332,7 +332,8 @@ class ESISettingsTests(unittest.TestCase):
   self.edit_sales_manually()
   # C3: Settings never saves a character's ESI value as manual. Make the remaining ESI skill fields manual
   # (same values) so this test keeps checking the saved manual settings; browser_accounts_esi covers the ESI case.
-  p.evaluate("['skBR','skRepE'].forEach(id=>{const e=$(id);e.dataset.mmSkillSource='manual';e.dispatchEvent(new Event('change',{bubbles:true}));})")
+  # REVISION-1-1 P0: the Ore Processing level synced from ESI is not saved either.
+  p.evaluate("['skBR','skRepE','skOre'].forEach(id=>{const e=$(id);e.dataset.mmSkillSource='manual';e.dispatchEvent(new Event('change',{bubbles:true}));})")
   p.wait_for_timeout(300);p.evaluate('stSaveNow()')
   before_inputs=self.sales_settings();before_state=self.state()
   self.assertEqual((before_inputs['skAcc'],before_inputs['skBR'],before_inputs['cAbr']),('2','3','3'))

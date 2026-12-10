@@ -8,6 +8,8 @@ function syncProcessingControl(){
   const ore=resolveOre($('rOre')?.value||'Monazite')||resolveOre('Monazite');
   const name=ore&&ORE_SKILL[ore.base],native=$('skOre');
   if(!name||esiProcessingSkills[name]==null)return;
+  // ESI-ACC-001 (REVISION-1-1 P0): the first ESI write keeps the manual level, as saveSkill does for the others.
+  if(native.dataset.mmSkillSource!=='esi')native.dataset.mmManual=native.value;
   native.dataset.mmSkillSource='esi';native.value=String(esiProcessingSkills[name]);
   native.dispatchEvent(new Event('change',{bubbles:true}));
 }

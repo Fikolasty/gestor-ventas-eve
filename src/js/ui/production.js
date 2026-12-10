@@ -79,7 +79,7 @@ const ProductionUI=(()=>{
  const pending=()=>`<span class="fp-pending">${t('pending')}</span>`;
  const open=id=>root.querySelector('#'+id)?.open?'open':'';
  let expanded=new Set();
- let importBusy=false,importError='',inventory=null,importSerial=0,resumeImport=false,resumeChar=null;
+ let importBusy=false,importError='',inventory=null,importSerial=0,resumeImport=false,resumeChar=null,draftOther=false;
  let catalog=null,inventoryQuery=null,inventoryStation=null,importPilot=null,configuredSystem=null,defaultSystem=null;
  const inventoryOverrides=new Set();
  const materialIds=[...new Set(fuels.flatMap(f=>f.materials.map(m=>m.id)))];
@@ -99,8 +99,11 @@ const ProductionUI=(()=>{
    configuredSystem=preference;defaultSystem=null;catalog=null;
    importSerial++;importBusy=false;importError='';
   }
-  // ESI-ACC-001 (C2): a draft saved for another character restores its plan but never imports that inventory automatically.
-  if(resumeImport&&resumeChar!=null&&resumeChar!==importAuth()?.identity()?.id){resumeImport=false;resumeChar=null;}
+  // ESI-ACC-001 (C2, REVISION-1-1 P0): a draft saved for another character restores its plan but never queries or
+  // applies stock on its own, nor keeps that character's system: Production waits until the user opens a tab again
+  // or the character changes.
+  if(resumeImport&&resumeChar!=null&&resumeChar!==importAuth()?.identity()?.id){resumeImport=false;resumeChar=null;inventoryQuery=null;draftOther=true;}
+  if(draftOther)return;
   if(resumeImport||!catalog){resumeImport=false;resumeChar=null;fetchInventory();}
   else if(!inventory&&!importBusy&&!importError)applyDefaultInventory();
  }
@@ -285,6 +288,7 @@ const ProductionUI=(()=>{
  });
  window.addEventListener('mm-eve-identity',()=>{
   const pilot=importAuth()?.identity(),id=pilot?.id??null;
+  if(importPilot!==id)draftOther=false;
   if(importPilot!==id||!pilot?.assets){
    importSerial++;importBusy=false;catalog=null;inventory=null;inventoryStation=null;defaultSystem=null;siteDraft.system=null;siteDraft.station=null;inventoryQuery=resumeImport?inventoryQuery:null;
    inventoryOverrides.clear();importError='';importPilot=id;
@@ -1287,6 +1291,8 @@ const ProductionUI=(()=>{
  });
  function setTab(tab,writeRoute=true){
   if(!Object.hasOwn(productionRoutes,tab))return;
+  // A tab the user opens (it writes the route) ends the wait of a draft saved for another character.
+  if(writeRoute)draftOther=false;
   state.tab=tab;
   syncJobs();
   syncProductionSystem();

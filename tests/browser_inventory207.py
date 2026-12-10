@@ -246,6 +246,23 @@ class InventoryTests(base.unittest.TestCase):
   self.consent_round_trip('','Jita','high')
  def test_consent_without_implants_asks_only_for_the_base(self):
   self.consent_round_trip('HY-RWO','HY-RWO','null',owned=99000,implants=False)
+ def test_draft_of_another_character_restores_the_plan_without_querying_its_stock(self):
+  # REVISION-1-1 P0: the draft was saved for another character; the fixture pilot is active and there is no catalog yet.
+  self.p.evaluate('''()=>{ProductionUI.state.owned[44]=7;sessionStorage.setItem('mm.production.authDraft',
+   JSON.stringify({at:Date.now(),state:ProductionUI.state,system:'HY-RWO',char:90000077}))}''')
+  self.asset_calls=0
+  self.p.reload(wait_until='domcontentloaded')
+  self.p.wait_for_function('()=>window.mmProductionInventoryAuth?.identity()?.id===90000001')
+  self.p.wait_for_function('()=>document.querySelector("#eveLoginStatus").hidden||/sincronizad|incompleta/.test(document.querySelector("#eveLoginStatus").textContent)')
+  self.p.wait_for_timeout(1500)
+  self.assertEqual(self.asset_calls,0,'no automatic inventory query for another character')
+  self.assertEqual(self.p.evaluate('[ProductionUI.state.tab,ProductionUI.state.owned[44]]'),['materials',7],'the rest of the draft is restored')
+  self.assertIsNone(self.p.evaluate('sessionStorage.getItem("mm.production.authDraft")'))
+  # Navigating to Materials again is a normal visit: this pilot's stock is read, never the draft's system.
+  self.p.evaluate('()=>{ProductionUI.setTab("result");ProductionUI.setTab("materials")}')
+  self.wait_inventory()
+  self.assertGreater(self.asset_calls,0)
+  self.assertNotEqual(self.row(44)['owned'],99000,'the HY-RWO stock the draft asked for is never applied')
 
  def test_saved_production_system_applies_on_entry_and_override_is_session_only(self):
   self.p.locator('.top-header-action').first.click()

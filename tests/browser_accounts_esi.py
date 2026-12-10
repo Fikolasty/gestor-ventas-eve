@@ -5,6 +5,7 @@ import base64,json,re,time,unittest
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 from playwright.sync_api import sync_playwright
+from omega_build import omega_page
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'.qa-audit/accounts-esi'
@@ -57,6 +58,8 @@ class AccountsTests(unittest.TestCase):
   return page
  def route(self,r):
   u=r.request.url;self.requests.append(u)
+  if u.startswith('https://mm.test/omega.html'):
+   r.fulfill(body=omega_page().read_text(encoding='utf8'),content_type='text/html');return
   if u.startswith('https://mm.test/'):
    r.fulfill(body=(ROOT/'index.html').read_text(encoding='utf8'),content_type='text/html');return
   if 'login.eveonline.com/v2/oauth/authorize' in u:self.authorize.append(u);r.fulfill(status=204);return
@@ -91,16 +94,24 @@ class AccountsTests(unittest.TestCase):
   if nxt:body['refresh_token']=nxt;self.refreshes[nxt]=(character,scopes,None);del self.refreshes[refresh]
   r.fulfill(json=body)
  # ---------- helpers ----------
- def seed(self,chars,active=A,page=None):
+ def seed(self,chars,active=A,page=None,settings=None):
   page=page or self.page
   page.goto('https://mm.test/index.html',wait_until='domcontentloaded')
-  page.evaluate("([k,d])=>{localStorage.clear();localStorage.setItem(k,JSON.stringify(d))}",
-   [KEY,{'version':1,'client':CLIENT,'active':active,'chars':{str(c['id']):c for c in chars}}])
+  page.evaluate("([k,d,s])=>{localStorage.clear();localStorage.setItem(k,JSON.stringify(d));if(s)localStorage.setItem('gestorVentas.ajustes.v1',JSON.stringify(s))}",
+   [KEY,{'version':1,'client':CLIENT,'active':active,'chars':{str(c['id']):c for c in chars}},settings])
   page.reload(wait_until='domcontentloaded')
  def wait_session(self,character,page=None):
   page=page or self.page
   page.wait_for_function("n=>document.querySelector('#evePilotName').textContent===n",arg=NAMES[character])
-  page.wait_for_function("()=>/sincronizad|incompleta|Completa/.test(document.querySelector('#eveLoginStatus').textContent)||document.querySelector('#eveLoginStatus').hidden")
+  # The name shows before the sync starts (alliance first) while the status may still be hidden from the previous
+  # sync: settled = no new simulated request for 400 ms and a final (or hidden) status.
+  done="()=>/sincronizad|incompleta|Completa/.test(document.querySelector('#eveLoginStatus').textContent)||document.querySelector('#eveLoginStatus').hidden"
+  deadline=time.time()+WAIT/1000;last=-1
+  while time.time()<deadline:
+   count=len(self.requests)
+   if count==last and page.evaluate(done):return
+   last=count;page.wait_for_timeout(400)
+  self.fail('the ESI session did not settle')
  def doc(self,page=None):return (page or self.page).evaluate(f"JSON.parse(localStorage.getItem('{KEY}'))")
  def open_profile(self,page=None):
   page=page or self.page
@@ -192,6 +203,61 @@ class AccountsTests(unittest.TestCase):
   self.assertIsNone(self.doc(p1)['chars'].get(str(A)),'page 1 never writes the record back')
   self.assertEqual(p1.evaluate("window.mmProductionInventoryAuth.identity()"),None)
 
+ def wait_held(self,page):
+  deadline=time.time()+15
+  while not self.held and time.time()<deadline:page.wait_for_timeout(50)
+  self.assertTrue(self.held,'the refresh POST is held inside the lock')
+
+ def test_a_restore_in_flight_follows_the_character_another_page_activates(self):
+  # REVISION-1-1 P0: page 1 is restoring A (POST held, no session yet) when page 2 makes B the active record.
+  self.seed([record(A,'ra',BASE+[IMPLANTS]),record(B,'rb',BASE)]);self.wait_session(A);p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  self.hold_refresh={'ra'};p1.reload(wait_until='domcontentloaded');self.wait_held(p1)
+  self.assertIsNone(p1.evaluate("window.mmProductionInventoryAuth.identity()"))
+  p2.evaluate(f"()=>{{const d=JSON.parse(localStorage.getItem('{KEY}'));d.active={B};localStorage.setItem('{KEY}',JSON.stringify(d));}}")
+  p1.wait_for_timeout(300)
+  route,refresh=self.held.pop();self.hold_refresh=set();self.answer_refresh(route,refresh)
+  self.wait_session(B,p1);p1.wait_for_timeout(500)
+  self.assertEqual(p1.evaluate("window.mmProductionInventoryAuth.identity().id"),B,'the ESI session is the active record')
+  self.assertEqual(p1.evaluate("document.querySelector('#evePilotName').textContent"),NAMES[B])
+  self.assertEqual(self.doc(p1)['active'],B)
+
+ def test_failed_skills_after_a_switch_restore_ore_level_and_custom_accounting(self):
+  # REVISION-1-1 P0: manual ore level 2 and a custom 4 % sales tax (Accounting «Personalizado») before A syncs.
+  self.failing={B:{'standings','skills'}}
+  self.seed([record(A,'ra',BASE),record(B,'rb',BASE)],settings={'v':1,'f':{'skOre':'2','cTax':'4'},'ui':{'light':False}})
+  self.wait_session(A);p=self.page
+  fields="['skOre','skAcc','cTax'].map(id=>[$(id).value,$(id).dataset.mmSkillSource||'manual'])"
+  self.assertEqual(p.evaluate(fields),[['4','esi'],['4','esi'],['4.2','manual']],'A synced its levels')
+  p.evaluate('stSaveNow()')
+  saved=json.loads(p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')"))['f']
+  self.assertEqual((saved['skOre'],saved['skAcc'],saved['cTax']),('2','x','4'),'Settings keep the manual values, linked tax included')
+  # B's skills fail: nothing of A stays, and the custom Accounting option comes back with its tax.
+  self.open_profile();p.locator(f'#eveAccountsTable [data-row="{B}"] [data-act="use"]').click();self.wait_session(B)
+  self.assertEqual(p.evaluate(fields),[['2','manual'],['x','manual'],['4','manual']])
+  self.assertAlmostEqual(p.evaluate('C.tax'),.04)
+  p.evaluate('stSaveNow()');p.reload(wait_until='domcontentloaded');self.wait_session(B)
+  self.assertEqual(p.evaluate(fields),[['2','manual'],['x','manual'],['4','manual']],'after reload')
+
+ def test_clear_all_discards_pending_mining_and_other_page_saves(self):
+  # REVISION-1-1 P1: page 1 has a pending Mining save; page 2 has a session whose invalidation restores fields.
+  self.seed([record(A,'ra',BASE+[IMPLANTS])]);self.wait_session(A);p1=self.page
+  p2=self.open();p2.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.wait_session(A,p2)
+  p2.evaluate("()=>{const e=$('cMargin');e.value='66';e.dispatchEvent(new Event('input',{bubbles:true}));stSaveNow();}")
+  p1.evaluate("selectAppModule('mining')");p1.wait_for_function("()=>document.querySelector('#mining .mn-cmp')")
+  with p2.expect_navigation(timeout=WAIT):
+   with p1.expect_navigation(timeout=WAIT):
+    # The reload must not reopen Mining (opening it saves its plan, as usual): leave its route first.
+    p1.evaluate("""()=>{const s=document.querySelector('#mining .mn-cmp');s.value=s.value==='1'?'0':'1';
+     s.dispatchEvent(new Event('change',{bubbles:true}));history.replaceState(null,'',location.pathname);$('eveClearAll').click();}""")
+  for p in (p1,p2):p.wait_for_load_state('domcontentloaded')
+  p1.wait_for_timeout(800)
+  for p in (p1,p2):
+   self.assertIsNone(p.evaluate("localStorage.getItem('marketMoves.miningPlan.v1')"),'no pending Mining save after Borrar Todo')
+   self.assertNotIn('66',p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')") or '','the other page never recreates Settings')
+   self.assertIsNone(p.evaluate(f"localStorage.getItem('{KEY}')"))
+   self.assertIsNone(p.evaluate("localStorage.getItem('mm.backup.restoring')"))
+
  def test_include_access_is_never_saved_and_resets_after_export(self):
   self.seed([record(A,'ra',BASE+[IMPLANTS]),record(B,None,BASE)]);self.wait_session(A);self.open_profile();p=self.page
   box=p.locator('[data-backup-access]');warning=p.locator('[data-backup-warning]')
@@ -239,6 +305,32 @@ class AccountsTests(unittest.TestCase):
   self.assertNotIn('44',p.evaluate("localStorage.getItem('gestorVentas.ajustes.v1')") or '')
   self.assertIsNone(p.evaluate(f"localStorage.getItem('{KEY}')"))
   self.assertEqual(p.evaluate("localStorage.getItem('foreign.key')"),'kept')
+
+ def test_omega_library_round_trips_and_clears_in_the_local_build(self):
+  # REVISION-1-1 P1: only the --omega-local build carries the Plan Omega library (D5); there it joins the backup.
+  p=self.page;lib_key='marketMoves.omegaLibrary.v1'
+  p.goto('https://mm.test/omega.html',wait_until='domcontentloaded')
+  p.evaluate("""()=>{localStorage.clear();OmegaPersistence.save(localStorage,{version:1,
+   profiles:[{id:'pilot',name:'Pilot',source:'manual',skills:{3386:4}}],fittings:[],scenarios:[],draft:null});}""")
+  lib=p.evaluate(f"localStorage.getItem('{lib_key}')");self.assertIn('Pilot',lib)
+  self.open_profile()
+  with p.expect_download() as info:p.locator('#eveBackupExport').click()
+  text=Path(info.value.path()).read_text(encoding='utf8')
+  self.assertEqual(json.loads(text)['plans'][lib_key],lib)
+  with p.expect_navigation():p.locator('#eveClearAll').click()
+  p.wait_for_load_state('domcontentloaded')
+  self.assertIsNone(p.evaluate(f"localStorage.getItem('{lib_key}')"),'Borrar Todo removes the library')
+  self.open_profile()
+  with p.expect_navigation():self.import_file(text)
+  p.wait_for_load_state('domcontentloaded')
+  self.assertEqual(p.evaluate(f"localStorage.getItem('{lib_key}')"),lib,'round trip')
+  # The published build never sees it: not exported, and a backup carrying it is rejected.
+  p.goto('https://mm.test/index.html',wait_until='domcontentloaded');self.open_profile()
+  with p.expect_download() as info:p.locator('#eveBackupExport').click()
+  self.assertNotIn(lib_key,Path(info.value.path()).read_text(encoding='utf8'))
+  self.import_file(text)
+  p.wait_for_function("()=>document.querySelector('#eveLoginStatus').textContent==='Respaldo No Válido'")
+  self.assertEqual(p.evaluate(f"localStorage.getItem('{lib_key}')"),lib)
 
  def test_clear_cache_sends_the_next_lookup_back_to_esi(self):
   self.seed([record(A,'ra',BASE)]);self.wait_session(A);self.open_profile();p=self.page

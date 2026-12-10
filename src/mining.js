@@ -52,6 +52,7 @@ const MineUI=(()=>{
   }
   function miningSaveNow(){
     if(saveTimer){clearTimeout(saveTimer);saveTimer=0;}
+    if(saveFrozen)return;
     const values={};savedKeys.forEach(k=>values[k]=S[k]);
     const serialized=JSON.stringify({version:1,values});
     if(serialized===lastSaved)return;
@@ -62,6 +63,10 @@ const MineUI=(()=>{
     if(JSON.stringify({version:1,values})===lastSaved)return;
     clearTimeout(saveTimer);saveTimer=setTimeout(miningSaveNow,250);
   }
+  // ESI-ACC-001 (REVISION-1-1 P1): an import or «Borrar Todo» freezes this plan's pending and pagehide saves.
+  let saveFrozen=false,frozenPending=false;
+  window.addEventListener('mm-storage-freeze',()=>{saveFrozen=true;frozenPending=frozenPending||!!saveTimer;clearTimeout(saveTimer);saveTimer=0;});
+  window.addEventListener('mm-storage-thaw',()=>{saveFrozen=false;if(frozenPending){frozenPending=false;scheduleMiningSave();}});
   function restoreMiningPlan(){
     try{
       const saved=JSON.parse(localStorage.getItem(MINING_PLAN_KEY)||'null');
