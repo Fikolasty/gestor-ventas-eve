@@ -78,6 +78,19 @@ assert(ids.includes(mats.moon.cid)&&ids.includes(mats.ice.cid),'Open comparison 
 assert(ids.includes(12)&&ids.includes(95),'Open comparison tools include attribute implants and fittings');
 assert(ids.includes(22615)&&ids.includes(22623),'Nave Maxeada includes expensive upgrades');
 assert.equal(paintCalls.length,calls.length*2,'Show loading and finished prices');
+// REVISION-1-2 P1: la tarifa de refinería usa el Jita Sell de Minería solo cuando no hay referencia
+// (manual, inventario o S.api); la fórmula feeISK no cambia.
+const feeSource=refining.slice(refining.indexOf('function refineryFee('),refining.indexOf('// Valor estimado al reprocesar'));
+const refs={'Heavy Water':10};
+const feeOf=vm.runInNewContext(feeSource+'\nrefineryFee;',{
+  minPrice:m=>refs[m]??null,reproNets:()=>({}),$:()=>({value:'5'}),
+  MaterialEconomy:{feeISK:(base,pct)=>base*pct/100}});
+const nets={'Heavy Water':2,'Liquid Ozone':3};
+assert.equal(feeOf(null,1,nets),null,'Without a fallback a missing reference keeps the fee unknown');
+assert.equal(feeOf(null,1,nets,()=>100),(2*10+3*100)*5/100,'Existing reference first, Mining Jita Sell as fallback');
+assert.equal(feeOf(null,1,nets,()=>null),null,'Missing fallback quote keeps the fee unknown');
+assert.match(iceProductSource+source,/refineryFee\(ore,1,products,n=>quote\(ICE_PROD_ID\[n\],'sell'\)\)/,
+  'Refined ice passes the Mining Jita Sell as fee fallback');
 // Test that a manual entry overrides ESI but deleting it recovers ESI unchanged.
 const pricing=segment('  const PRICE={};','  // Formatos admitidos:');
 const values=vm.runInNewContext(pricing+'\n({PRICE,PRICE_ERRORS,quote,setManual});');

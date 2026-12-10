@@ -344,7 +344,7 @@ const MineUI=(()=>{
         if(local==null)return null;
         total+=count*local;
       }
-      const fee=refineryFee(ore,1,products);
+      const fee=refineryFee(ore,1,products,n=>quote(ICE_PROD_ID[n],'sell'));
       return fee==null?null:total*rateNull()-fee;
     }
     return null;

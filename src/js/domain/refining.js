@@ -28,10 +28,11 @@ const refName=()=>C.ref.name||'tu refinería';
 // Base estimada de la tarifa: valoración de referencia de los minerales
 // recuperados (precio manual si existe, o cotización disponible de Jita).
 // El cargo exacto de EVE puede depender de su valoración interna; se presenta como estimación.
-function refineryFee(r,q,nets=reproNets(r,q)){
+// fallback (opcional): cotización que el llamador ya tiene, solo si no hay referencia.
+function refineryFee(r,q,nets=reproNets(r,q),fallback){
   let base=0;
   for(const [m,n] of Object.entries(nets)){
-    const p=minPrice(m);
+    const p=minPrice(m)??fallback?.(m)??null;
     if(p==null||!Number.isFinite(p)||p<0)return null;
     base+=n*p;
   }

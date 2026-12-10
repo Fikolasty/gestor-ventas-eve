@@ -268,6 +268,30 @@ class MiningIceBrowserTests(unittest.TestCase):
         self.page.wait_for_function(
             "()=>JSON.parse(localStorage.getItem('marketMoves.miningPlan.v1')||'{}').values?.iceType===16269")
 
+    def test_refined_ice_net_from_esi_in_clean_session(self):
+        """REVISION-1-2 P1: sin inventario ni precios manuales, la tarifa de refinería usa el Jita Sell
+        que Minería ya cotizó y el neto sale con la fórmula vigente (no «Faltan precios»)."""
+        self.boot()
+        clean = self.page.evaluate("""()=>['Heavy Water','Liquid Ozone','Strontium Clathrates','Helium Isotopes']
+          .every(n=>minPrice(n)==null)""")
+        self.assertTrue(clean, "La sesión debe empezar sin precio de referencia para los productos")
+        self.page.evaluate("""()=>{const t=document.getElementById('rTax');t.value='5';
+          for(const [q,v] of [['select[data-scenario-key="met"]','isk'],['.mn-ice-market','refine']]){
+          const s=document.querySelector('#mnRoot '+q);s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));}}""")
+        self.material("ice")
+        self.valuation("Clear Icicle")
+        self.wait_quotes({16272, 16273, 16274, 16275})
+        status = self.page.locator("#mnRoot .mn-pst")
+        expect(status).to_contain_text("Refinado vendido en HY")
+        expect(status).not_to_contain_text("Faltan")
+        expected = self.page.evaluate("""()=>{const ore=resolveOre('Clear Icicle'),nets=reproNets(ore,1);let total=0,base=0;
+          for(const [n,c] of Object.entries(nets)){total+=c*nullList(n,1200,1000,null,c);base+=c*1200;}
+          return total*rateNull()-MaterialEconomy.feeISK(base,5);}""")
+        shown = self.page.evaluate("""()=>{const m=document.querySelector('#mnRoot .mn-pst').textContent.match(/:\\s*([\\d.,]+) ISK/);
+          return m?Number(m[1].replace(/,/g,'')):null;}""")
+        self.assertIsNotNone(shown)
+        self.assertAlmostEqual(shown, expected, delta=0.01)
+
     def test_unit_switch_changes_amount_and_unit_together(self):
         """REVISION-1-1 P1: una conversión fuera de rango o una entrada inválida no cambian la unidad."""
         self.boot()
