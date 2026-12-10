@@ -70,7 +70,7 @@ class TitleCaseRestoApp(unittest.TestCase):
         self.assertEqual(ui["settings.general.home"]["es"], "Mercado Principal")
 
     def test_catalog_keeps_its_shape_and_format(self):
-        self.assertEqual(len(self.ui), 1660)
+        self.assertEqual(len(self.ui), 1676)  # +16 claves lunar.* de mineria-sistema-hielo
         lines = self.raw.replace("\r\n", "\n").split("\n")
         shape = re.compile(r'^(\{|\}|  "[^"]+": \{|    "(es|en)": ".*"(,)?|  \},?|  "[^"]+": \{"es": ?".*", ?"en": ?".*"\},?)$')
         for number, line in enumerate(lines, 1):

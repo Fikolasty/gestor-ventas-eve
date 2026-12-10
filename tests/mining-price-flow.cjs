@@ -11,7 +11,13 @@ function segment(start,end){
   return source.slice(first,last);
 }
 const need=segment('  function needPrices(){','  function drawCharts(){');
-const state={mat:'moon',cmp:true,iceLoc:'jita',imp:0,dmat:'gas'};
+const state={mat:'moon',cmp:true,iceLoc:'jita',imp:0,dmat:'gas',item:{moon:'Monazite',ice:'Clear Icicle',gas:'Golden Cytoserocin'}};
+// OQ-027: iceProducts real (no un sustituto). Antes no existía y needPrices lanzaba ReferenceError con
+// iceLoc=refine. Se evalúan REFINE (src/refine.js), resolveOre (refining.js), ICE_PROD_ID e iceProducts.
+const refining=fs.readFileSync('src/js/domain/refining.js','utf8');
+const resolveOreSource=refining.slice(refining.indexOf('const REFINE_LC='),refining.indexOf('const skLv='));
+assert(resolveOreSource.includes('function resolveOre('),'resolveOre segment');
+const iceProductSource=segment('  const ICE_PROD_ID=','  function paintRefineryStatus(){');
 // Editorial navigation replaced S.view with the mounted guide view; run the
 // actual toolsOpen predicate from production rather than duplicating its logic.
 const root={dataset:{guideView:'compare'}};
@@ -23,14 +29,15 @@ const ctx={
   S:state, PRICE:prices,MINE:{impl:{moon:[9],ice:[10],gas:[11]},attrImpl:{'3':[12]}},
   matPriceId:m=>state.cmp?mats[m].cid:mats[m].id,
   shipFitIds:()=>[22544,17482],planFit:m=>({items:[[m==='moon'?95:96,2]]}),
-  iceProducts:()=>[16272,16274],loadMany:(ids,done)=>{calls.push(ids);done(null)},
+  matItem:m=>({n:state.item[m]}),loadMany:(ids,done)=>{calls.push(ids);done(null)},
   paint:()=>paintCalls.push(1),loadSkillBooks:()=>skillsCalls.push(1),
   PLEX:{at:Date.now()},bulkBusy:0,root,$q:selector=>{
     assert.equal(selector,'.mn-comparison-tools');
     return tools;
   }
 };
-const needPrices=vm.runInNewContext(toolScope+'\nlet plexLoading=false;\n'+need+'\nneedPrices;',ctx);
+const needPrices=vm.runInNewContext(fs.readFileSync('src/refine.js','utf8')+'\n'+resolveOreSource+'\n'+
+  iceProductSource+'\n'+toolScope+'\nlet plexLoading=false;\n'+need+'\nneedPrices;',ctx);
 function check(view,mat,cmp,iceLoc,expected,toolsOpen=false){
   root.dataset.guideView=view;
   tools.open=toolsOpen;
@@ -47,6 +54,15 @@ assert(!ids.includes(22615)&&!ids.includes(22623),'Closed comparison tools must 
 ids=check('scenario','moon',false,'jita',45511);
 ids=check('scenario','ice',true,'refine',28434);
 assert(ids.includes(16272)&&ids.includes(16274),'Ice refine requires isotope/product market prices');
+for(const id of [16272,16273,16274,16275])assert(ids.includes(id),'Clear Icicle product '+id);
+assert(!ids.includes(17887)&&!ids.includes(17888)&&!ids.includes(17889),'Only the valuation ice products');
+state.item.ice='Krystallos';
+ids=check('scenario','ice',true,'refine',28434);
+for(const id of [16272,16273,16275])assert(ids.includes(id),'Krystallos product '+id);
+assert(!ids.includes(16274),'Krystallos has no Helium Isotopes');
+state.item.ice='Clear Icicle';
+ids=check('scenario','ice',true,'jita',28434);
+assert(!ids.includes(16272),'Jita ice does not quote refined products');
 ids=check('omega','moon',true,'jita',mats.moon.cid);
 assert(ids.includes(mats.moon.cid)&&ids.includes(mats.ice.cid)&&ids.includes(mats.gas.cid),'Plan Omega needs all material valuations');
 assert(ids.includes(12)&&ids.includes(95),'Plan Omega includes attribute implants and fittings');

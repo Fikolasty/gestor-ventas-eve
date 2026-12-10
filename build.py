@@ -158,6 +158,28 @@ if omega_local:
 else:
     mining_source = mining_production
     omega_sources = ''
+# Minería · tiempo de hielo y sistema: catálogos SDE estáticos minificados (sin red).
+SDE_DIR = ('data', 'sde')
+ice_yields = json.loads(rd(*SDE_DIR, 'ice_yields.json'))
+sde_types = json.loads(rd(*SDE_DIR, 'types.json'))['types']
+sde_systems = json.loads(rd(*SDE_DIR, 'systems.json'))
+require(ice_yields['sde'] == sde_systems['sde'] == json.loads(rd(*SDE_DIR, 'types.json'))['sde'],
+        'SDE JSON files come from different builds')
+ice_ids = {ice['typeId'] for ice in ice_yields['ices']} | {m['typeId'] for ice in ice_yields['ices'] for m in ice['materials']}
+require(all(str(i) in sde_types for i in ice_ids), 'Ice typeId without a name in types.json')
+compact = lambda value: json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+SDE_ICE = compact({'ices': ice_yields['ices'],
+                   'names': {str(i): {'es': sde_types[str(i)]['es'], 'en': sde_types[str(i)]['en']} for i in sorted(ice_ids)}})
+# IDs as differences from the previous row (most are +1); expandSystemCatalog() restores them on load.
+system_ids = [row[0] for row in sde_systems['systems']]
+require(system_ids == sorted(set(system_ids)), 'systems.json must have unique, ascending solarSystemIDs')
+SDE_SYSTEMS = compact({'r': sde_systems['regions'],
+                       'd': [[row[0] - prev, *row[1:]] for row, prev in zip(sde_systems['systems'], [0] + system_ids)]})
+SDE_SYSTEMS_BUDGET = 170_000
+require(len(SDE_SYSTEMS.encode('utf-8')) <= SDE_SYSTEMS_BUDGET,
+        f'SDE_SYSTEMS exceeds its {SDE_SYSTEMS_BUDGET} byte budget: {len(SDE_SYSTEMS.encode("utf-8"))}')
+require(js.count('/*__SDE_MINING__*/') == 1, 'Expected exactly one /*__SDE_MINING__*/ marker')
+js = js.replace('/*__SDE_MINING__*/', 'const SDE_ICE=' + SDE_ICE + ';const SDE_SYSTEMS=' + SDE_SYSTEMS + ';')
 js = js.replace('/*__MINING__*/', omega_sources + rd('mining_data.js').strip() + '\n' + mining_source.strip())
 
 # Skills Library is embedded in the distributable index.html, without an extra HTTP file.

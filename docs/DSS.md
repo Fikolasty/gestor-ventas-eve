@@ -3538,3 +3538,26 @@ Pedido explícito del propietario; solo layout de Planeación. Ninguna fórmula,
 ## Tema oscuro neutro estilo YouTube — FONDO-NEUTRO-01 (2026-12-10, candidata local)
 
 **Decisión nueva del propietario:** el tema Dark pasa a negros/grises neutros sin tinte (fondo `#0f0f0f`, tarjetas `#181818`, paneles `#212121`, líneas blancas .10/.12, texto `#f1f1f1`/`#aaaaaa`) y sustituye la «profundidad gris cálida» aprobada en §56 (B.14) solo para Dark. La foto de fondo queda al 5 % mediante `--bg-photo-opacity` (WebP 1280 px) y `body::after` sin overlay. Light, acentos, semánticos y rarezas sin cambios. Candidata local, sin aprobación de publicación; no es LIVE.
+
+## Minería: Sistema De Minería y Tiempo De Minado — MSH-1…MSH-7 (2026-12-10, candidata local)
+
+**Decisión:** en Minería › Escenario, el primer campo del panel visible es «Sistema De Minería» (autocompletado nativo con `datalist`, máximo 12 coincidencias). Si no se elige uno, sigue a Ajustes › Sistema de Producción por nombre o por ID (vacío = Jita) y muestra `Sistema · Seguridad · Región` desde el SDE, sin red. Con Hielo aparece debajo la tarjeta «Tiempo De Minado»: tipo de hielo (12 del SDE, chip «Confirmar En El Juego», icono 32 px), nave (mejor o fija), mineros, volumen en m³ o u (el cambio de unidad conserva el objetivo: 100 500 m³ → 101 u → 101 000 m³), «Tiempo Estimado» = u·vol/(N·eff) con el `eff` existente de `calcRow` (promedio, descarga prorrateada; menos de un minuto se muestra en segundos) y productos antes de skills. El sistema es informativo: el SDE no dice qué hielo hay en cada sistema.
+
+**Datos:** `src/data/sde/systems.json` (build 3798390, 5 485 sistemas de k-space, 70 regiones) generado por `tools/sde/generar_sde.py`; los otros seis JSON salen idénticos byte a byte. `build.py` inserta `SDE_ICE` y `SDE_SYSTEMS` (IDs como diferencias, 111 KB ≤ 170 KB). `index.html` crece 160 077 B sobre la base 6f8670a (presupuesto 190 KB).
+
+**Persistencia:** claves nuevas en `marketMoves.miningPlan.v1` sin cambiar `version:1` (`miningSystem`, `iceType`, `iceMiners`, `iceAmount`, `iceUnit`, `iceShip`); un guardado antiguo se carga entero y el sistema sigue a Ajustes. Valores inválidos vuelven a su valor por defecto.
+
+**Defecto previo corregido:** OQ-027 (cotización del hielo refinado). Fórmulas, tasas, ESI/SSO, Producción y economía sin cambios.
+
+| Ficha OQS | Valor |
+|---|---|
+| ID | MSH-1…MSH-7 (mineria-sistema-hielo) |
+| Riesgo | Alto (fórmula nueva, persistencia, dato SDE y cotización) |
+| Aceptación observable | Herencia por nombre/ID, selección manual persistente y vaciado; campo visible con todos los materiales y tarjeta solo con Hielo; Clear Icicle IV-Grade × 100 u = 10 400 / 5 500 / 48 300 / 100; migración v1; sin `pageerror` con hielo refinado; matriz 390/630/980/1024/1440 × es/en × Dark/Light sin cortes y geometría Light = Dark (±0,5 px) |
+| Pruebas | `tests/ice-mining.test.cjs`, `tests/mining-price-flow.cjs`, `tests/sde-data.test.cjs` (SDE-06), `tests/ui-copy-quality.test.cjs`, `tests/test_build_omega_modes.py` (presupuesto), `tests/browser_mining_ice208.py` |
+| Evidencia local | Capturas 1440 px es/en × Dark/Light en `.qa-previews/mineria-sistema-hielo/` (no versionadas) |
+| Revisor | Pendiente (QA/asesor distinto del programador); sin él la certificación queda BLOCKED |
+
+**Limitaciones:** el tiempo es el promedio del modelo, no una simulación de ciclos; Skills III hereda su aviso de estimación. Hay dos selectores de hielo (valoración ISK y tiempo); el de tiempo toma del primero solo su valor inicial.
+
+**Estado:** candidata local, no publicada.

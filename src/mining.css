@@ -643,3 +643,43 @@ html.light #mining :is(.mn-card,.mn-price,.mn-kpi>div,.mn-price-editor,.mn-ice-s
 #mining .omega-product details[open]{background:var(--glass)}
 #mining .omega-product details>summary{color:var(--txt)}
 .omega-product .omega-product-unit{font-size:.78em;color:var(--txt);font-weight:400}
+/* Sistema De Minería (campo del Escenario) y Tiempo De Minado (hielo). Solo tokens de tema:
+   Light y Dark comparten la misma geometría. Sin anchos fijos en px para barras ni columnas. */
+#mining .mn-editorial-basic>.mn-system-field{display:grid;grid-template-rows:20px 36px auto;gap:6px;align-content:start;min-width:0;font-weight:650}
+#mining .mn-system-field>label{line-height:20px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mining .mn-system-field>input{width:100%;min-width:0;height:36px;margin:0;box-sizing:border-box}
+#mining .mn-system-note{display:block;min-width:0;font-size:.8rem;font-weight:500;line-height:1.35;color:var(--mut);overflow-wrap:anywhere}
+#mining .mn-system-note.is-missing{color:var(--txt)}
+#mining .mn-ice-time[hidden]{display:none!important}
+#mining .mn-ice-time{display:grid;gap:14px;min-width:0;margin-top:14px}
+#mining .mn-ice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;min-width:0}
+#mining .mn-ice-field{display:grid;grid-template-rows:20px auto;gap:6px;align-content:start;min-width:0}
+#mining .mn-ice-field>label{line-height:20px;font-weight:650;color:var(--txt);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mining .mn-ice-field :is(select,input){width:100%;min-width:0;height:36px;min-height:36px;margin:0;box-sizing:border-box}
+#mining .mn-ice-type-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+#mining .mn-ice-type-row>select{flex:1 1 140px;width:auto}
+#mining .mn-ice-icon{display:inline-block;flex:none;width:32px;height:32px;border-radius:6px;background:var(--surface-panel);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+#mining .mn-ice-icon>img.ti{display:block;width:32px;height:32px;margin:0;border-radius:6px;box-shadow:none;background:none;vertical-align:top}
+#mining .mn-chip{display:inline-flex;flex:none;align-items:center;justify-self:start;width:auto;max-width:100%;padding:2px 9px;border:1px solid var(--line2);border-radius:999px;font-size:.76rem;font-weight:600;line-height:1.4;color:var(--mut);white-space:nowrap}
+#mining .mn-ice-amount-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-width:0}
+#mining .mn-ice-units{display:inline-flex;flex:none;border:1px solid var(--line2);border-radius:var(--r-sm);overflow:hidden}
+#mining .mn-ice-units>button{min-width:40px;height:34px;padding:0 10px;margin:0;border:0;border-radius:0;background:transparent;color:var(--mut);font:inherit;font-weight:600;cursor:pointer}
+#mining .mn-ice-units>button+button{border-left:1px solid var(--line2)}
+#mining .mn-ice-units>button[aria-pressed="true"]{background:var(--surface-panel);color:var(--txt);box-shadow:inset 0 -2px 0 var(--ion)}
+#mining .mn-ice-time :is(select,input,button):focus-visible,#mining #mnMiningSystem:focus-visible{outline:2px solid var(--ion);outline-offset:2px}
+#mining .mn-ice-units>button:focus-visible{outline-offset:-2px}
+#mining .mn-ice-time input[aria-invalid="true"]{border-color:var(--loss)}
+#mining .mn-ice-result{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px 16px;margin:0;min-width:0}
+#mining .mn-ice-result>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:8px;min-width:0;padding:8px 0;border-top:1px solid var(--line)}
+#mining .mn-ice-result dt{color:var(--mut);font-size:.84rem;min-width:0}
+#mining .mn-ice-result dd{margin:0;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;color:var(--txt);min-width:0;overflow-wrap:anywhere}
+#mining .mn-ice-time small{font-size:.76em;font-weight:500;color:var(--mut)}
+#mining .mn-ice-num{white-space:nowrap}
+#mining .mn-ice-products-title{margin:0;font-size:.9rem;font-weight:650;color:var(--txt)}
+#mining .mn-ice-products{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:6px 10px;margin:0;padding:0;list-style:none;min-width:0}
+#mining .mn-ice-products>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-width:0}
+#mining .mn-ice-name{min-width:0;overflow-wrap:anywhere}
+#mining .mn-ice-qty{text-align:right;font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
+@media(max-width:760px){#mining .mn-editorial-basic>.mn-system-field{grid-column:1/-1}}
+#mining .mn-ice-field select{padding:6px 10px;line-height:1.3;text-overflow:ellipsis}
+#mining .mn-ice-field input{padding:6px 10px;line-height:1.3}

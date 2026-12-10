@@ -6395,5 +6395,69 @@
   "production.batchLot": {
     "es": "Lote {k} de {n}",
     "en": "Batch {k} of {n}"
+  },
+  "lunar.miningSystem": {
+    "es": "Sistema De Minería",
+    "en": "Mining System"
+  },
+  "lunar.systemNotFound": {
+    "es": "No Encontrado",
+    "en": "Not Found"
+  },
+  "lunar.iceTimeTitle": {
+    "es": "Tiempo De Minado",
+    "en": "Mining Time"
+  },
+  "lunar.iceType": {
+    "es": "Tipo De Hielo",
+    "en": "Ice Type"
+  },
+  "lunar.confirmInGame": {
+    "es": "Confirmar En El Juego",
+    "en": "Confirm In Game"
+  },
+  "lunar.iceShip": {
+    "es": "Nave",
+    "en": "Ship"
+  },
+  "lunar.iceBest": {
+    "es": "Mejor · {ship}",
+    "en": "Best · {ship}"
+  },
+  "lunar.iceMiners": {
+    "es": "Mineros",
+    "en": "Miners"
+  },
+  "lunar.iceVolume": {
+    "es": "Volumen",
+    "en": "Volume"
+  },
+  "lunar.iceUnitGroup": {
+    "es": "Unidad",
+    "en": "Unit"
+  },
+  "lunar.iceEstimatedTime": {
+    "es": "Tiempo Estimado",
+    "en": "Estimated Time"
+  },
+  "lunar.iceRate": {
+    "es": "Ritmo",
+    "en": "Rate"
+  },
+  "lunar.iceProducts": {
+    "es": "Productos · Sin Skills",
+    "en": "Products · No Skills"
+  },
+  "lunar.secHigh": {
+    "es": "Highsec",
+    "en": "Highsec"
+  },
+  "lunar.secLow": {
+    "es": "Lowsec",
+    "en": "Lowsec"
+  },
+  "lunar.secNull": {
+    "es": "Nullsec",
+    "en": "Nullsec"
   }
 }
