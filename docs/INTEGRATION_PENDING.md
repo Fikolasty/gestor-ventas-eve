@@ -364,3 +364,9 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P3] ronda 1 `docs/DSS.md:3469`: La rama no incluye el `RESUMEN.md` previsto. El DSS registra el factor del implante y que «Mi Precio» sigue siendo entero, pero no deja trazada la cadena multiplicativa completa en el resumen solicitado.
 - [P2] ronda 1 `src/js/ui/production.js:498`: Con compra de materiales en Jita y producción fuera de Jita, la línea de Resultado dice «sin transporte» al vender localmente aunque la inversión incluya el courier de entrada. Con 150 ISK de entrada y 500 ISK de salida, al vender en Jita esa línea muestra 500 ISK y el total de Transporte muestra 650 ISK. La discrepancia existe en ES y EN.
 - [P3] ronda 1 `src/styles/95-production.css:397`: El botón «×» mide 28 px de ancho y 40 px de alto. La regla más específica `#production .fp-fields button` impone `min-height:var(--control-h)` y prevalece sobre los 28 px del botón.
+
+## Cadena de agentes · cuenta-base-esi
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/styles/92-settings-general-header.css:113`: El diseño aprobado pide tabla desde 630 px. La captura de 630 px muestra tarjetas y la prueba espera que la tabla aparezca únicamente a 1440 px entre los anchos probados. Los navegadores que carecen de consultas de contenedor reciben la rejilla de nueve columnas también en móvil.
+- [P2] ronda 1 `src/js/services/esi.js:220`: Borrar Caché conserva las promesas `catWait` y `ccpWait`. Si hay una consulta en curso, la siguiente reutiliza esa promesa y la respuesta anterior puede volver a poblar la caché después del borrado.
