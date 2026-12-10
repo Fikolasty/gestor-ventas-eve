@@ -372,14 +372,14 @@ class ThemeBrowserTests(unittest.TestCase):
         self.page.evaluate("setLang('en')")
         self.assertEqual(self.page.locator("#settings>.lead").inner_text(),
                          "Adjust skills, taxes and markets. Changes are saved in this browser.")
-        self.assertEqual(self.page.locator("#stLanguageLabel").inner_text(),"LANGUAGE")
+        self.assertEqual(self.page.locator("#stLanguageLabel").inner_text(),"Language")
         tabs=self.page.locator("#settings .st-wrap>.modern-tabs .modern-tab")
         self.assertEqual(tabs.count(),4)
         self.assertEqual(self.page.locator("#settings .st-wrap>.modern-panel").count(),tabs.count())
         self.page.evaluate("setLang('es')")
         self.assertEqual(self.page.locator("#settings>.lead").inner_text(),
                          "Ajusta habilidades, impuestos y mercados. Los cambios se guardan en este navegador.")
-        self.assertEqual(self.page.locator("#stLanguageLabel").inner_text(),"IDIOMA")
+        self.assertEqual(self.page.locator("#stLanguageLabel").inner_text(),"Idioma")
 
     def test_market_dropdown_is_aligned_keyboard_accessible_and_bilingual(self):
         from playwright.sync_api import expect
@@ -674,7 +674,7 @@ class ThemeBrowserTests(unittest.TestCase):
                 self.assertIn('requires a buyer',self.page.locator('#dLead').inner_text())
                 self.assertIn('Item Exchange',self.page.locator('#dClose').inner_text())
             else:
-                self.assertIn('PRECIO DE OFERTA ESTIMADO',self.page.locator('.disc-offer-row').inner_text())
+                self.assertIn('PRECIO DE OFERTA',self.page.locator('.disc-offer-row').inner_text())
                 self.assertIn('requiere comprador',self.page.locator('#dLead').inner_text())
             for light in (False,True):
                 self.page.evaluate('(on)=>document.documentElement.classList.toggle("light",on)',light)
@@ -1251,12 +1251,12 @@ class ThemeBrowserTests(unittest.TestCase):
             self.assertAlmostEqual(float(self.page.locator('#unitCourierTotal').get_attribute('data-v')),-self.page.evaluate('ledgerReference.shipCost'),places=2)
             expect(self.page.locator('#vFinanceDetails')).to_have_attribute('open','')
             if language=='es':
-                expect(self.page.locator('#vRouteCaption')).to_have_text('Ruta recomendada')
+                expect(self.page.locator('#vRouteCaption')).to_have_text('Ruta Recomendada')
                 expect(self.page.locator('#vEstimate')).to_be_hidden()
                 self.assertIn('una orden puede tardar',self.page.locator('#vEstimateHelp').text_content())
                 expect(self.page.locator('#bDeep .step-toggle-copy strong')).to_have_text('Pasos para Vender')
             else:
-                expect(self.page.locator('#vRouteCaption')).to_have_text('Recommended route')
+                expect(self.page.locator('#vRouteCaption')).to_have_text('Recommended Route')
                 expect(self.page.locator('#vEstimate')).to_be_hidden()
                 self.assertIn('orders may take time',self.page.locator('#vEstimateHelp').text_content())
                 expect(self.page.locator('#bDeep .step-toggle-copy strong')).to_have_text('View selling steps')
@@ -2430,7 +2430,7 @@ class ThemeBrowserTests(unittest.TestCase):
         expect(self.page.locator('#ledgerPriceHelp summary')).to_have_attribute('aria-label',
             'Cómo se calculan los importes')
         self.page.evaluate("""() => {setLang('en');paintLot(S.items[0].ui.last);}""")
-        expect(self.page.locator('#lots .lot-guide>summary')).to_have_text('How to sell')
+        expect(self.page.locator('#lots .lot-guide>summary')).to_have_text('How to Sell')
         self.assertIn('per unit',self.page.locator('#lots .lot-guide>.guide').inner_text())
         self.assertIn('to modify the order',self.page.locator('#lots .lot-guide>.guide').inner_text())
 

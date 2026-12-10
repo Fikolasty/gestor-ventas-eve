@@ -32,7 +32,7 @@ class Appraisal200Tests(unittest.TestCase):
     r.fulfill(status=status,content_type='application/json',headers={'Access-Control-Allow-Origin':'*','X-Pages':'1'},body=json.dumps(data))
    p.route('https://**/*',route);p.goto((ROOT/'index.html').as_uri());p.locator('#paste').fill(PASTE)
    p.wait_for_function('()=>S.items.length===6&&!S.loading&&!esiBusy',timeout=25000)
-   self.assertIn('504',p.locator('#appr').inner_text());self.assertIn('PEGADOS',p.locator('#vTitle').inner_text().upper())
+   self.assertIn('504',p.locator('#appr').inner_text());self.assertIn('PEGADA',p.locator('#vTitle').inner_text().upper())
    self.assertEqual(p.evaluate('S.items.filter(o=>o.jita).length'),0)
    out=ROOT/'tests/artifacts/theme';out.mkdir(parents=True,exist_ok=True)
    # Inspect the real failed paste in both contexts, with the ledger closed.
@@ -54,7 +54,7 @@ class Appraisal200Tests(unittest.TestCase):
    self.assertIn('504',p.locator('#appr').inner_text());self.assertIn('PARCIAL',p.locator('#appr h2').inner_text())
    state['mode']='complete';p.locator('#appr .appr-partial button').click();p.wait_for_function('()=>!S.loading&&!esiBusy',timeout=25000)
    self.assertEqual(p.evaluate('S.items.filter(o=>o.jita).length'),6);self.assertEqual(p.locator('#appr .appr-partial button').count(),0)
-   self.assertEqual(p.evaluate('esiLoadFailure'),None);self.assertNotIn('PEGADOS',p.locator('#vTitle').inner_text().upper())
+   self.assertEqual(p.evaluate('esiLoadFailure'),None);self.assertNotIn('PEGADA',p.locator('#vTitle').inner_text().upper())
    self.assertEqual(errors,[]);b.close()
 
 if __name__=='__main__':unittest.main()
