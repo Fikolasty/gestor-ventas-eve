@@ -90,10 +90,12 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  // Groups: each one ≤11 jobs (one wave). Legacy: a split alone decides the waves (and must add up to the total), else the slots do.
  const pool=grouped?productionGroupsValid(groups):p.split!=null?productionSplitValid(p.split)&&p.split.reduce((a,b)=>a+b,0)===p.jobs:integer(p.slots,1);
  const jobs=grouped&&pool?groups.reduce((a,g)=>a+g.jobs,0):p.jobs;
+ // REVISION-1-2 P1: the levels are checked as each group uses them (its own, else the manual profile's), with the same
+ // ranges as always (Industry 1–5, Advanced 0–5): the manual ones are required only by a group that has none of its own.
  const valid=!!recipe&&pool&&integer(jobs,1)&&jobs<=10000&&
-  groups.every(g=>integer(g.runs,1)&&g.runs<=1000000&&percent(g.me)&&g.me<=10&&percent(g.te)&&g.te<=20&&
-   (g.industry==null||integer(g.industry,1)&&g.industry<=5)&&(g.advanced==null||integer(g.advanced)&&g.advanced<=5))&&
-  integer(p.industry,1)&&p.industry<=5&&integer(p.advanced)&&p.advanced<=5&&
+  groups.every(g=>{const industry=g.industry??p.industry,advanced=g.advanced??p.advanced;
+   return integer(g.runs,1)&&g.runs<=1000000&&percent(g.me)&&g.me<=10&&percent(g.te)&&g.te<=20&&
+    integer(industry,1)&&industry<=5&&integer(advanced)&&advanced<=5;})&&
   ['BPO','BPC'].includes(p.kind)&&(p.kind!=='BPC'||integer(p.available,1)&&groups.every(g=>g.runs<=p.available))&&
   !!facility&&mult!=null&&rigM!=null&&rigT!=null&&(!['azbel','sotiyo'].includes(p.facility)||p.rigM===p.rigT)&&
   ['sell','buy','discount'].includes(p.acquire)&&['order','instant'].includes(p.sale)&&

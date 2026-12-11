@@ -1241,7 +1241,7 @@ Contrato en `src/js/domain/production-result.js` (puro, probado en `tests/produc
 
 ## Producción · Industria por personaje IND-01…IND-09 (2026-12-11)
 
-Módulo `src/js/services/industry.js` (puro; `fetch`, reloj y lector de cuentas inyectados; sin almacenamiento). Una caché por id de personaje en la memoria de la pestaña (`{gen, kinds:{skills|implants|jobs → {status,data,expires}}}`); `expires` sale de la cabecera `Expires` (300 s si falta o ya pasó). Nada se guarda, exporta ni copia al plan, a `state` ni al borrador.
+Módulo `src/js/services/industry.js` (puro; `fetch`, reloj y lector de cuentas inyectados; sin almacenamiento). Una caché por id de personaje en la memoria de la pestaña (`{gen, kinds:{skills|implants|jobs → {status,data,expires}}}`); `expires` sale de la cabecera `Expires` (300 s si falta o no es válida); una respuesta cuyo `Expires` ya pasó al procesarla queda caducada (`expired`, sin datos) y se vuelve a pedir a los 60 s. Toda lectura, de la caché o de la cola de ESI, pasa por `standing(c,kind,gen)` (acceso, generación y scope) justo antes de devolver datos, también la capacidad `mmIndustryAuth.read(id,kind)`. El motor exige los niveles manuales solo a los grupos sin niveles propios. Nada se guarda, exporta ni copia al plan, a `state` ni al borrador.
 
 **`valid`/`access(id,kind,gen)`** lee el registro de `Accounts` en ese momento y exige registro, `refresh != null`, `gen` de la entrada y el scope del `kind` (`none`, `noAccess`, `denied`, `ok`). `get(id,kind)` no tiene efectos: sin acceso válido devuelve `noAccess`/`denied`/`none` y nunca datos de otro `gen`, de un registro sin acceso o de un scope retirado.
 

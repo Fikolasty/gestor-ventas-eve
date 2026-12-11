@@ -284,6 +284,39 @@ class IndustryTests(unittest.TestCase):
   self.assertLessEqual(max(b[0] for b in boxes)-min(b[0] for b in boxes),1)
   # With no installation detected the same box holds the type selector.
   self.assertEqual(p.locator('.fp-site-row[data-site-row="production"] .fp-site-box [data-state="facility"]').count(),1)
+ def test_alt_head_keeps_trabajos_and_x_on_its_line_at_every_width_and_theme(self):
+  # REVISION-1-2 P2: the Alt line is Nombre · «Igual» · chip · Trabajos · ×; the name gives up width before Trabajos and ×
+  # leave the line. Where the card is too narrow for one line, Trabajos and × still move together and stay at the right edge.
+  self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/plan')
+  p=self.page;self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
+  p.add_style_tag(content='body,button,input,select,output{font-family:Arial,sans-serif!important}')
+  for lang in ('es','en'):
+   for light in (False,True):
+    for width in (390,630,980,1024,1440):
+     self.set_view(lang,light,width);self.tab('plan');p.wait_for_timeout(120)
+     g=p.evaluate("""()=>{const row=document.querySelector('[data-char-row="1"]'),h=row.querySelector('.fp-char-head');
+      const m=e=>{const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,left:b.left,right:b.right,mid:(b.top+b.bottom)/2}};
+      const pad=parseFloat(getComputedStyle(row).paddingRight)+parseFloat(getComputedStyle(row).borderRightWidth);
+      return {row:m(row),pad,name:m(h.querySelector('.fp-char-name')),same:m(h.querySelector('.fp-same')),chip:m(h.querySelector('.fp-slots')),
+       jobs:m(h.querySelector('.fp-char-end .fp-cf-box')),x:m(h.querySelector('.fp-char-remove'))}}""")
+     where=(lang,light,width)
+     self.assertLessEqual(abs(g['jobs']['mid']-g['x']['mid']),1,(where,'Trabajos and × on one line'))
+     self.assertAlmostEqual(g['x']['right'],g['row']['right']-g['pad'],delta=1,msg=(where,'× at the right edge'))
+     if abs(g['chip']['mid']-g['jobs']['mid'])<=1:self.assertLessEqual(g['chip']['right'],g['jobs']['left'],(where,'the chip never covers Trabajos'))
+     if width in (630,1440):
+      for part in ('same','chip','jobs','x'):
+       self.assertLessEqual(abs(g[part]['mid']-g['name']['mid']),1,(where,part,'one line with the name'))
+ def test_manual_levels_warn_only_when_a_row_uses_them(self):
+  # REVISION-1-2 P1: with every row linked to its own levels, a manual Industry 0 neither invalidates the batch nor warns.
+  self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/plan')
+  p=self.page;self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
+  p.evaluate("()=>{ProductionUI.state.industry=0;ProductionUI.render()}")
+  self.assertTrue(p.evaluate("ProductionUI.calculate().valid"))
+  self.assertNotIn('Industry I',p.locator('#fp-plan').inner_text())
+  # An unlinked row uses the manual profile: the same value is invalid again and the warning comes back.
+  p.evaluate("()=>{ProductionUI.state.chars.push({jobs:1,runs:1,me:0,te:0});ProductionUI.render()}")
+  self.assertFalse(p.evaluate("ProductionUI.calculate().valid"))
+  self.assertIn('Industry I',p.locator('#fp-plan').inner_text())
  def test_cambiar_puts_the_focus_on_an_enabled_control_of_materials(self):
   for permission,scopes in (('with',FULL),('without',[SKILL,STANDINGS])):
    self.refreshes['ra']=(A,scopes)

@@ -197,9 +197,36 @@ test('cache: a second ensure before Expires does not fetch, after it does; get n
  assert.equal(w.esi.length,3,'get has no effects even when expired');
  await tab.industry.ensure([A]);
  assert.equal(w.esi.length,6);
- // An Expires already in the past (clock skew) is not trusted: the entry lasts 300 s from the answer.
- w.time.t+=298000;await tab.industry.ensure([A]);assert.equal(w.esi.length,6);
- w.time.t+=3000;await tab.industry.ensure([A]);assert.equal(w.esi.length,9);
+ // REVISION-1-2 P1: an Expires already in the past is an expired answer, never a current one: no data, asked again after 60 s.
+ for(const k of ['skills','implants','jobs'])assert.equal(tab.industry.get(A,k).data,null,k+' expired on arrival');
+ assert.equal(tab.industry.view(A).slots,null);
+ w.time.t+=59000;await tab.industry.ensure([A]);assert.equal(w.esi.length,6,'a bounded wait before asking again');
+ w.time.t+=2000;await tab.industry.ensure([A]);assert.equal(w.esi.length,9);
+ // Without an Expires header (or an invalid one) the answer lasts 300 s.
+ w.expires.clear();w.time.t+=1000;await tab.industry.ensure([A],{force:true});assert.equal(w.esi.length,12);
+ assert.equal(tab.industry.get(A,'jobs').status,'ok');assert.equal(tab.industry.next([A]),w.time.t+300000);
+});
+test('expiry: an Expires that passes while the answer is processed is expired, never current (REVISION-1-2 P1)',async()=>{
+ const w=world(),bodyHold=gate();
+ // The answer arrives with Expires 10 s ahead; its body takes 15 s (the clock moves while it is processed).
+ const fetch=async(url,opt)=>{const r=await w.esiFetch(url,opt);return {...r,json:async()=>{await bodyHold.promise;return r.json();}};};
+ const tab=w.tab({fetch});
+ await connect(w,tab,A,FULL);seed(w,A,{implants:[27171],jobs:[job(1,'active')]});
+ for(const k of ['skills','implants','jobs'])w.expires.set(A+':'+k,w.time.t+10000);
+ const loading=tab.industry.ensure([A]);
+ for(let i=0;i<40&&w.esi.length<3;i++)await tick();
+ w.time.t+=15000;bodyHold.open();await loading;
+ const v=tab.industry.view(A);
+ assert.equal(v.implant,undefined,'the BX-804 of an expired answer gives no bonus');
+ assert.equal(v.slots,null,'the slots of an expired answer are unknown');
+ for(const k of ['skills','implants','jobs'])assert.equal(tab.industry.get(A,k).data,null,k);
+ const extra=Industry.rowExtra(true,v);
+ assert.equal(extra.implant,'pending');assert.equal(extra.extra.implante,false,'×1, never the −4 % of an expired read');
+ // It is asked again after a bounded wait, not at once and not after 300 s.
+ assert.equal(tab.industry.next([A]),w.time.t+60000);
+ await tab.industry.ensure([A]);assert.equal(w.esi.length,3);
+ w.expires.clear();w.time.t+=60000;await tab.industry.ensure([A]);assert.equal(w.esi.length,6);
+ assert.equal(tab.industry.view(A).implant.code,'BX-804');
 });
 test('two ensures at once share one request per pair',async()=>{
  const w=world(),tab=w.tab();
@@ -328,6 +355,28 @@ test('domain: an implantTime or per-group skill levels change only that group',(
  assert.equal(plainRun([g({advanced:0})]).valid,true);
  // implantTime without implante:true is ignored.
  assert.equal(plainRun([g({implantTime:.98})]).groups[0].seconds,plainRun([g()]).groups[0].seconds);
+});
+test('domain: the manual levels are required only when some row has no levels of its own (REVISION-1-2 P1)',()=>{
+ const p={...base(),groups:undefined};
+ const g=(extra={})=>({jobs:5,runs:100,me:10,te:20,...extra});
+ const run=(groups,over={})=>domain.productionEstimate({...p,...over,groups},recipe,quotes(),adj(),rates);
+ const linked=[g({industry:5,advanced:4}),g({industry:5,advanced:4})];
+ // Every row carries the levels read for its character: a manual Industry 0 (or any manual value) is never used.
+ const zero=run(linked,{industry:0,advanced:0}),one=run(linked,{industry:1,advanced:0});
+ assert.equal(zero.valid,true,'all rows linked: the manual Industry 0 does not invalidate the batch');
+ assert.equal(zero.blocks,one.blocks);assert.deepEqual(zero.groups.map(x=>x.seconds),one.groups.map(x=>x.seconds));
+ assert.equal(run(linked,{industry:9,advanced:-1}).valid,true,'nor does any other manual value out of range');
+ // One row still on the manual profile: the manual levels keep their range (Industry 1–5, Advanced 0–5).
+ const mixed=[g({industry:5,advanced:4}),g()];
+ assert.equal(run(mixed,{industry:0}).valid,false);
+ assert.equal(run(mixed,{industry:1}).valid,true);
+ assert.equal(run([g({industry:5}),g({industry:5})],{advanced:6}).valid,false,'Advanced still manual for both rows');
+ assert.equal(run([g({advanced:5}),g({advanced:5})],{industry:0}).valid,false,'Industry still manual for both rows');
+ // The effective levels of each group keep the same range.
+ assert.equal(run([g({industry:0,advanced:4})],{industry:3}).valid,false);
+ // Legacy (no groups) and unlinked rows: exactly as before.
+ assert.equal(run([g()],{industry:0}).valid,false);
+ assert.equal(domain.productionEstimate({...base(),industry:0,jobs:10,runs:200,me:10,te:20,slots:11},recipe,quotes(),adj(),rates).valid,false);
 });
 test('domain: without extra the groups are identical to the current ones',()=>{
  const chars=[{jobs:10,runs:200,me:10,te:20,implante:true},{jobs:4,runs:9,me:1,te:2,same:true},{jobs:6,runs:9,me:1,te:2}];
@@ -464,6 +513,45 @@ test('capability: read(id, kind) builds its own path from a closed list; another
  assert.match(sso,/window\.mmIndustryAuth=Object\.freeze\(\{read:\(id,kind\)=>industryAuth\.read\(id,kind\),/);
  assert.doesNotMatch(sso,/read:industryAuth\.read/);
 });
+test('capability: the public read(id, kind) checks access, generation and scope when the queue gives the turn and before it returns (REVISION-1-2 P1)',async()=>{
+ const withdraw=(w,change)=>{const doc=JSON.parse(w.storage.getItem(Accounts.KEY));change(doc.chars[A]);w.storage.setItem(Accounts.KEY,JSON.stringify(doc));};
+ const changes={scope:c=>{c.scopes=c.scopes.filter(s=>s!==JOBS);},access:c=>{c.refresh=null;},gen:c=>{c.gen+=1;}};
+ const expected={scope:'denied',access:'noAccess',gen:'stale'};
+ for(const [name,change] of Object.entries(changes)){
+  // 1. Withdrawn while the read waits for a turn of the ESI limiter: the turn comes and nothing is sent.
+  const w=world(),seen=[],busy=gate();
+  const net=limiter(async(url,opt)=>{seen.push(url);if(url.startsWith('/busy'))await busy.promise;return w.esiFetch(url,opt);});
+  const tab=w.tab({fetch:(url,opt,ready)=>net.esiNetworkFetch(url,opt,ready)});
+  await connect(w,tab,A,FULL);seed(w,A);
+  const others=Array.from({length:12},(_,i)=>net.esiNetworkFetch('/busy/'+i,{}).catch(()=>{}));
+  const reading=tab.auth.read(A,'jobs'); // exactly what window.mmIndustryAuth.read(id, kind) calls: no guard, no signal
+  for(let i=0;i<40&&net.state()[1]<1;i++)await tick();
+  assert.deepEqual(Array.from(net.state()),[12,1],name+': the public read waits in the queue');
+  withdraw(w,change);
+  busy.open();await Promise.all(others);
+  const r=await reading;
+  assert.equal(r.status,expected[name],name+': withdrawn in the queue');assert.equal(r.body,undefined);
+  assert.equal(seen.filter(u=>/characters\//.test(u)).length,0,name+': no authenticated request after the change');
+  assert.deepEqual(Array.from(net.state()),[0,0],name+': the permit was given back');
+  // 2. Withdrawn while the body is read: the answer is never handed over.
+  const w2=world(),bodyHold=gate();
+  const tab2=w2.tab({fetch:async(url,opt)=>{const x=await w2.esiFetch(url,opt);return {...x,json:async()=>{await bodyHold.promise;return x.json();}};}});
+  await connect(w2,tab2,A,FULL);seed(w2,A,{jobs:[job(1,'active')]});
+  const late=tab2.auth.read(A,'jobs');
+  for(let i=0;i<40&&!w2.esi.length;i++)await tick();
+  assert.equal(w2.esi.length,1);
+  withdraw(w2,change);bodyHold.open();
+  const r2=await late;
+  assert.equal(r2.status,expected[name],name+': withdrawn during the body');assert.equal(r2.body,undefined,name+': no data handed over');
+ }
+ // Nothing changed: the same public read returns the body.
+ const w=world(),tab=w.tab();await connect(w,tab,A,FULL);seed(w,A);
+ const ok=await tab.auth.read(A,'implants');assert.equal(ok.status,'ok');assert.deepEqual(plain(ok.body),[27171]);
+ // One function decides it for every read, from the cache or from the ESI queue.
+ const src=read('src/js/services/industry.js');
+ assert.match(src,/function standing\(c,kind,gen\)/);
+ assert.equal((src.match(/c\.scopes\.includes\(SCOPE\[kind\]\)/g)||[]).length,1,'the scope is checked in one place only');
+});
 test('renewal of a character that is not active: losing access or a scope tells the screens (reset) at once',async()=>{
  const w=world(),tab=w.tab();
  await connect(w,tab,A,FULL);seed(w,A,{jobs:[job(1,'active')]});
@@ -530,6 +618,8 @@ test('expiry: while an expired read reloads, its data is out of every calculatio
  assert.equal(extra.implant,'pending');assert.equal(extra.pending,true);assert.equal(extra.extra.implante,false,'×1 while it reloads');
  assert.equal(Industry.overLimit([{id:A,jobs:99,free:v.slots?.manufacturing.free??null}]).size,0,'no limit from expired jobs');
  assert.equal(tab.industry.get(A,'skills').status,'ok','a current read stays');
+ // The reload brings a new Expires (an answer that came back already expired would not count either).
+ for(const k of ['implants','jobs'])w.expires.set(A+':'+k,w.time.t+60000);
  hold.open();await reloading;
  v=tab.industry.view(A);assert.equal(v.implant.code,'BX-804');assert.ok(v.slots);
 });
