@@ -112,7 +112,7 @@ const Industry=(()=>{
   const PARSE={skills:parseSkills,implants:parseImplants,jobs:parseJobs};
 
   // ----- The instance: one cache by character id, one epoch for the whole flow. -----
-  // accounts: {read()}; auth: {read(id,kind,{guard,signal}), prune()}; names: ids -> Promise<[{id,name}]>; table: the implant table.
+  // accounts: {read()}; auth: {read(id,kind,{guard,signal}), prune(), key()}; names: ids -> Promise<[{id,name}]>; table: the implant table.
   function create({accounts,auth,now=()=>Date.now(),names=null,table=null,timeout=DEADLINE}){
     let epoch=0,seq=0;
     const cache=new Map();      // id -> {gen, kinds:{kind:{status,data,expires}}}
@@ -123,7 +123,10 @@ const Industry=(()=>{
     // What decides whether a character read before is still trusted: who is active and each record's generation, access
     // and scopes (a refresh rotation changes none of it, so it does not discard loads in flight).
     const signature=()=>{const doc=accounts.read();return JSON.stringify([doc.active,Object.values(doc.chars).map(c=>[c.id,c.gen,c.refresh!=null,c.scopes])]);};
-    let signed=signature();
+    // REVISION-2-1 P1: the session the tab has installed (id, gen). When another tab reauthorizes the active character, the reads
+    // of the new generation are refused (stale) while the old session is still installed; installing the new one asks again.
+    const seat=()=>{try{return JSON.stringify(auth?.key?.()??null);}catch(e){return 'null';}};
+    let signed=signature(),seated=seat();
     const emit=reason=>{for(const fn of [...listeners]){try{fn(reason);}catch(e){console.warn('Industry listener failed',e);}}};
     // Whether something may be read, asked or shown: standing() over the record as it is NOW.
     const access=(id,kind,gen)=>standing(record(id),kind,gen);
@@ -196,7 +199,7 @@ const Industry=(()=>{
     // Every identity or cache event: a new epoch discards the answers still in flight and drops what no longer passes access().
     const abortAll=()=>{for(const entry of pending.values())try{entry.ctrl.abort(Error('Industry invalidated'));}catch(e){/* Already done. */}pending.clear();};
     function invalidate(){
-      signed=signature();
+      signed=signature();seated=seat();
       epoch++;abortAll();
       for(const [id,e] of [...cache]){
         const c=record(id);
@@ -208,7 +211,12 @@ const Industry=(()=>{
     }
     // Any change of the records in this tab (a renewal of a character that is not active may leave it Sin Acceso or
     // with fewer scopes): invalidate once, and the screens hear it (reset).
-    function sync(){if(signature()!==signed)invalidate();}
+    // REVISION-2-1 P1: a session installed (or dropped) with the records unchanged discards nothing; the screens hear it (reset)
+    // and ask again for what is missing.
+    function sync(){
+      if(signature()!==signed){invalidate();return;}
+      const now=seat();if(now!==seated){seated=now;emit('reset');}
+    }
     function clear(){
       epoch++;abortAll();cache.clear();typeNames.clear();nameFail.clear();
       try{auth?.prune?.();}catch(e){/* Same. */}
@@ -331,7 +339,9 @@ const Industry=(()=>{
     function prune(){
       for(const [id,m] of [...memo]){const c=recordOf(id);if(!c||c.refresh==null||c.gen!==m.gen)memo.delete(id);}
     }
-    return Object.freeze({read,prune});
+    // REVISION-2-1 P1: who the installed session is (never its token), for Industry.create to hear a new session (seat).
+    const key=()=>{const s=session();return s?[s.id,s.gen]:null;};
+    return Object.freeze({read,prune,key});
   }
 
   return Object.freeze({SCOPE,KINDS,SKILL,SKILL_IDS,slots,levels,busy,free,implant,implantLabel,grantScopes,rowExtra,overLimit,create,createAuth});

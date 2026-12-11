@@ -445,6 +445,26 @@ test('the active session token is used for the active character; another one ren
  assert.notEqual(w.esi.find(r=>r.id===B).token,'SESSION');
  assert.equal(w.posts.length,1,'only B needed a renewal');
 });
+test('another tab reauthorizes the active character: the reads come back once the new session is installed (REVISION-2-1 P1)',async()=>{
+ const w=world();let active=null;
+ const tab=w.tab({session:()=>active});
+ await connect(w,tab,A,FULL);seed(w,A);
+ const gen=()=>tab.accounts.read().chars[A].gen;
+ active={id:A,token:'S1',expires:w.time.t+600000,gen:gen(),scopes:FULL};tab.industry.sync(); // refreshUI() after the session
+ // The screen asks again on every reset, as the onChange listener of production.js does.
+ const loads=[];tab.industry.onChange(r=>{if(r==='reset')loads.push(tab.industry.ensure([A]));});
+ await tab.industry.ensure([A]);assert.equal(tab.industry.get(A,'skills').status,'ok');
+ // The other tab: a new consent for A (a new gen). Here the storage event comes first (industryCheck) while the old session is
+ // still installed: those reads are refused (stale), nothing is written.
+ const two=w.tab();w.refreshes.set('r'+A+'n',{id:A,scopes:FULL});
+ assert.equal((await two.accounts.login({id:A,name:'Pilot '+A,refresh:'r'+A+'n',scopes:FULL},{char:A})).status,'ok');
+ tab.industry.sync();await Promise.all(loads.splice(0));
+ assert.notEqual(tab.industry.get(A,'skills').status,'ok','nothing of the old session is data');
+ // reconcile() drops the old session and activate() installs the new one, then refreshUI() (industryCheck).
+ active=null;tab.industry.sync();await Promise.all(loads.splice(0));
+ active={id:A,token:'S2',expires:w.time.t+600000,gen:gen(),scopes:FULL};tab.industry.sync();await Promise.all(loads.splice(0));
+ for(const k of ['skills','implants','jobs'])assert.equal(tab.industry.get(A,k).status,'ok',k+' is back without entering the view again');
+});
 test('prune: invalidate drops the token memo of a record that lost access or changed gen',async()=>{
  const w=world(),tab=w.tab();
  await connect(w,tab,A,FULL);seed(w,A);

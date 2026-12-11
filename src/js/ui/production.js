@@ -53,6 +53,10 @@ const ProductionUI=(()=>{
   return chars.map(c=>{const id=c.name?map.get(nameKey(c.name)):undefined;return id==null||!api?null:api.view(id);});
  }
  const rowExtras=(chars,rows)=>chars.map((c,i)=>Industry.rowExtra(c.implante===true,rows[i]));
+ // REVISION-2-1 P1: a linked row whose levels are loading or failed is not a manual row: the manual profile is never asked of
+ // it. It is estimated with stand-in levels (Industry I, Advanced 0) only so that quantities and costs stand; its time and what
+ // derives from it are held (holdTime, pending 'chars') until its own levels arrive.
+ const estimateExtra=x=>x.skills==='pending'?{...x.extra,industry:1,advanced:0}:x.extra;
  // The groups the formulas use: an Alt with «Igual» takes Main's runs, ME and TE. A linked row takes its implant and its
  // Industry/Advanced Industry levels from its own character; the saved preference stays as the user left it.
  const groups=(chars=state.chars,rows=linkRows(chars))=>productionResolveGroups(chars,rowExtras(chars,rows).map(x=>x.extra));
@@ -80,7 +84,7 @@ const ProductionUI=(()=>{
   try{
    const owned=inventory?Object.fromEntries(materialIds.map(id=>[id,inventoryOverrides.has(id)?plan.owned[id]:inventory.stock[id]??0])):plan.owned;
    // Rig bonus depends on security: with a rig and no security yet, never fall back to x1. Cost figures stay pending.
-   const rows=linkRows(plan.chars),extras=rowExtras(plan.chars,rows),grouped=productionResolveGroups(plan.chars,extras.map(x=>x.extra)),charsPending=extras.some(x=>x.pending);
+   const rows=linkRows(plan.chars),extras=rowExtras(plan.chars,rows),grouped=productionResolveGroups(plan.chars,extras.map(estimateExtra)),charsPending=extras.some(x=>x.pending);
    if(plan.security==null&&plan.facility!=='station'&&(plan.rigM||plan.rigT)){
     const base=productionEstimate({...plan,owned,groups:grouped,security:'high'},fuel,quoteMap(),ccpAdjusted,rates());
     if(!base.valid)return {...base,fuel};
@@ -372,7 +376,11 @@ const ProductionUI=(()=>{
   return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"${warn?' data-over':''}><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}"${warn?` aria-invalid="true" aria-describedby="fp-over-${i}"`:''} ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span>${note}</label>`;
  }
  // «Slots Libres X / Y» of a linked row; the gap stays (hidden) when the row has no data, so Trabajos keeps its column.
- const slotsChip=view=>view?.slots?`<span class="fp-slots" data-slots="${view.slots.manufacturing.free}/${view.slots.manufacturing.max}">${escape(t('indSlotsFree',{free:num(view.slots.manufacturing.free),max:num(view.slots.manufacturing.max)}))}</span>`:
+ // REVISION-2-1 P1 (IND-03): where Trabajos is not granted (or the record is Sin Acceso) the row offers «Dar Permiso» in the
+ // place of the chip, with the same consent by id as the Industria card (Sin Acceso only reconnects).
+ const slotsChip=(view,name)=>['denied','noAccess'].includes(view?.jobs?.status)?
+  `<button type="button" class="ghost small fp-ind-btn fp-slots-grant" data-ind-grant="${view.id}" data-ind-kind="${view.jobs.status==='denied'?'jobs':''}" aria-label="${escape(t('indGrant')+' · '+name)}">${t('indGrant')}</button>`:
+  view?.slots?`<span class="fp-slots" data-slots="${view.slots.manufacturing.free}/${view.slots.manufacturing.max}">${escape(t('indSlotsFree',{free:num(view.slots.manufacturing.free),max:num(view.slots.manufacturing.max)}))}</span>`:
   `<span class="fp-slots" data-slots-gap aria-hidden="true">${escape(t('indSlotsFree',{free:0,max:0}))}</span>`;
  // The implant box by state (IND-02). The saved preference only counts where the box is live; where the data is pending or
  // says «none», the box is off and the factor is ×1 whatever was saved.
@@ -397,7 +405,7 @@ const ProductionUI=(()=>{
    const name=charName(c,i),folded=charFolded(c,i),limit=linked[i]&&over.has(linked[i].id)?{free:over.get(linked[i].id)}:null;
    const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" list="fp-char-names" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
     `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
-   const implant=implantBox(c,i,linked[i],extras[i]),chip=slotsChip(linked[i]);
+   const implant=implantBox(c,i,linked[i],extras[i]),chip=slotsChip(linked[i],name);
    const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:'';
    const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
    const remove=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
@@ -1009,7 +1017,7 @@ const ProductionUI=(()=>{
    <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(tabLabel(k))}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel fp-lote"><header class="fp-card-head"><h3 class="fp-panel-title">${t('batch')}</h3><button type="button" class="ghost small fp-head-btn fp-char-add" data-char-add>${t('charAdd')}</button></header><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
-   ${renderChars()}</div>${m.pending?`<p class="fp-validation">${pendingText(m)}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1&&groups().some(g=>g.industry==null)?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
+   ${renderChars()}</div>${m.pending?`<p class="fp-validation">${pendingText(m)}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1&&rowExtras(state.chars,linkRows()).some(x=>x.skills==='manual')?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
    </section>
    <section class="panel fp-out"><header class="fp-card-head"><h3 class="fp-panel-title">${t('output')}</h3><button class="ghost small fp-head-btn fp-next" type="button" data-tab="materials">${t('next')}</button></header><div class="fp-out-top">${renderOutHead(m)}${renderOverview(m)}</div><div class="fp-out-bottom"><div class="fp-fields">${renderSite()}<details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
    ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>

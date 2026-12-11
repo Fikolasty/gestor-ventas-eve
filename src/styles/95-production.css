@@ -661,6 +661,8 @@ html.light #production .fp-steps-banner[data-tone=loss]{background:transparent}
 #production .fp-slots{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;height:30px;padding:0 10px;border:1px solid var(--prod-blue);border-radius:8px;background:color-mix(in srgb,var(--prod-blue) 9%,var(--surface-card));color:var(--prod-blue-text);font:600 12px/1 var(--f-ui);white-space:nowrap;font-variant-numeric:tabular-nums}
 #production .fp-slots[data-slots-gap]{visibility:hidden}
 #production .fp-char-head>.fp-slots{margin-left:auto}
+/* REVISION-2-1 P1: «Dar Permiso» of a linked row takes the chip's place and height, so Trabajos keeps its column. */
+#production .fp-char-head>.fp-slots-grant{flex:none;align-self:center;margin-left:auto;height:30px;min-height:30px}
 #production .fp-implant:has(input:disabled){color:var(--mut);cursor:default}
 #production .fp-cf-box[data-over]{border-color:var(--thrust)}
 #production .fp-cf-box[data-over]:focus-within{border-color:var(--thrust);outline:2px solid var(--thrust);outline-offset:1px}

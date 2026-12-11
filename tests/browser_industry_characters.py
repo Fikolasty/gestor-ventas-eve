@@ -317,6 +317,56 @@ class IndustryTests(unittest.TestCase):
   p.evaluate("()=>{ProductionUI.state.chars.push({jobs:1,runs:1,me:0,te:0});ProductionUI.render()}")
   self.assertFalse(p.evaluate("ProductionUI.calculate().valid"))
   self.assertIn('Industry I',p.locator('#fp-plan').inner_text())
+ def test_pending_linked_levels_never_ask_the_manual_ones(self):
+  # REVISION-2-1 P1: every row linked, manual Industry 0 and the skills of a row loading or failed: quantities and costs stand,
+  # only the time waits (pending 'chars'), and the manual levels are neither required nor warned about.
+  for mode in ('loading','error'):
+   self.hold.clear();self.failing.clear();self.held=[]
+   (self.hold if mode=='loading' else self.failing).add((B,'skills'))
+   self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/plan')
+   p=self.page;self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
+   if mode=='error':p.wait_for_function(f"()=>window.mmIndustry.get({B},'skills').status==='error'")
+   p.evaluate("()=>{ProductionUI.state.industry=0;ProductionUI.render()}")
+   m=p.evaluate("()=>{const m=ProductionUI.calculate();return {valid:m.valid,pending:m.pending??null,blocks:m.blocks,seconds:m.seconds??null,quantities:m.rows.filter(r=>r.required>0).length}}")
+   self.assertTrue(m['valid'],(mode,m));self.assertEqual(m['pending'],'chars',mode)
+   self.assertGreater(m['blocks'],0,mode);self.assertGreater(m['quantities'],0,(mode,'quantities stand'));self.assertIsNone(m['seconds'],mode)
+   self.assertNotIn('Industry I',p.locator('#fp-plan').inner_text(),mode)
+   self.release()
+ def test_jobs_permission_removed_in_another_tab_shows_dar_permiso_on_the_linked_row(self):
+  # REVISION-2-1 P1 (IND-03, manual step 6): Trabajos withdrawn from B in another tab while Planeación is visible: the linked row
+  # offers «Dar Permiso» for Trabajos of B where its chip was, and Trabajos stays in its column.
+  self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/plan')
+  p=self.page;self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
+  other=self.context.new_page();other.goto('https://mm.test/index.html',wait_until='domcontentloaded')
+  other.evaluate("([k,b,s])=>{const d=JSON.parse(localStorage.getItem(k));d.chars[b].scopes=d.chars[b].scopes.filter(x=>x!==s);localStorage.setItem(k,JSON.stringify(d))}",[KEY,str(B),JOBS])
+  grant=f'[data-char-row="1"] .fp-char-head [data-ind-grant="{B}"][data-ind-kind="jobs"]'
+  p.wait_for_selector(grant)
+  self.assertEqual(self.text(grant),'Dar Permiso')
+  self.assertEqual(p.locator('[data-char-row="1"] .fp-slots').count(),0,'the button takes the place of the chip')
+  self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
+  rights=[self.box('.fp-cf[data-cf="jobs"] .fp-cf-box',i)['right'] for i in range(2)]
+  self.assertLessEqual(max(rights)-min(rights),1,rights)
+  g=p.evaluate(f"""()=>{{const h=document.querySelector('[data-char-row="1"] .fp-char-head'),m=e=>{{const b=e.getBoundingClientRect();return {{mid:(b.top+b.bottom)/2,right:b.right,left:b.left,height:b.height}}}};
+   return {{grant:m(h.querySelector('[data-ind-grant]')),jobs:m(h.querySelector('.fp-char-end .fp-cf-box'))}}}}""")
+  self.assertLessEqual(abs(g['grant']['mid']-g['jobs']['mid']),1,g);self.assertLessEqual(g['grant']['right'],g['jobs']['left'],g)
+  self.assertAlmostEqual(g['grant']['height'],30,delta=.6)
+  p.locator(grant).click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.assertEqual(set(parse_qs(urlparse(self.authorize[-1]).query)['scope'][0].split()),set(BASE+[IMPLANTS]+[JOBS]),'B gets back Trabajos')
+  self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"),B)
+  other.close()
+ def test_active_character_reauthorized_in_another_tab_reloads_without_navigating(self):
+  # REVISION-2-1 P1: another tab gives the active character a new consent (new gen). The rows come back by themselves once
+  # this tab has installed the session of the new generation: no navigation, no reload.
+  self.refreshes['ra2']=(A,FULL)
+  self.seed([record(A,'ra',FULL)],plan_text=plan({'name':NAMES[A]}),route='#produccion/plan')
+  p=self.page;self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11');first=self.count(A,'jobs')
+  other=self.context.new_page();other.goto('https://mm.test/index.html',wait_until='domcontentloaded')
+  other.evaluate("([k,a])=>{const d=JSON.parse(localStorage.getItem(k));d.chars[a].gen+=1;d.chars[a].refresh='ra2';localStorage.setItem(k,JSON.stringify(d))}",[KEY,str(A)])
+  other.close()
+  p.wait_for_function(f"n=>window.mmIndustry.get({A},'jobs').status==='ok'&&document.querySelector('[data-char-row=\"0\"] .fp-slots:not([data-slots-gap])')",arg=None)
+  self.assertGreater(self.count(A,'jobs'),first,'asked again for the new generation')
+  self.assertEqual(self.text('[data-char-row="0"] .fp-slots'),'Slots Libres 2 / 11')
+  self.assertEqual(p.evaluate("ProductionUI.state.tab"),'plan')
  def test_cambiar_puts_the_focus_on_an_enabled_control_of_materials(self):
   for permission,scopes in (('with',FULL),('without',[SKILL,STANDINGS])):
    self.refreshes['ra']=(A,scopes)
