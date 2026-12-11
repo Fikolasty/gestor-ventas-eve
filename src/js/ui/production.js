@@ -256,16 +256,14 @@ const ProductionUI=(()=>{
   finally{if(current()){importBusy=false;render();}}
  }
  const inventoryRoot=document.getElementById('production');
- const saveAuthDraft=x=>{try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,...x}));}catch(e){}};
+ const saveDraft=x=>{try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,...x}));}catch(e){}};
  function authorizeInventory(){
   // Save the request, not the fetched assets, across the consent redirect. REVISION-3-2 P0: the character is fixed
   // once (also an active record «Sin Acceso») and the same one names the draft and the consent.
   const auth=importAuth(),char=auth?.target?.()??null;
-  saveAuthDraft({system:stockSystem(),char});
+  saveDraft({system:stockSystem(),char});
   auth?.authorize(char);
  }
- // REVISION-2-2 P1: Industria keeps the same draft and, on return, its tab, without resuming an import.
- function authorizeIndustry(id,kind){if(industryApi()?.chars().some(c=>c.id===id)){saveAuthDraft({flow:'industry',tab:state.tab});industryApi().authorize(id,kind);}}
  inventoryRoot.addEventListener('click',e=>{
   if(e.target.closest('[data-import-structures]'))authorizeInventory();
  });
@@ -345,8 +343,7 @@ const ProductionUI=(()=>{
     try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);setChars(raw==null?productionDefaultPlan(draft.state):readProductionPlan(raw,draft.state));}catch(e){}
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
-    const ind=draft.flow==='industry';
-    state.tab=ind?(PRODUCTION_TABS.includes(draft.tab)?draft.tab:'industry'):'materials';resumeImport=!ind;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
+    state.tab=PRODUCTION_TABS.includes(draft.tab)?draft.tab:'materials';resumeImport=!draft.tab;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
     // IND-04: Industry and Advanced Industry of the profile are manual entries now; linked rows read their own character.
     // REVISION-1-1 P1: a draft of the previous version carries in `state` the levels copied from the character active then
     // and, in skillManual, the manual ones they replaced: the manual ones come back and the copied ones are dropped.
@@ -1557,7 +1554,8 @@ root.addEventListener('toggle',e=>{if(e.target.id==='fp-industry-profile'&&e.tar
  });
  root.addEventListener('click',e=>{
   let el;
-  if((el=e.target.closest('[data-ind-grant]'))){authorizeIndustry(Number(el.dataset.indGrant),el.dataset.indKind||undefined);return;}
+  // REVISION-2-2 P1: same draft as Inventario.
+  if((el=e.target.closest('[data-ind-grant]'))){saveDraft({tab:state.tab});industryApi()?.authorize(Number(el.dataset.indGrant),el.dataset.indKind||undefined);return;}
   if((el=e.target.closest('[data-ind-retry]'))){
    const id=Number(el.dataset.indRetry),view=industryApi()?.view(id);
    if(view)industryApi().ensure([id],{force:true,kinds:Industry.KINDS.filter(k=>view[k].status==='error')});
