@@ -60,10 +60,11 @@ function world({clock=1.7e12}={}){
   return {ok:true,status:200,headers:{get:name=>name==='Expires'&&expires?new Date(expires).toUTCString():null},json:async()=>bodyOf(id,kind)};
  };
  w.accounts=()=>Accounts.create({storage,locks,now:()=>time.t,fetch:w.tokenFetch,client:CLIENT,base:BASE,catalog:CATALOG,verifyJwt:async()=>true,validators:{}});
- w.tab=({session=()=>null,renew=async()=>{}}={})=>{
-  const accounts=w.accounts();
-  const auth=Industry.createAuth({accounts,now:()=>time.t,session,renew,fetch:w.esiFetch});
-  const industry=Industry.create({accounts,auth,now:()=>time.t,table:domain.PRODUCTION_IMPLANTS,names:async ids=>ids.map(id=>({id,name:'Type '+id}))});
+ // As in eve-sso.js: a renewal of any character tells the cache to look at the records again (changed -> sync).
+ w.tab=({session=()=>null,renew=async()=>{},fetch=w.esiFetch,timeout}={})=>{
+  const accounts=w.accounts();let industry=null;
+  const auth=Industry.createAuth({accounts,now:()=>time.t,session,renew,fetch,changed:()=>industry?.sync()});
+  industry=Industry.create({accounts,auth,now:()=>time.t,table:domain.PRODUCTION_IMPLANTS,names:async ids=>ids.map(id=>({id,name:'Type '+id})),...(timeout?{timeout}:{})});
   return {accounts,auth,industry};
  };
  return w;
@@ -71,6 +72,7 @@ function world({clock=1.7e12}={}){
 async function connect(w,tab,id,scopes,refresh='r'+id){
  w.refreshes.set(refresh,{id,scopes});
  const r=await tab.accounts.login({id,name:'Pilot '+id,refresh,scopes},{});assert.equal(r.status,'ok');
+ tab.industry.sync(); // as refreshUI() does after a login in eve-sso.js
 }
 const skillsBody=levels=>({skills:Object.entries(levels).map(([skill_id,l])=>({skill_id:Number(skill_id),active_skill_level:l,trained_skill_level:l,skillpoints_in_skill:1}))});
 const job=(activity,status,extra={})=>({activity_id:activity,status,runs:10,blueprint_type_id:1000+activity,product_type_id:activity===1?4247:undefined,
@@ -369,6 +371,7 @@ test('the data module never touches storage, and a plan with character names pas
 test('two tabs read a character that is not active: each refresh is used once and nobody ends Sin Acceso',async()=>{
  const w=world(),one=w.tab(),two=w.tab();
  await connect(w,one,A,FULL);seed(w,A);
+ two.industry.sync(); // the storage event of the login reaches the second tab
  w.tokenHold=gate();
  const first=one.industry.ensure([A],{kinds:['skills']}),second=two.industry.ensure([A],{kinds:['skills']});
  for(let i=0;i<40&&w.posts.length<1;i++)await tick();
@@ -401,4 +404,147 @@ test('prune: invalidate drops the token memo of a record that lost access or cha
  const doc=JSON.parse(w.storage.getItem(Accounts.KEY));doc.chars[A].gen+=1;w.storage.setItem(Accounts.KEY,JSON.stringify(doc));
  tab.industry.invalidate();
  await tab.industry.ensure([A],{kinds:['implants']});assert.equal(w.posts.length,2,'a new gen renews again');
+});
+
+// ---------- REVISION-1-1 (P1): queue, capability, renewal, deadline, expiry, consent by kind ----------
+const {script:bundle}=require('./source-bundle.cjs');
+// The real ESI limiter of esi.js (12 at a time), over a fetch the test controls.
+function limiter(fetch){
+ const src=bundle(),from=src.indexOf('const ESI_BASES='),to=src.indexOf('// v105: hasta 10 items',from);
+ return vm.runInNewContext(src.slice(from,to)+'\n({esiNetworkFetch,state:()=>[esiNetworkActive,esiNetworkQueue.length]})',{fetch,setTimeout,URLSearchParams});
+}
+test('queue: a read waiting for a turn of the ESI limiter is withdrawn by invalidate and never reaches fetch',async()=>{
+ const w=world(),seen=[],busy=gate();
+ const net=limiter(async(url,opt)=>{seen.push(url);if(url.startsWith('/busy'))await busy.promise;return w.esiFetch(url,opt);});
+ const tab=w.tab({fetch:(url,opt,ready)=>net.esiNetworkFetch(url,opt,ready)});
+ await connect(w,tab,A,FULL);seed(w,A);
+ // The 12 places are taken.
+ const others=Array.from({length:12},(_,i)=>net.esiNetworkFetch('/busy/'+i,{}).catch(()=>{}));
+ const loading=tab.industry.ensure([A],{kinds:['jobs']});
+ for(let i=0;i<40&&net.state()[1]<1;i++)await tick();
+ assert.deepEqual(Array.from(net.state()),[12,1],'the read of A waits in the queue');
+ // The Trabajos scope is withdrawn and the epoch invalidated while it waits.
+ const doc=JSON.parse(w.storage.getItem(Accounts.KEY));doc.chars[A].scopes=doc.chars[A].scopes.filter(s=>s!==JOBS);w.storage.setItem(Accounts.KEY,JSON.stringify(doc));
+ tab.industry.invalidate();
+ await tick();
+ assert.equal(net.state()[1],0,'the queued read was cancelled');
+ busy.open();await Promise.all(others);await loading;
+ assert.equal(seen.filter(u=>/characters\//.test(u)).length,0,'no authenticated request left after the scope was withdrawn');
+ assert.equal(tab.industry.get(A,'jobs').status,'denied');
+ assert.deepEqual(Array.from(net.state()),[0,0]);
+});
+test('queue: when the limiter gives the turn, permission, generation and epoch are checked again before fetch',async()=>{
+ const w=world(),seen=[],busy=gate();
+ const net=limiter(async(url,opt)=>{seen.push(url);if(url.startsWith('/busy'))await busy.promise;return w.esiFetch(url,opt);});
+ const tab=w.tab({fetch:(url,opt,ready)=>net.esiNetworkFetch(url,opt,ready)});
+ await connect(w,tab,A,FULL);seed(w,A);
+ const others=Array.from({length:12},(_,i)=>net.esiNetworkFetch('/busy/'+i,{}).catch(()=>{}));
+ const loading=tab.industry.ensure([A],{kinds:['jobs']});
+ for(let i=0;i<40&&net.state()[1]<1;i++)await tick();
+ // Access is lost with the same gen and nobody invalidates (another tab, before its storage event arrives).
+ const doc=JSON.parse(w.storage.getItem(Accounts.KEY));doc.chars[A].refresh=null;w.storage.setItem(Accounts.KEY,JSON.stringify(doc));
+ busy.open();await Promise.all(others);await loading;
+ assert.equal(seen.filter(u=>/characters\//.test(u)).length,0,'the turn came, the record said no: nothing was sent');
+ assert.equal(tab.industry.get(A,'jobs').status,'noAccess');
+ assert.deepEqual(Array.from(net.state()),[0,0],'the permit was given back');
+});
+test('capability: read(id, kind) builds its own path from a closed list; another path or kind is never asked',async()=>{
+ const w=world(),tab=w.tab();
+ await connect(w,tab,A,FULL);seed(w,A);
+ const r=await tab.auth.read(A,'jobs','characters/'+A+'/wallet/');
+ assert.equal(r.status,'ok');
+ assert.equal(w.esi.length,1);assert.match(w.esi[0].url,new RegExp(`/characters/${A}/industry/jobs/\\?compatibility_date=`));
+ assert.doesNotMatch(w.esi[0].url,/wallet/);
+ for(const kind of ['wallet','assets','__proto__','toString',undefined]){
+  const x=await tab.auth.read(A,kind);assert.notEqual(x.status,'ok',String(kind));
+ }
+ assert.equal(w.esi.length,1,'a kind outside the list asks nothing');
+ // The window capability exposes read(id, kind) only: no path, no guard of the caller.
+ const sso=read('src/js/auth/eve-sso.js');
+ assert.match(sso,/window\.mmIndustryAuth=Object\.freeze\(\{read:\(id,kind\)=>industryAuth\.read\(id,kind\),/);
+ assert.doesNotMatch(sso,/read:industryAuth\.read/);
+});
+test('renewal of a character that is not active: losing access or a scope tells the screens (reset) at once',async()=>{
+ const w=world(),tab=w.tab();
+ await connect(w,tab,A,FULL);seed(w,A,{jobs:[job(1,'active')]});
+ for(const k of ['skills','implants'])w.expires.set(A+':'+k,w.time.t+3600000);
+ w.expires.set(A+':jobs',w.time.t+60000);
+ await tab.industry.ensure([A]);
+ assert.equal(tab.industry.get(A,'jobs').status,'ok');
+ const seen=[];tab.industry.onChange(r=>seen.push(r));
+ // Only Trabajos expired and the memo token too; EVE refuses the refresh: the record goes Sin Acceso in this tab.
+ w.time.t+=1300000;w.refreshes.clear();
+ await tab.industry.ensure([A]);
+ assert.equal(JSON.parse(w.storage.getItem(Accounts.KEY)).chars[A].refresh,null);
+ assert.ok(seen.includes('reset'),'the loss of access is announced, not only visible to the next get()');
+ for(const k of ['skills','implants','jobs'])assert.equal(tab.industry.get(A,k).status,'noAccess',k);
+ // A renewal that brings fewer scopes: the record loses Trabajos and the change is announced too.
+ const w2=world(),tab2=w2.tab();
+ await connect(w2,tab2,A,FULL);seed(w2,A);
+ for(const k of ['skills','implants'])w2.expires.set(A+':'+k,w2.time.t+3600000);
+ w2.expires.set(A+':jobs',w2.time.t+60000);
+ await tab2.industry.ensure([A]);
+ const seen2=[];tab2.industry.onChange(r=>seen2.push(r));
+ w2.time.t+=1300000;w2.tokenScopes[A]=[...BASE,IMP];
+ await tab2.industry.ensure([A]);
+ assert.ok(seen2.includes('reset'));
+ assert.equal(tab2.industry.get(A,'jobs').status,'denied');
+ assert.equal(tab2.industry.get(A,'implants').status,'ok','what the token still grants stays');
+});
+test('deadline: a request that never answers becomes an error with Reintentar; the signal is aborted',async()=>{
+ const w=world();let signal=null;
+ const tab=w.tab({timeout:40,fetch:(url,opt)=>{signal=opt.signal;return new Promise(()=>{});}});
+ await connect(w,tab,A,FULL);seed(w,A);
+ const started=Date.now();
+ await tab.industry.ensure([A],{kinds:['skills']});
+ assert.ok(Date.now()-started<2000);
+ assert.equal(tab.industry.get(A,'skills').status,'error','after the deadline the card offers Reintentar');
+ assert.ok(signal&&signal.aborted,'the request itself was aborted');
+ assert.notEqual(tab.industry.next([A]),null,'the timer has an expiry to wake up for');
+});
+test('deadline: a body that never ends becomes an error too',async()=>{
+ const w=world();
+ const tab=w.tab({timeout:40,fetch:async()=>({ok:true,status:200,headers:{get:()=>null},json:()=>new Promise(()=>{})})});
+ await connect(w,tab,A,FULL);seed(w,A);
+ await tab.industry.ensure([A],{kinds:['jobs']});
+ assert.equal(tab.industry.get(A,'jobs').status,'error');
+});
+test('expiry: while an expired read reloads, its data is out of every calculation (×1, slots unknown)',async()=>{
+ const w=world(),tab=w.tab();
+ await connect(w,tab,A,FULL);seed(w,A,{implants:[27171],jobs:[job(1,'active')]});
+ w.expires.set(A+':skills',w.time.t+3600000);
+ for(const k of ['implants','jobs'])w.expires.set(A+':'+k,w.time.t+60000);
+ await tab.industry.ensure([A]);
+ let v=tab.industry.view(A);assert.equal(v.implant.code,'BX-804');assert.ok(v.slots);
+ w.time.t+=61000;
+ // Expired and not asked yet: nothing of it is data any more.
+ v=tab.industry.view(A);
+ assert.equal(v.implants.data,null);assert.equal(v.jobs.data,null);
+ assert.equal(v.slots,null,'slots are unknown until jobs are current');
+ const hold=gate();w.held.set(A+':implants',hold);w.held.set(A+':jobs',hold);
+ const reloading=tab.industry.ensure([A]);await tick();
+ v=tab.industry.view(A);
+ assert.equal(v.implants.status,'loading');assert.equal(v.jobs.status,'loading');
+ assert.equal(v.slots,null);assert.equal(v.implant,undefined);
+ const extra=Industry.rowExtra(true,v);
+ assert.equal(extra.implant,'pending');assert.equal(extra.pending,true);assert.equal(extra.extra.implante,false,'×1 while it reloads');
+ assert.equal(Industry.overLimit([{id:A,jobs:99,free:v.slots?.manufacturing.free??null}]).size,0,'no limit from expired jobs');
+ assert.equal(tab.industry.get(A,'skills').status,'ok','a current read stays');
+ hold.open();await reloading;
+ v=tab.industry.view(A);assert.equal(v.implant.code,'BX-804');assert.ok(v.slots);
+});
+test('consent: «Dar Permiso» of one read asks only its own scope, keeping the ones granted',()=>{
+ const rec=scopes=>({id:A,refresh:'r',scopes,gen:1});
+ assert.deepEqual(plain(Industry.grantScopes(rec(BASE),'jobs')),[JOBS]);
+ assert.deepEqual(plain(Industry.grantScopes(rec(BASE),'implants')),[IMP]);
+ assert.deepEqual(plain(Industry.grantScopes(rec([...BASE,IMP]),'jobs')),[JOBS]);
+ assert.deepEqual(plain(Industry.grantScopes(rec(FULL),'jobs')),[]);
+ assert.deepEqual(plain(Industry.grantScopes(rec(BASE),undefined)),[],'the whole card (Sin Acceso) only reconnects');
+ assert.deepEqual(plain(Industry.grantScopes({...rec(BASE),refresh:null},'jobs')),[]);
+ assert.deepEqual(plain(Industry.grantScopes(rec(BASE),'wallet')),[]);
+ // The button carries its kind and the capability passes it on.
+ const sso=read('src/js/auth/eve-sso.js'),ui=read('src/js/ui/production.js');
+ assert.match(sso,/function industryAuthorize\(id,kind\)/);
+ assert.match(sso,/Industry\.grantScopes\(c,kind\)/);
+ assert.match(ui,/data-ind-kind=/);
 });

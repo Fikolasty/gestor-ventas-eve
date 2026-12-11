@@ -280,7 +280,8 @@ class AccountsTests(unittest.TestCase):
   self.assertEqual(p.evaluate(levels),[3,1])
 
  def test_consent_round_trip_keeps_the_manual_production_skills_and_ignores_an_old_draft_field(self):
-  # IND-04: the consent draft no longer carries levels; one that still has the old skillManual field is ignored.
+  # IND-04: the consent draft no longer carries levels. REVISION-1-1 P1: a draft of the previous version carries in its
+  # state the levels copied from the active character and, in skillManual, the manual ones: the manual ones come back.
   self.refreshes['ra']=(A,[SKILL,STANDINGS],None)
   self.seed([record(A,'ra',[SKILL,STANDINGS]),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
   levels="[ProductionUI.state.industry,ProductionUI.state.advanced]";time_="ProductionUI.calculate().seconds"
@@ -290,9 +291,9 @@ class AccountsTests(unittest.TestCase):
   p.evaluate("ProductionUI.setTab('materials')");p.locator('#fp-materials [data-import-fetch]').click()
   p.wait_for_function("()=>sessionStorage.getItem('mm.production.authDraft')")
   self.assertNotIn('skillManual',p.evaluate("JSON.parse(sessionStorage.getItem('mm.production.authDraft'))"))
-  p.evaluate("()=>{const d=JSON.parse(sessionStorage.getItem('mm.production.authDraft'));d.skillManual={industry:0,advanced:0};sessionStorage.setItem('mm.production.authDraft',JSON.stringify(d))}")
+  p.evaluate("()=>{const d=JSON.parse(sessionStorage.getItem('mm.production.authDraft'));d.state.industry=5;d.state.advanced=4;d.skillManual={industry:2,advanced:1};sessionStorage.setItem('mm.production.authDraft',JSON.stringify(d))}")
   self.callback(A,[SKILL,STANDINGS]+[ASSETS,STRUCTURES],'ra2');self.wait_session(A)
-  self.assertEqual(p.evaluate(levels),[2,1],'the draft restores the typed levels and ignores the old field')
+  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels of the old map come back; the copied ESI ones are dropped')
   self.assertEqual(p.evaluate(time_),manual)
   self.use(B)
   self.assertEqual(p.evaluate(levels),[2,1],'the manual levels stay, never those of A')
@@ -308,6 +309,8 @@ class AccountsTests(unittest.TestCase):
   manual=p.evaluate(time_)
   p.evaluate("ProductionUI.setTab('materials')");p.locator('#fp-materials [data-import-fetch]').click()
   p.wait_for_function("()=>sessionStorage.getItem('mm.production.authDraft')")
+  # REVISION-1-1 P1: a draft of the previous version (A's levels copied into its state, the manual ones in skillManual).
+  p.evaluate("()=>{const d=JSON.parse(sessionStorage.getItem('mm.production.authDraft'));d.state.industry=5;d.state.advanced=4;d.skillManual={industry:2,advanced:1};sessionStorage.setItem('mm.production.authDraft',JSON.stringify(d))}")
   p.evaluate(f"()=>{{const d=JSON.parse(localStorage.getItem('{KEY}'));d.active={B};localStorage.setItem('{KEY}',JSON.stringify(d));}}")
   self.callback(A,[SKILL,STANDINGS,ASSETS,STRUCTURES],'ra2');self.wait_session(B)
   self.assertEqual(p.evaluate("window.mmProductionInventoryAuth.identity().id"),B)

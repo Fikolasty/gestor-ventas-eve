@@ -76,16 +76,15 @@
   let session=null,refreshPending=null,pendingFor=null,sessionEpoch=0,syncSerial=0,applyingESI=false;
   // IND-03/IND-04: industry per character. The token of any record (not only the active one) lives in this closure;
   // the screens only see get/ensure/view and the events, never a token.
-  const industryAuth=Industry.createAuth({accounts,session:()=>session,renew:()=>renew(),fetch:(url,opt)=>esiNetworkFetch(url,opt)});
+  // REVISION-1-1 P1: the limiter checks the flow again when it gives the turn (ready); a renewal of a character that is
+  // not active tells the cache to look at the records again (industryCheck), as an identity event does.
+  const industryAuth=Industry.createAuth({accounts,session:()=>session,renew:()=>renew(),fetch:(url,opt,ready)=>esiNetworkFetch(url,opt,ready),
+    changed:()=>industryCheck()});
   const industry=Industry.create({accounts,auth:industryAuth,
     names:ids=>esiFetch('/universe/names/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids)}).then(r=>r.json())});
   // What decides whether a character read before is still trusted: who is active and each record's generation, access and scopes
   // (a refresh rotation or a renewed session changes none of it, so it does not discard loads in flight).
-  let industrySignature=null;
-  function industryCheck(){
-    const doc=accounts.read(),signature=JSON.stringify([doc.active,Object.values(doc.chars).map(c=>[c.id,c.gen,c.refresh!=null,c.scopes])]);
-    if(signature!==industrySignature){industrySignature=signature;industry.invalidate();}
-  }
+  function industryCheck(){industry.sync();}
   const revisions=new Map();
   const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted)delete e.target.dataset.mmSettingSource;}};
   $e('settings').addEventListener('input',trackEdit);$e('settings').addEventListener('change',trackEdit);
@@ -241,12 +240,14 @@
   });
   // IND-03: the records for the Industry tab and Planeación, without tokens. «Dar Permiso» asks only what is missing.
   const industryChars=()=>Object.values(accounts.read().chars).map(c=>({id:c.id,name:c.name,access:c.refresh!=null,scopes:[...c.scopes]}));
-  function industryAuthorize(id){
+  // REVISION-1-1 P1: each button asks only the scope of its own read (kind); the card of a record Sin Acceso only reconnects.
+  function industryAuthorize(id,kind){
     const c=accounts.read().chars[id];if(!c)return;
-    const add=c.refresh==null?[]:[Industry.SCOPE.implants,Industry.SCOPE.jobs].filter(s=>!c.scopes.includes(s));
-    startLogin({char:id,scopes:accounts.scopesFor(id,{add})});
+    startLogin({char:id,scopes:accounts.scopesFor(id,{add:Industry.grantScopes(c,kind)})});
   }
-  window.mmIndustryAuth=Object.freeze({read:industryAuth.read,authorize:industryAuthorize});
+  // REVISION-1-1 P1: read(id, kind) only; the path comes from a closed list inside the capability and the control of the
+  // flow (guard, signal) stays private.
+  window.mmIndustryAuth=Object.freeze({read:(id,kind)=>industryAuth.read(id,kind),authorize:industryAuthorize});
   window.mmIndustry=Object.freeze({chars:industryChars,get:industry.get,view:industry.view,ensure:industry.ensure,next:industry.next,invalidate:industry.invalidate,
     clear:industry.clear,names:industry.names,nameOf:industry.nameOf,onChange:industry.onChange,authorize:industryAuthorize});
   // C3: every ESI-sourced field goes back to the manual value it replaced and is marked manual.

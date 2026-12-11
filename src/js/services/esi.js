@@ -25,7 +25,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ESI_NETWORK_LIMIT=12;
 let esiNetworkActive=0;
 const esiNetworkQueue=[];
-async function esiNetworkFetch(url,opt){
+// `ready` (optional): checked once the turn is given, right before the request leaves. A caller whose permission may
+// change while it waits (industry by character) says no there and nothing is sent; the permit passes on as usual.
+async function esiNetworkFetch(url,opt,ready){
   const signal=opt&&opt.signal;
   if(esiNetworkActive>=ESI_NETWORK_LIMIT)
     await new Promise((resolve,reject)=>{
@@ -38,7 +40,10 @@ async function esiNetworkFetch(url,opt){
       if(signal)signal.addEventListener('abort',drop,{once:true});
     });
   else esiNetworkActive++;
-  try{return await fetch(url,opt);}
+  try{
+    if(typeof ready==='function'&&!ready()){const e=new Error('aborted');e.name='AbortError';throw e;}
+    return await fetch(url,opt);
+  }
   finally{
     // Pass the existing permit to the next waiter. Do not drop it until the
     // queue is empty: otherwise a new caller could exceed the ceiling.

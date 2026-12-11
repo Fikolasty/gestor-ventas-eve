@@ -15,6 +15,8 @@ const Industry=(()=>{
   const COUNTED=['active','paused','ready'];
   const MANUFACTURING=[1],RESEARCH=[3,4,5,8];
   const DEFAULT_TTL=300000,MAX_TTL=3600000,RETRY=60000;
+  // REVISION-1-1 P1: one deadline for the whole read (the turn in the ESI queue, the request and its body).
+  const DEADLINE=20000;
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const count=(jobs,activities)=>(Array.isArray(jobs)?jobs:[]).filter(j=>activities.includes(j.activity)&&COUNTED.includes(j.status)).length;
   const level=(skills,id)=>{const v=Number(skills?.[id]);return Number.isInteger(v)&&v>=0&&v<=5?v:0;};
@@ -35,6 +37,19 @@ const Industry=(()=>{
     return best;
   }
   const implantLabel=found=>`${found.code} −${Math.round((1-found.time)*100)}%`;
+  // REVISION-1-1 P1: «Dar Permiso» of one read asks only its own scope (the ones granted are kept by scopesFor).
+  // Without a kind (the card of a record «Sin Acceso») or without access it only reconnects: nothing is added.
+  const grantScopes=(record,kind)=>!record||record.refresh==null||!own(SCOPE,kind)||record.scopes.includes(SCOPE[kind])?[]:[SCOPE[kind]];
+  // A promise that gives up when the signal aborts (a body that never ends, a renewal that hangs).
+  function until(promise,signal){
+    if(!signal)return promise;
+    return new Promise((resolve,reject)=>{
+      const stop=()=>reject(signal.reason||Error('aborted'));
+      if(signal.aborted)return stop();
+      signal.addEventListener('abort',stop,{once:true});
+      Promise.resolve(promise).then(v=>{signal.removeEventListener('abort',stop);resolve(v);},e=>{signal.removeEventListener('abort',stop);reject(e);});
+    });
+  }
 
   // What a Planeación row uses, from the saved preference (the checkbox) and what was read for its character.
   // `view` is null for a row not linked to a character: everything stays manual, as it always was.
@@ -88,14 +103,18 @@ const Industry=(()=>{
   const PARSE={skills:parseSkills,implants:parseImplants,jobs:parseJobs};
 
   // ----- The instance: one cache by character id, one epoch for the whole flow. -----
-  // accounts: {read()}; auth: {read(id,kind,path,guard), prune()}; names: ids -> Promise<[{id,name}]>; table: the implant table.
-  function create({accounts,auth,now=()=>Date.now(),names=null,table=null}){
+  // accounts: {read()}; auth: {read(id,kind,{guard,signal}), prune()}; names: ids -> Promise<[{id,name}]>; table: the implant table.
+  function create({accounts,auth,now=()=>Date.now(),names=null,table=null,timeout=DEADLINE}){
     let epoch=0,seq=0;
     const cache=new Map();      // id -> {gen, kinds:{kind:{status,data,expires}}}
     const pending=new Map();    // 'id:kind' -> {flow,promise}
     const listeners=new Set();
     const typeNames=new Map(),nameFail=new Map();
     const record=id=>accounts.read().chars[id]||null;
+    // What decides whether a character read before is still trusted: who is active and each record's generation, access
+    // and scopes (a refresh rotation changes none of it, so it does not discard loads in flight).
+    const signature=()=>{const doc=accounts.read();return JSON.stringify([doc.active,Object.values(doc.chars).map(c=>[c.id,c.gen,c.refresh!=null,c.scopes])]);};
+    let signed=signature();
     const emit=reason=>{for(const fn of [...listeners]){try{fn(reason);}catch(e){console.warn('Industry listener failed',e);}}};
     // The one place that decides whether something may be read, asked or shown: the record as it is NOW.
     function access(id,kind,gen){
@@ -111,7 +130,8 @@ const Industry=(()=>{
       const a=access(id,kind);
       if(a!=='ok')return {status:a,data:null};
       const c=record(id),e=cache.get(id),k=e&&e.gen===c.gen?e.kinds[kind]:null;
-      if(k)return {status:k.status,data:k.data};
+      // REVISION-1-1 P1: an expired read is no longer data (no implant bonus, no slots) while it reloads.
+      if(k&&!(k.status==='ok'&&now()>=k.expires))return {status:k.status,data:k.data};
       return {status:pending.has(id+':'+kind)?'loading':'none',data:null};
     }
     const expiry=header=>{const t=Number(header);return Number.isFinite(t)&&t>now()?Math.min(t,now()+MAX_TTL):now()+DEFAULT_TTL;};
@@ -128,12 +148,15 @@ const Industry=(()=>{
       if(current)return current.promise;
       if(access(id,kind)!=='ok')return Promise.resolve(false);
       const flow={id,kind,gen:record(id).gen,epoch,req:++seq};
-      const still=()=>flow.epoch===epoch&&pending.get(key)?.flow===flow&&access(id,kind,flow.gen)==='ok';
-      const entry={flow};pending.set(key,entry);
+      // REVISION-1-1 P1: an invalidation aborts the flow (also a turn still waiting in the ESI queue) and the deadline
+      // covers the queue, the request and the body: a read never stays «loading» for good.
+      const ctrl=new AbortController(),timer=setTimeout(()=>{const e=Error('Industry ESI timeout');e.name='TimeoutError';ctrl.abort(e);},timeout);
+      const still=()=>!ctrl.signal.aborted&&flow.epoch===epoch&&pending.get(key)?.flow===flow&&access(id,kind,flow.gen)==='ok';
+      const entry={flow,ctrl};pending.set(key,entry);
       entry.promise=(async()=>{
         try{
           if(!still())return false;
-          const r=await auth.read(id,kind,PATH[kind](id)+COMPAT,still);
+          const r=await until(auth.read(id,kind,{guard:still,signal:ctrl.signal}),ctrl.signal);
           if(r.status!=='ok'){
             // Refused by the token itself (scope missing from it, access lost): remembered for a while, not asked again.
             if((r.status==='denied'||r.status==='noAccess')&&still())write(flow,{status:r.status,data:null,expires:now()+RETRY});
@@ -144,9 +167,11 @@ const Industry=(()=>{
           write(flow,{status:'ok',data,expires:expiry(r.expires)});
           return true;
         }catch(error){
-          if(still())write(flow,{status:'error',data:null,expires:now()+RETRY});
+          // The deadline is an error of this read; an invalidation is not (the flow is simply gone).
+          const late=ctrl.signal.aborted&&ctrl.signal.reason?.name==='TimeoutError';
+          if(late?flow.epoch===epoch&&pending.get(key)?.flow===flow&&access(id,kind,flow.gen)==='ok':still())write(flow,{status:'error',data:null,expires:now()+RETRY});
           return false;
-        }finally{if(pending.get(key)===entry)pending.delete(key);}
+        }finally{clearTimeout(timer);if(pending.get(key)===entry)pending.delete(key);}
       })();
       return entry.promise;
     }
@@ -162,8 +187,10 @@ const Industry=(()=>{
       return Promise.all(started);
     }
     // Every identity or cache event: a new epoch discards the answers still in flight and drops what no longer passes access().
+    const abortAll=()=>{for(const entry of pending.values())try{entry.ctrl.abort(Error('Industry invalidated'));}catch(e){/* Already done. */}pending.clear();};
     function invalidate(){
-      epoch++;pending.clear();
+      signed=signature();
+      epoch++;abortAll();
       for(const [id,e] of [...cache]){
         const c=record(id);
         if(!c||c.gen!==e.gen){cache.delete(id);continue;}
@@ -172,8 +199,11 @@ const Industry=(()=>{
       try{auth?.prune?.();}catch(e){/* The memo is only an optimization. */}
       emit('reset');
     }
+    // Any change of the records in this tab (a renewal of a character that is not active may leave it Sin Acceso or
+    // with fewer scopes): invalidate once, and the screens hear it (reset).
+    function sync(){if(signature()!==signed)invalidate();}
     function clear(){
-      epoch++;pending.clear();cache.clear();typeNames.clear();nameFail.clear();
+      epoch++;abortAll();cache.clear();typeNames.clear();nameFail.clear();
       try{auth?.prune?.();}catch(e){/* Same. */}
       emit('reset');
     }
@@ -217,14 +247,15 @@ const Industry=(()=>{
     }
     const nameOf=id=>typeNames.get(id)??null;
     function onChange(fn){listeners.add(fn);return ()=>listeners.delete(fn);}
-    return Object.freeze({get,ensure,invalidate,clear,next,view,names:wantNames,nameOf,onChange,epoch:()=>epoch});
+    return Object.freeze({get,ensure,invalidate,sync,clear,next,view,names:wantNames,nameOf,onChange,epoch:()=>epoch});
   }
 
   // ----- Token capability for ANY character of the records, not only the active one. -----
   // session: () => {id,token,expires,gen,scopes} | null (the active session of the tab); renew: renews that session.
   // The token never leaves this closure. For another character a closed memo {token,expires,gen,refresh,scopes} is
   // renewed with accounts.refresh, which already serializes with the lock and the rotation between tabs.
-  function createAuth({accounts,now=()=>Date.now(),session=()=>null,renew=async()=>{},fetch}){
+  // changed: called after a renewal of another character wrote the records (access, scopes), so the cache looks again.
+  function createAuth({accounts,now=()=>Date.now(),session=()=>null,renew=async()=>{},fetch,changed=null}){
     const memo=new Map();
     const recordOf=id=>accounts.read().chars[id]||null;
     // The record as it is now against the generation this flow started with.
@@ -248,6 +279,9 @@ const Industry=(()=>{
       if(m&&m.gen!==gen){memo.delete(id);m=null;}
       if(!m||now()>=m.expires){
         const r=await accounts.refresh(id,m||{});
+        // REVISION-1-1 P1: the renewal may have left the record Sin Acceso or with fewer scopes in this very tab (no
+        // storage event comes for it): the screens are told now, not at the next get().
+        try{changed?.();}catch(e){console.warn('Industry change check failed',e);}
         if(['no-access','lost','invalid'].includes(r.status)){memo.delete(id);return {status:'noAccess'};}
         if(r.status==='current'&&m&&m.gen===r.gen){m.refresh=r.refresh;}
         else if(r.status==='ok')m={token:r.token,expires:r.expires,gen:r.gen,refresh:r.refresh,scopes:r.scopes};
@@ -261,20 +295,24 @@ const Industry=(()=>{
       if(after!=='ok'){if(after!=='denied')memo.delete(id);return {status:after};}
       return {status:'ok',token:m.token};
     }
-    async function read(id,kind,path,guard){
+    // REVISION-1-1 P1: the path is built here from a closed list of kinds; the caller gives an id and a kind, nothing else.
+    // guard and signal are the private control of the flow (Industry.create); the window capability never passes them.
+    async function read(id,kind,{guard=null,signal=null}={}){
+      if(!own(PATH,kind)||!Number.isSafeInteger(id)||id<=0)return {status:'denied'};
       const c=recordOf(id);
       if(!c)return {status:'stale'};
       if(c.refresh==null)return {status:'noAccess'};
       if(!c.scopes.includes(SCOPE[kind]))return {status:'denied'};
       const gen=c.gen,t=await tokenFor(id,kind,gen);
       if(t.status!=='ok')return t;
-      // Token in hand: the last look before the request leaves.
-      if(typeof guard==='function'&&!guard())return {status:'stale'};
-      const resp=await fetch(ESI_BASE+path,{headers:{Authorization:'Bearer '+t.token},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+      // Token in hand: a look before the request is queued, and the last one when the ESI limiter gives the turn.
+      const ready=()=>!signal?.aborted&&(typeof guard!=='function'||!!guard());
+      if(!ready())return {status:'stale'};
+      const resp=await fetch(ESI_BASE+PATH[kind](id)+COMPAT,{headers:{Authorization:'Bearer '+t.token},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',...(signal?{signal}:{})},ready);
       if(resp.status===403)return {status:'denied'};
       if(resp.status===401)memo.delete(id);
       if(!resp.ok)throw Error('Industry ESI HTTP '+resp.status);
-      const body=await resp.json(),header=resp.headers&&typeof resp.headers.get==='function'?Date.parse(resp.headers.get('Expires')):NaN;
+      const body=await until(resp.json(),signal),header=resp.headers&&typeof resp.headers.get==='function'?Date.parse(resp.headers.get('Expires')):NaN;
       return {status:'ok',body,expires:header};
     }
     // A memo of a record that vanished, lost access or changed generation does not survive an invalidation.
@@ -284,6 +322,6 @@ const Industry=(()=>{
     return Object.freeze({read,prune});
   }
 
-  return Object.freeze({SCOPE,KINDS,SKILL,SKILL_IDS,slots,levels,busy,free,implant,implantLabel,rowExtra,overLimit,create,createAuth});
+  return Object.freeze({SCOPE,KINDS,SKILL,SKILL_IDS,slots,levels,busy,free,implant,implantLabel,grantScopes,rowExtra,overLimit,create,createAuth});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Industry;

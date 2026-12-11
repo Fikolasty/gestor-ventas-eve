@@ -133,12 +133,17 @@ class IndustryTests(unittest.TestCase):
   self.assertEqual(p.locator(f'{other} .fp-ind-gauge').count(),0)
   self.assertEqual(self.count(B,'implants'),0);self.assertEqual(self.count(B,'jobs'),0)
   self.assertEqual(self.count(B,'skills'),1)
-  # The consent asks base + what is missing, for B only; the active character does not change.
-  p.locator(f'{other} [data-ind-grant]').first.click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  # REVISION-1-1 P1: each button asks the granted scopes + its own one only, for B only; the active character does not change.
+  p.locator(f'{other} [data-ind-grant][data-ind-kind="implants"]').click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
   scopes=set(parse_qs(urlparse(self.authorize[-1]).query)['scope'][0].split())
-  self.assertEqual(scopes,set(BASE+[IMPLANTS,JOBS]))
+  self.assertEqual(scopes,set(BASE+[IMPLANTS]),'Implantes asks Implantes only')
   self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"),B)
   self.assertEqual(p.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).active"),A)
+  self.seed([record(A,'ra',FULL),record(B,'rb',BASE)],route='#produccion/industria')
+  p=self.page;p.wait_for_function(f"()=>document.querySelector('{other} [data-ind-grant][data-ind-kind=\"jobs\"]')")
+  p.locator(f'{other} [data-ind-grant][data-ind-kind="jobs"]').click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  scopes=set(parse_qs(urlparse(self.authorize[-1]).query)['scope'][0].split())
+  self.assertEqual(scopes,set(BASE+[JOBS]),'Trabajos asks Trabajos only')
  def test_zero_free_slots(self):
   self.jobs[A]=[job(1) for _ in range(11)]
   self.seed([record(A,'ra',FULL)],route='#produccion/industria')
@@ -195,6 +200,39 @@ class IndustryTests(unittest.TestCase):
   self.assertEqual(self.plan_text(),text,'a character switch and the storage events never write the plan')
   # A is Industry 5 / Advanced 4 and B is 3 / 1: each linked row is timed with its own character.
   self.assertNotEqual(groups[0],groups[1])
+ def test_approved_planeacion_route_is_plan_and_loads_the_linked_row(self):
+  # REVISION-1-1 P1: the approved link #produccion/planeacion enters Planeación (and #produccion/plan still does).
+  text=plan({'name':NAMES[A],'implante':True})
+  self.seed([record(A,'ra',FULL)],plan_text=text,route='#produccion/planeacion')
+  p=self.page;p.wait_for_function("()=>ProductionUI.state.tab==='plan'")
+  self.assertEqual(p.evaluate("document.body.dataset.mmView"),'production')
+  self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
+  self.assertEqual(self.text('[data-char-row="0"] .fp-implant span'),'BX-804 −4%')
+  self.assertEqual(self.plan_text(),text)
+ def test_industry_after_planning_asks_the_names_of_jobs_already_cached(self):
+  # REVISION-1-1 P1: Planeación read the jobs; Industria (before Expires) reuses them and still asks their names.
+  self.seed([record(A,'ra',FULL)],plan_text=plan({'name':NAMES[A]}),route='#produccion/plan')
+  p=self.page;self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
+  jobs=self.count(A,'jobs')
+  self.tab('industry')
+  p.wait_for_function(f"()=>/Fuel Block/.test(document.querySelector('[data-ind-card=\"{A}\"] .fp-ind-jname')?.textContent||'')")
+  self.assertEqual(self.count(A,'jobs'),jobs,'the cached jobs were not asked again')
+ def test_pending_character_keeps_costs_and_steps_and_holds_only_the_time(self):
+  # REVISION-1-1 P1: with Implantes of one row pending, Resultado keeps its cost detail and Pasos its list; only the
+  # time, the hourly figures and the start of the batch wait.
+  self.hold.add((A,'implants'))
+  self.seed([record(A,'ra',FULL)],plan_text=plan({'name':NAMES[A],'implante':True}),route='#produccion/plan')
+  p=self.page;p.wait_for_function("()=>ProductionUI.calculate().pending==='chars'")
+  self.tab('result')
+  p.wait_for_function("()=>document.querySelectorAll('#fp-result .fp-paid-card').length>0")
+  self.assertEqual(self.text('#fp-result [data-result="time"] dd'),'—')
+  self.assertEqual(self.text('#fp-result [data-result="perHour"] dd'),'—')
+  self.assertTrue(p.locator('[data-jobs-head]').is_disabled(),'no batch starts without a confirmed time')
+  self.tab('steps')
+  p.wait_for_function("()=>document.querySelectorAll('#fp-steps .fp-steps-list li').length>0")
+  self.assertEqual(self.text('#fp-steps [data-check-sum="time"] strong'),'—')
+  self.release();self.wait_text('[data-char-row="0"] .fp-implant span','BX-804 −4%')
+  p.wait_for_function("()=>ProductionUI.calculate().pending==null")
  def test_result_route_asks_for_the_linked_rows_too_and_the_time_comes_back(self):
   # The time of Resultado depends on the linked characters as much as Planeación's: opening it directly loads them.
   self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/resultado')

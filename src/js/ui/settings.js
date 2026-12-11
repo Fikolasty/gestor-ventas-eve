@@ -2,6 +2,8 @@
 // Pestañas persistentes, conservando la comparativa minera existente.
 const appRoutes={ventas:'ventas',jita:'jita',mining:'mineria',skills:'habilidades',production:'produccion'};
 const productionRoutes={plan:'plan',materials:'materiales',result:'resultado',steps:'pasos',industry:'industria'};
+// REVISION-1-1 P1: the approved link #produccion/planeacion also enters Planeación (#produccion/plan stays its route).
+const productionRouteAliases={planeacion:'plan'};
 function syncAppRoute(replace=false){
   const view=document.body.dataset.mmView;
   if(!Object.hasOwn(appRoutes,view))return;
@@ -20,7 +22,7 @@ function applyAppRoute(hash){
     return;
   }
   if(view!=='production'&&section!==undefined)return;
-  const tab=view==='production'?Object.keys(productionRoutes).find(key=>productionRoutes[key]===(section||'plan')):null;
+  const tab=view==='production'?(Object.hasOwn(productionRouteAliases,section??'')?productionRouteAliases[section]:Object.keys(productionRoutes).find(key=>productionRoutes[key]===(section||'plan'))):null;
   if(view==='production'&&!tab)return;
   selectAppModule(view,false,tab);
 }

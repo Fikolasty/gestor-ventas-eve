@@ -59,6 +59,9 @@ const ProductionUI=(()=>{
  // A linked row still waiting for its character's data never gets a shorter time than the real one: ×1 and the time is a dash.
  const holdTime=r=>r&&r.valid&&!r.pending?{...r,pending:'chars',seconds:null,perJobSeconds:null,blocksPerHour:null,profitPerHour:null}:r;
  const pendingText=m=>m.pending==='chars'?t('indPending'):t('systemPending',{system:escape(systemName)});
+ // REVISION-1-1 P1: with a character pending only the time and what derives from it wait; quantities and costs stand.
+ const costReady=m=>!!m.valid&&(!m.pending||m.pending==='chars');
+ const timeReady=m=>!!m.valid&&!m.pending&&Number.isFinite(m.seconds);
  // REVISION-2-1: a v:1 plan cut to 11 jobs per character stays stored as it was until the user confirms the cut.
  let planCut=null;
  // FB-REP-01: the repeat ×N is stored with the plan and read on its own (none or invalid is 1).
@@ -336,8 +339,10 @@ const ProductionUI=(()=>{
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
-    // IND-04: a draft of an older version may carry the levels copied from the active character: that field is ignored.
-    // Industry and Advanced Industry of the profile are manual entries now; linked rows read their own character.
+    // IND-04: Industry and Advanced Industry of the profile are manual entries now; linked rows read their own character.
+    // REVISION-1-1 P1: a draft of the previous version carries in `state` the levels copied from the character active then
+    // and, in skillManual, the manual ones they replaced: the manual ones come back and the copied ones are dropped.
+    for(const key of ['industry','advanced']){const v=draft.skillManual?.[key];if(Number.isInteger(v)&&v>=0&&v<=5)state[key]=v;}
     queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
    }
   }
@@ -514,7 +519,7 @@ const ProductionUI=(()=>{
  // With Jita as the production system there is only one place: selling "in the system" is selling in Jita.
  const resultInJita=()=>systemState==='ok'&&state.systemId===30000142;
  function resultModel(m){
-  const valid=!!m.valid&&!m.pending;
+  const valid=costReady(m);
   const where=resultInJita()?'jita':result.where,price=resultInJita()&&result.price==='system'?'jita':result.price;
   const quote=quoteMap()[state.fuel];
   // No public structure market without new scopes: the system price stays pending until "My price" is typed.
@@ -583,7 +588,7 @@ const ProductionUI=(()=>{
    <section class="panel fp-earn" aria-labelledby="fp-earn-label"><p class="fp-earn-k" id="fp-earn-label">${t('resultEarned')}</p>
     <strong class="fp-earn-v" data-result="profit">${fig(e.profit,{blue:true,unit:true})}</strong>
     <dl class="fp-earn-row"><div data-result="investment"><dt>${t('resultInvestment')}</dt><dd>${fig(e.spent)}</dd></div><div data-result="revenue"><dt>${t('resultSellFor')}</dt><dd>${fig(e.revenue)}</dd></div>
-     <div data-result="time"><dt>${t('resultTotalTime')}</dt><dd>${r.valid?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div><div data-result="perHour"><dt>${t('resultPerHour')}</dt><dd>${fig(e.perHour,{blue:true})}</dd></div></dl>
+     <div data-result="time"><dt>${t('resultTotalTime')}</dt><dd>${timeReady(m)?quantity(formatDuration(m.seconds),formatDuration(m.seconds)):'—'}</dd></div><div data-result="perHour"><dt>${t('resultPerHour')}</dt><dd>${fig(e.perHour,{blue:true})}</dd></div></dl>
     ${jobsPanel()}${roiBars(e)}</section>
    <section class="panel fp-verdict" aria-labelledby="fp-verdict-heading"><h3 class="fp-panel-title" id="fp-verdict-heading">${t('resultWorthHeading')}</h3>
     <p class="fp-summary-sub">${t('resultWorthSub')}</p>
@@ -638,7 +643,7 @@ const ProductionUI=(()=>{
  function checkModel(m){
   if(checkFuel!==state.fuel)syncCheck();
   const est=calculateManufacturing(),fuel=fuels.find(f=>f.id===state.fuel),r=resultModel(m);
-  const valid=!!est.valid&&!est.pending&&!!m.valid&&!m.pending;
+  const valid=costReady(est)&&costReady(m);
   const unit=id=>fuel.materials.find(x=>x.id===id);
   // Partial ESI inventory: a shortage of a material whose stock is unresolved is not known yet (qty null), as in Materials.
   const row=id=>{const found=est.rows.find(x=>x.id===id),unsure=valid&&found?.missing>0&&stockUncertain(id);
@@ -660,7 +665,7 @@ const ProductionUI=(()=>{
   // PASOS-FALTA-01: covered steps are derived from Materials' own «missing» (never stored). Without a valid plan
   // every row reads 0, so nothing is derived then.
   const derived=valid?checklistDerived({steps,chosen:rec.chosen,done:check.done}):[];
-  return {valid,fuel,r,steps,rec,base,bpPrice,mine,pct,rate,helium,derived,progress:checklistProgress(check,derived),seconds:m.seconds,
+  return {valid,fuel,r,steps,rec,base,bpPrice,mine,pct,rate,helium,derived,progress:checklistProgress(check,derived),seconds:timeReady(m)?m.seconds:null,
    verified:r.cards.filter(c=>c.verified).length,checked:r.cards.length};
  }
  const priceKey=(step,key)=>`${step}:${key}`;
@@ -747,7 +752,7 @@ const ProductionUI=(()=>{
   if(id==='haul'){const h=haulFigures(c);return h.courier>0||h.volume>0?t('stepsHaulDesc',{m3:num(h.volume,0),system:place,amount:fullIsk(h.courier)}):t('stepsHaulNone',{system:place});}
   if(id==='stock')return t('stepsStockDesc',{n:c.verified,total:c.checked});
   if(id==='jobs'){const g=groups();return t('stepsJobsDesc',{split:state.chars.map((c,i)=>t('stepsJobsItem',{name:escape(charName(c,i)),jobs:num(g[i].jobs),runs:num(g[i].runs)})).join(' · ')});}
-  if(id==='sell'){const where=c.r.where==='jita'?'Jita':place;return t('stepsSellDesc',{duration:c.valid?formatDuration(c.seconds):'—',place:where,price:c.r.price==='mine'?t('resultMyPrice'):c.r.price==='system'?place:'Jita'});}
+  if(id==='sell'){const where=c.r.where==='jita'?'Jita':place;return t('stepsSellDesc',{duration:c.seconds!=null?formatDuration(c.seconds):'—',place:where,price:c.r.price==='mine'?t('resultMyPrice'):c.r.price==='system'?place:'Jita'});}
   return t(CHECK_STEP_KEYS[id][1]);
  }
  function renderStep(c,id,index){
@@ -793,7 +798,7 @@ const ProductionUI=(()=>{
    <div class="fp-steps-progress"><span class="fp-steps-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${count}" aria-label="${t('stepsProgress',{k,n})}"><span style="width:${(count/n*100).toFixed(2)}%"></span></span><span>${t(next?'stepsProgress':'stepsAllDone',{k,n})}</span></div>
    <section class="fp-steps-sum" aria-labelledby="fp-steps-sum"><p class="fp-k" id="fp-steps-sum">${t('stepsSumHeading')}</p>
     <dl class="fp-steps-sum-row"><div data-check-sum="cost"><dt>${t('stepsSumCost')}</dt><dd>${fig(rec.cost)}</dd><dd class="fp-note">${t('stepsSumCostNote')}</dd></div>
-     <div data-check-sum="time"><dt>${t('stepsSumTime')}</dt><dd><strong class="fp-steps-fig fp-blue">${c.valid?formatDuration(m.seconds):'—'}</strong></dd><dd class="fp-note">${t('stepsSumTimeNote')}</dd></div>
+     <div data-check-sum="time"><dt>${t('stepsSumTime')}</dt><dd><strong class="fp-steps-fig fp-blue">${c.seconds!=null?formatDuration(c.seconds):'—'}</strong></dd><dd class="fp-note">${t('stepsSumTimeNote')}</dd></div>
      <div data-check-sum="profit"><dt>${t('stepsSumProfit')}</dt><dd>${fig(rec.profit,neg?' fp-neg':' fp-blue')}</dd><dd class="fp-note">${t('stepsSumProfitNote')}</dd></div></dl>
     <div class="fp-steps-banner" data-tone="${banner[0]}" role="status">${banner[1]}</div></section>
    <p class="fp-note fp-steps-foot">${t('stepsFoot',{rate:num(courierM3())})}</p>
@@ -943,11 +948,12 @@ const ProductionUI=(()=>{
  });
  syncJobs();
  // ---------- Industria tab (IND-01/03/05): one card per record of Accounts, read only. ----------
- const grantButton=id=>`<button type="button" class="ghost small fp-ind-btn" data-ind-grant="${id}">${t('indGrant')}</button>`;
+ // REVISION-1-1 P1: each «Dar Permiso» carries the read it is for (kind); the card of a record Sin Acceso has none.
+ const grantButton=(id,kind='')=>`<button type="button" class="ghost small fp-ind-btn" data-ind-grant="${id}" data-ind-kind="${kind}">${t('indGrant')}</button>`;
  const retryButton=id=>`<button type="button" class="ghost small fp-ind-btn" data-ind-retry="${id}">${t('indRetry')}</button>`;
  // What a card shows for a read that is not ok: «Dar Permiso» (no scope), «Sin Datos» + «Reintentar» (error) or a dash (pending).
- function indMissing(id,statuses){
-  if(statuses.includes('denied'))return grantButton(id);
+ function indMissing(id,kind,statuses){
+  if(statuses.includes('denied'))return grantButton(id,kind);
   if(statuses.includes('error'))return `<span class="fp-ind-nodata">${t('indNoData')}</span>${retryButton(id)}`;
   return '<span class="fp-ind-busy" aria-busy="true">—</span>';
  }
@@ -966,9 +972,9 @@ const ProductionUI=(()=>{
    const m=v.slots.manufacturing,r=v.slots.research,text=t('indSlotsFree',{free:num(m.free),max:num(m.max)});
    slots=`<div class="fp-ind-gauge" role="img" aria-label="${escape(text)}"><span class="fp-ind-fill" style="width:calc(${m.free}/${m.max}*100%)"></span><span class="fp-ind-gtext">${escape(text)}</span></div>`+
     `<p class="fp-ind-research">${escape(t('indResearch',{free:num(r.free),max:num(r.max)}))}</p>`;
-  }else slots=v.skills.status!=='ok'?indMissing(v.id,[v.skills.status]):'<span class="fp-ind-busy" aria-busy="true">—</span>'; // jobs say their own state below
-  const implant=v.implants.status==='ok'?`<span class="fp-ind-implant">${escape(v.implant?Industry.implantLabel(v.implant):t('indNoImplant'))}</span>`:indMissing(v.id,[v.implants.status]);
-  const list=v.jobs.status==='ok'?(v.list.length?`<ul class="fp-ind-jobs">${[...v.list].sort((a,b)=>a.end-b.end).map(j=>indJobRow(j,now)).join('')}</ul>`:`<p class="fp-ind-none">${t('indNoJobs')}</p>`):indMissing(v.id,[v.jobs.status]);
+  }else slots=v.skills.status!=='ok'?indMissing(v.id,'skills',[v.skills.status]):'<span class="fp-ind-busy" aria-busy="true">—</span>'; // jobs say their own state below
+  const implant=v.implants.status==='ok'?`<span class="fp-ind-implant">${escape(v.implant?Industry.implantLabel(v.implant):t('indNoImplant'))}</span>`:indMissing(v.id,'implants',[v.implants.status]);
+  const list=v.jobs.status==='ok'?(v.list.length?`<ul class="fp-ind-jobs">${[...v.list].sort((a,b)=>a.end-b.end).map(j=>indJobRow(j,now)).join('')}</ul>`:`<p class="fp-ind-none">${t('indNoJobs')}</p>`):indMissing(v.id,'jobs',[v.jobs.status]);
   return `<article class="fp-ind-card" data-ind-card="${v.id}" aria-busy="${loading}">${head}<div class="fp-ind-body"><div class="fp-ind-slots">${slots}</div><div class="fp-ind-row">${implant}</div>${list}</div></article>`;
  }
  function renderIndustry(){
@@ -989,7 +995,7 @@ const ProductionUI=(()=>{
   const charFocus=active?.matches('[data-char-name],[data-char-same],[data-char-implant],[data-char-fold],[data-char-add]')?['data-char-name','data-char-same','data-char-implant','data-char-fold','data-char-add'].map(a=>active.hasAttribute(a)?`[${a}${a==='data-char-add'?'':`="${active.getAttribute(a)}"`}]`:null).find(Boolean):null;
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
   // IND-05: the Industry actions and the tabs get the focus back by action and id (the same card, the same character).
-  const keep=!active?null:active.hasAttribute('data-ind-grant')?`[data-ind-grant="${active.dataset.indGrant}"]`:active.hasAttribute('data-ind-retry')?`[data-ind-retry="${active.dataset.indRetry}"]`:
+  const keep=!active?null:active.hasAttribute('data-ind-grant')?`[data-ind-grant="${active.dataset.indGrant}"][data-ind-kind="${active.dataset.indKind??''}"]`:active.hasAttribute('data-ind-retry')?`[data-ind-retry="${active.dataset.indRetry}"]`:
    active.hasAttribute('data-ind-add')?'[data-ind-add]':active.matches('.fp-tabs [data-tab]')?`.fp-tabs [data-tab="${active.dataset.tab}"]`:null;
   const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-char-field],[data-char-rename],[data-result-mine],[data-check-input],[data-plan-repeat]')?active:null;
   const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,charField:active.dataset.charField,char:active.dataset.char,rename:active.dataset.charRename,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),repeat:active.hasAttribute('data-plan-repeat'),checkInput:active.dataset.checkInput,value:active.value}:null;
@@ -1519,6 +1525,8 @@ root.addEventListener('toggle',e=>{if(e.target.id==='fp-industry-profile'&&e.tar
   const ids=industryIds();
   if(ids.length)api.ensure(ids,options);
   scheduleIndustry(ids);
+  // REVISION-1-1 P1: jobs already cached (read in Planeación) raise no load event: their names are asked on entering too.
+  wantIndustryNames();
  }
  // Product names of the jobs on screen: catalog data, asked once.
  function wantIndustryNames(){
@@ -1537,7 +1545,7 @@ root.addEventListener('toggle',e=>{if(e.target.id==='fp-industry-profile'&&e.tar
  });
  root.addEventListener('click',e=>{
   let el;
-  if((el=e.target.closest('[data-ind-grant]'))){industryApi()?.authorize(Number(el.dataset.indGrant));return;}
+  if((el=e.target.closest('[data-ind-grant]'))){industryApi()?.authorize(Number(el.dataset.indGrant),el.dataset.indKind||undefined);return;}
   if((el=e.target.closest('[data-ind-retry]'))){
    const id=Number(el.dataset.indRetry),view=industryApi()?.view(id);
    if(view)industryApi().ensure([id],{force:true,kinds:Industry.KINDS.filter(k=>view[k].status==='error')});

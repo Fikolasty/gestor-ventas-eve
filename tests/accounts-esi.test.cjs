@@ -633,7 +633,8 @@ test('14 · REVISION-3-1 P1: other tabs are told when an import or Borrar Todo w
 test('IND: Industry reads any record through Accounts.refresh and is wired to every identity and cache event',()=>{
  const sso=read('src/js/auth/eve-sso.js'),industry=read('src/js/services/industry.js');
  // The token capability: frozen, restricted, and the renewal goes through the one serialized refresh of Accounts.
- assert.match(sso,/window\.mmIndustryAuth=Object\.freeze\(\{read:industryAuth\.read,authorize:industryAuthorize\}\)/);
+ // REVISION-1-1 P1: read(id, kind) only; the guard of the flow stays private.
+ assert.match(sso,/window\.mmIndustryAuth=Object\.freeze\(\{read:\(id,kind\)=>industryAuth\.read\(id,kind\),authorize:industryAuthorize\}\)/);
  assert.match(industry,/accounts\.refresh\(id,m\|\|\{\}\)/);
  assert.doesNotMatch(industry,/window\./,'the data module exposes nothing');
  // Identity change, other tab, permission switch, Olvidar and «Borrar Caché» all reach the epoch.
@@ -642,5 +643,9 @@ test('IND: Industry reads any record through Accounts.refresh and is wired to ev
  assert.match(sso,/esiClearCache\(\);industry\.clear\(\)/);
  // The active character is never what a read is for: no mmProductionSkills copy of the active levels survives.
  assert.doesNotMatch(sso,/mmProductionSkills/);
- assert.doesNotMatch(read('src/js/ui/production.js'),/mmProductionSkills|skillManual|pilotSkills/);
+ // REVISION-1-1 P1: the only skillManual left is the legacy map of an old consent draft, read once to bring the manual levels back.
+ const ui=read('src/js/ui/production.js');
+ assert.doesNotMatch(ui,/mmProductionSkills|pilotSkills|draftSkills/);
+ assert.doesNotMatch(ui,/let skillManual|,skillManual\}/,'no skillManual state, never written into a draft');
+ assert.match(ui,/const v=draft\.skillManual\?\.\[key\]/);
 });
