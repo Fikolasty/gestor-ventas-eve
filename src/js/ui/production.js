@@ -263,6 +263,14 @@ const ProductionUI=(()=>{
   try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char}));}catch(e){}
   auth?.authorize(char);
  }
+ // REVISION-2-2 P1: «Dar Permiso» of Industria leaves the page for the consent too: the same draft keeps the manual entries
+ // (fuel, levels, installation cost) and the tab it left from; only the Inventario draft resumes an import.
+ function authorizeIndustry(id,kind){
+  const api=industryApi();
+  if(!api?.chars().some(c=>c.id===id))return;
+  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,flow:'industry',tab:state.tab}));}catch(e){}
+  api.authorize(id,kind);
+ }
  inventoryRoot.addEventListener('click',e=>{
   if(e.target.closest('[data-import-structures]'))authorizeInventory();
  });
@@ -341,13 +349,19 @@ const ProductionUI=(()=>{
     // A draft of the previous version carries the global runs/ME/TE a v:1 plan migrates with.
     try{const raw=localStorage.getItem(PRODUCTION_PLAN_KEY);setChars(raw==null?productionDefaultPlan(draft.state):readProductionPlan(raw,draft.state));}catch(e){}
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
-    inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
-    state.tab='materials';resumeImport=true;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
-    // IND-04: Industry and Advanced Industry of the profile are manual entries now; linked rows read their own character.
-    // REVISION-1-1 P1: a draft of the previous version carries in `state` the levels copied from the character active then
-    // and, in skillManual, the manual ones they replaced: the manual ones come back and the copied ones are dropped.
-    for(const key of ['industry','advanced']){const v=draft.skillManual?.[key];if(Number.isInteger(v)&&v>=0&&v<=5)state[key]=v;}
-    queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
+    if(draft.flow==='industry'){
+     // REVISION-2-2 P1: back from an Industria consent on the tab it left from, with no import to resume.
+     state.tab=PRODUCTION_TABS.includes(draft.tab)?draft.tab:'industry';
+     queueMicrotask(()=>selectAppModule('production'));
+    }else{
+     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
+     state.tab='materials';resumeImport=true;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
+     // IND-04: Industry and Advanced Industry of the profile are manual entries now; linked rows read their own character.
+     // REVISION-1-1 P1: a draft of the previous version carries in `state` the levels copied from the character active then
+     // and, in skillManual, the manual ones they replaced: the manual ones come back and the copied ones are dropped.
+     for(const key of ['industry','advanced']){const v=draft.skillManual?.[key];if(Number.isInteger(v)&&v>=0&&v<=5)state[key]=v;}
+     queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
+    }
    }
   }
  }catch(e){}
@@ -1553,7 +1567,7 @@ root.addEventListener('toggle',e=>{if(e.target.id==='fp-industry-profile'&&e.tar
  });
  root.addEventListener('click',e=>{
   let el;
-  if((el=e.target.closest('[data-ind-grant]'))){industryApi()?.authorize(Number(el.dataset.indGrant),el.dataset.indKind||undefined);return;}
+  if((el=e.target.closest('[data-ind-grant]'))){authorizeIndustry(Number(el.dataset.indGrant),el.dataset.indKind||undefined);return;}
   if((el=e.target.closest('[data-ind-retry]'))){
    const id=Number(el.dataset.indRetry),view=industryApi()?.view(id);
    if(view)industryApi().ensure([id],{force:true,kinds:Industry.KINDS.filter(k=>view[k].status==='error')});

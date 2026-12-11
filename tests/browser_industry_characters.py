@@ -46,7 +46,7 @@ class IndustryTests(unittest.TestCase):
   self.errors=[];self.requests=[];self.authorize=[]
   self.refreshes={'ra':(A,FULL),'rb':(B,FULL)}
   self.jobs={A:[job(1) for _ in range(9)]+[job(4,hours=2)],B:[]}
-  self.failing=set();self.held=[];self.hold=set();self.expires=None
+  self.failing=set();self.held=[];self.hold=set();self.expires=None;self.code=None;self.jwk=None
   self.context.route('**/*',self.route)
   self.page=self.context.new_page()
   self.page.on('pageerror',lambda e:self.errors.append(str(e)))
@@ -61,8 +61,12 @@ class IndustryTests(unittest.TestCase):
   if 'login.eveonline.com/v2/oauth/authorize' in u:self.authorize.append(u);r.fulfill(status=204);return
   if 'oauth/token' in u:
    form=parse_qs(r.request.post_data or '');refresh=form.get('refresh_token',[''])[0]
+   if form.get('grant_type')==['authorization_code']:
+    token,nxt=self.code;r.fulfill(json={'access_token':token,'expires_in':1200,'refresh_token':nxt});return
    if refresh not in self.refreshes:r.fulfill(status=400,json={'error':'invalid_grant'});return
    character,scopes=self.refreshes[refresh];r.fulfill(json={'access_token':unsigned(character,scopes),'expires_in':1200});return
+  if '.well-known/oauth-authorization-server' in u:r.fulfill(json={'jwks_uri':'https://login.eveonline.com/test/jwks'});return
+  if '/test/jwks' in u:r.fulfill(json={'keys':[self.jwk]});return
   if 'images.evetech.net' in u:r.fulfill(status=404);return
   if 'esi.evetech.net' not in u:r.abort();return
   m=re.search(r'/characters/(\d+)/(skills|implants|industry/jobs|standings)/',u)
@@ -108,6 +112,20 @@ class IndustryTests(unittest.TestCase):
  def box(self,selector,index=0):
   return self.page.evaluate("([s,i])=>{const r=document.querySelectorAll(s)[i].getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}",[selector,index])
  def plan_text(self):return self.page.evaluate(f"localStorage.getItem('{PLAN}')")
+ def callback(self,character,scopes,refresh):
+  """Back from the consent: an RSA-signed JWT made with an ephemeral key in the page (as in browser_accounts_esi)."""
+  p=self.page;state=p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).state")
+  out=p.evaluate("""async ([payload])=>{
+   const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+   const enc=o=>btoa(JSON.stringify(o)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+   const body=enc({alg:'RS256',kid:'test'})+'.'+enc(payload);
+   const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(body));
+   const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='test';
+   return {jwk,token:body+'.'+btoa(String.fromCharCode(...new Uint8Array(sig))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')};
+  }""",[{'iss':'https://login.eveonline.com','aud':[CLIENT,'EVE Online'],'exp':int(time.time())+1200,'scp':scopes,
+         'sub':f'CHARACTER:EVE:{character}','name':NAMES[character]}])
+  self.jwk=out['jwk'];self.code=(out['token'],refresh);self.refreshes[refresh]=(character,scopes)
+  p.goto('https://mm.test/index.html?code=synthetic&state='+state,wait_until='domcontentloaded')
 
  # ---------- IND-01 / IND-03 / IND-05: cards ----------
  def test_cards_with_permission_without_it_and_without_slots(self):
@@ -354,6 +372,28 @@ class IndustryTests(unittest.TestCase):
   self.assertEqual(set(parse_qs(urlparse(self.authorize[-1]).query)['scope'][0].split()),set(BASE+[IMPLANTS]+[JOBS]),'B gets back Trabajos')
   self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"),B)
   other.close()
+ def test_dar_permiso_from_planeacion_keeps_the_manual_entries_and_the_tab_on_return(self):
+  # REVISION-2-2 P1: «Dar Permiso» leaves the page for the consent. On return Planeación keeps the entries that live in memory
+  # (fuel, manual levels, installation cost) and its own tab; only the Inventario consent resumes an import.
+  self.refreshes['rb']=(B,BASE)
+  self.seed([record(A,'ra',FULL),record(B,'rb',BASE)],plan_text=self.linked_plan(),route='#produccion/plan')
+  p=self.page;grant=f'[data-char-row="1"] .fp-char-head [data-ind-grant="{B}"][data-ind-kind="jobs"]'
+  p.wait_for_selector(grant);self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
+  entries="(s=>[s.fuel,s.industry,s.advanced,s.install])(ProductionUI.state)"
+  p.evaluate("()=>{const s=ProductionUI.state;s.fuel=4051;s.industry=3;s.advanced=2;s.install=12345678;ProductionUI.render()}")
+  self.assertEqual(p.evaluate(entries),[4051,3,2,12345678])
+  p.locator(grant).click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
+  self.assertEqual(p.evaluate("JSON.parse(sessionStorage.getItem('mm.eve.pkce')).intent.char"),B)
+  self.callback(B,BASE+[JOBS],'rb2')
+  p.wait_for_function("()=>document.body.dataset.mmView==='production'&&ProductionUI.state.tab==='plan'")
+  self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
+  self.assertEqual(p.evaluate(entries),[4051,3,2,12345678],'the manual entries survive the consent')
+  self.assertEqual(p.evaluate("ProductionUI.state.tab"),'plan','back on the tab it left from')
+  self.assertIsNone(p.evaluate("sessionStorage.getItem('mm.production.authDraft')"),'the draft is used once')
+  p.wait_for_timeout(500)
+  self.assertEqual(p.evaluate("[ProductionUI.state.tab,location.hash]"),['plan','#produccion/plan'],
+   'no inventory import resumes after an Industria consent (that one opens Materiales)')
+  self.assertEqual(p.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).active"),A,'the active character does not change')
  def test_active_character_reauthorized_in_another_tab_reloads_without_navigating(self):
   # REVISION-2-1 P1: another tab gives the active character a new consent (new gen). The rows come back by themselves once
   # this tab has installed the session of the new generation: no navigation, no reload.
