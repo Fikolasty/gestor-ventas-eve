@@ -131,6 +131,7 @@ function planScope(stored){
     SDE_ICE:ICE,SDE_SYSTEMS:CAT,
     localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v))},
     setTimeout,clearTimeout,
+    window:{addEventListener(){}}, // cuenta-base-esi: freeze/thaw listeners of the persistence segment
   };
   vm.runInNewContext(read('src','js','domain','ice-mining.js'),ctx);
   const api=vm.runInNewContext(prelude.replace(/^  const (COLS|SHIPS)=.*$/mg,'')+

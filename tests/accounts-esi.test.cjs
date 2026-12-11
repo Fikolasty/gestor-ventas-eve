@@ -16,8 +16,13 @@ const OmegaPersistence=require('../src/js/domain/omega-persistence.js');
 // REVISION-1-2 P1: the Mining plan is validated with Mining's own reader (src/mining.js), run here on its defaults.
 const miningSource=read('src/mining.js');
 const miningPart=(a,b)=>{const i=miningSource.indexOf(a),j=miningSource.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a+' -> '+b);return miningSource.slice(i,j);};
-const miningReader=()=>vm.runInNewContext(read('src/mining_data.js')+'\n'+miningPart('  const COLS=MINE.cols','  let saveTimer=0')+
- miningPart('  function readMiningPlan(','  function restoreMiningPlan(')+'\n({miningPlanExact})');
+// mineria-sistema-hielo: the reader also needs ice-mining.js and the SDE catalogs that build.py injects.
+const sdeJson=name=>JSON.parse(read('src/data/sde/'+name+'.json'));
+const SDE_CONTEXT={SDE_ICE:{ices:sdeJson('ice_yields').ices,names:Object.fromEntries(Object.entries(sdeJson('types').types).map(([id,t])=>[id,{es:t.es,en:t.en}]))},
+ SDE_SYSTEMS:{r:sdeJson('systems').regions,s:sdeJson('systems').systems}};
+const miningReader=()=>vm.runInNewContext(read('src/js/domain/ice-mining.js')+'\n'+read('src/mining_data.js')+'\n'+
+ miningPart('  const COLS=MINE.cols','  let saveTimer=0')+
+ miningPart('  function readMiningPlan(','  function restoreMiningPlan(')+'\n({miningPlanExact})',{...SDE_CONTEXT});
 // A missing reader is not swallowed: every Mining case of test 3 and the round trip of test 4 then fail.
 try{readers.miningPlanExact=miningReader().miningPlanExact;}catch(e){readers.miningPlanExact=()=>{throw e;};}
 
@@ -88,7 +93,8 @@ const APP={
  'mm.production.jobs.v1':JSON.stringify({v:1,id:'batch-1',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:2,slots:2,perJob:3600,startedAt:1,marks:{0:'done'}}),
  'marketMoves.miningPlan.v1':JSON.stringify({version:1,values:{mat:'ice',lv:3,imp:0,boost:'',met:'isk',tier:'T2',shipClass:'exhumer',
   costShip:'Hulk',att:'remap',patt:'base',acc:3,hrs:2.5,daysAfter:12,barge:'Covetor',ptier:'T1',plexManual:null,esPlex:0,omegaPlex:500,
-  cmp:false,base:'sell',boost2:'',pimp:'1',dmat:'moon',freeSP:0,iceLoc:'jita',unloadSec:65,item:{moon:'Monazite',ice:'Krystallos',gas:'Golden Cytoserocin'}}}),
+  cmp:false,base:'sell',boost2:'',pimp:'1',dmat:'moon',freeSP:0,iceLoc:'jita',unloadSec:65,item:{moon:'Monazite',ice:'Krystallos',gas:'Golden Cytoserocin'},
+  miningSystem:'UALX-3',iceType:17978,iceMiners:3,iceAmount:101,iceUnit:'u',iceShip:'Hulk'}}),
  'gestorVentas.ajustes.v1':JSON.stringify({v:1,f:{skAcc:'4',cTax:'4.2',shipOn:true,refImp:'0.02'},ui:{light:false}}),
  'mm.nullMarket.v1':'HY-RWO',
  'marketmoves.skillbooks.v1':JSON.stringify({skAcc:true,skBR:false})
@@ -186,7 +192,12 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
    'mining null number':{version:1,values:{acc:null}},
    // REVISION-2-1 P1: combinations Mining changes on restore (the interface never saves them).
    'mining implant under level III':{version:1,values:{lv:3,imp:5}},
-   'mining barge with an exhumer class':{version:1,values:{shipClass:'exhumer',costShip:'Covetor'}}}).map(([name,plan])=>
+   'mining barge with an exhumer class':{version:1,values:{shipClass:'exhumer',costShip:'Covetor'}},
+   // Integration with mineria-sistema-hielo: its fields go through the same reader.
+   'mining unknown system':{version:1,values:{miningSystem:'Nowhere'}},'mining system by id':{version:1,values:{miningSystem:'30000142'}},
+   'mining ice type':{version:1,values:{iceType:34}},'mining ice miners':{version:1,values:{iceMiners:0}},
+   'mining ice unit':{version:1,values:{iceUnit:'kg'}},'mining ice amount':{version:1,values:{iceAmount:1.5,iceUnit:'u'}},
+   'mining ice ship':{version:1,values:{iceShip:'Raven'}}}).map(([name,plan])=>
    [name,JSON.stringify({...good,plans:{'marketMoves.miningPlan.v1':JSON.stringify(plan)}})])),
   'omega candidate key':JSON.stringify({...good,plans:{'marketMoves.omegaLibrary.v1':JSON.stringify({version:1})}}),
   // REVISION-1-1 P1: a known version whose inner fields the reader would drop or replace with defaults.
