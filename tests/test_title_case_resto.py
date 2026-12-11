@@ -70,7 +70,7 @@ class TitleCaseRestoApp(unittest.TestCase):
         self.assertEqual(ui["settings.general.home"]["es"], "Mercado Principal")
 
     def test_catalog_keeps_its_shape_and_format(self):
-        self.assertEqual(len(self.ui), 1710)  # 1694 de cuenta-base-esi + 16 claves lunar.* de mineria-sistema-hielo
+        self.assertEqual(len(self.ui), 1736)  # 1694 de cuenta-base-esi + 16 claves lunar.* de mineria-sistema-hielo + 26 claves production.ind* de industria-personajes
         lines = self.raw.replace("\r\n", "\n").split("\n")
         shape = re.compile(r'^(\{|\}|  "[^"]+": \{|    "(es|en)": ".*"(,)?|  \},?|  "[^"]+": \{"es": ?".*", ?"en": ?".*"\},?)$')
         for number, line in enumerate(lines, 1):
@@ -102,7 +102,7 @@ class TitleCaseRestoApp(unittest.TestCase):
 
     def test_production_is_untouched_by_this_pass(self):
         # Las claves de Producción y Omega conservan su forma original (se editan solo valores ajenos).
-        self.assertEqual(sum(1 for k in self.ui if k.startswith("production.")), 439)
+        self.assertEqual(sum(1 for k in self.ui if k.startswith("production.")), 465)  # 439 + 26 claves ind* de industria-personajes
         self.assertEqual(sum(1 for k in self.ui if k.startswith("omega.")), 263)
 
 
