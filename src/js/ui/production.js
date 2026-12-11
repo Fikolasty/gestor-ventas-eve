@@ -256,11 +256,16 @@ const ProductionUI=(()=>{
   finally{if(current()){importBusy=false;render();}}
  }
  const inventoryRoot=document.getElementById('production');
+ // The one draft kept across a consent redirect: the manual entries in `state`, never the fetched data. REVISION-2-2 P1:
+ // Inventario and Industria save it here; `extra` says which flow it is.
+ function saveAuthDraft(extra){
+  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,...extra}));}catch(e){}
+ }
  function authorizeInventory(){
   // Save the request, not the fetched assets, across the consent redirect. REVISION-3-2 P0: the character is fixed
   // once (also an active record «Sin Acceso») and the same one names the draft and the consent.
   const auth=importAuth(),char=auth?.target?.()??null;
-  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char}));}catch(e){}
+  saveAuthDraft({system:stockSystem(),char});
   auth?.authorize(char);
  }
  // REVISION-2-2 P1: «Dar Permiso» of Industria leaves the page for the consent too: the same draft keeps the manual entries
@@ -268,7 +273,7 @@ const ProductionUI=(()=>{
  function authorizeIndustry(id,kind){
   const api=industryApi();
   if(!api?.chars().some(c=>c.id===id))return;
-  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,flow:'industry',tab:state.tab}));}catch(e){}
+  saveAuthDraft({flow:'industry',tab:state.tab});
   api.authorize(id,kind);
  }
  inventoryRoot.addEventListener('click',e=>{
