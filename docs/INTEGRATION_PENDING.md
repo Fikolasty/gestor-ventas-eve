@@ -385,3 +385,8 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/mining.css:650`: El campo de sistema declara 36 px, pero la regla de sesión de mayor especificidad fija el alto en 32 px. Su rejilla también coloca la entrada 4 px por debajo del selector de Material, como se ve en las capturas de escritorio de ambos temas.
 - [P2] ronda 2 `src/mining.js:106`: Si un guardado v1 trae iceUnit igual a «u» y un iceAmount ausente, nulo o de tipo texto, la restauración conserva el número predeterminado 100 000 y lo interpreta como unidades. Reproduje que los tres casos terminan en 100 000 000 m³, mil veces el volumen predeterminado.
 - [P2] ronda 2 `docs/INTEGRATION_PENDING.md:386`: El defecto de restauración de la unidad de hielo sigue listado como pendiente aunque `383b395` lo corrigió. Falta registrar su resolución y la prueba de regresión en `docs/OQS/QUALITY_LEDGER.md`.
+
+## Cadena de agentes · industria-personajes
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/styles/95-production.css:681`: Las filas de trabajos reservan y muestran iconos de 24 px frente a los 32 px aprobados. En las capturas con imágenes fallidas tampoco se ve el respaldo neutro de los iconos de trabajo.
