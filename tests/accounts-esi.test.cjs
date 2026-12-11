@@ -197,7 +197,10 @@ test('3 · invalid backups are rejected and storage stays byte-identical',async(
    'mining unknown system':{version:1,values:{miningSystem:'Nowhere'}},'mining system by id':{version:1,values:{miningSystem:'30000142'}},
    'mining ice type':{version:1,values:{iceType:34}},'mining ice miners':{version:1,values:{iceMiners:0}},
    'mining ice unit':{version:1,values:{iceUnit:'kg'}},'mining ice amount':{version:1,values:{iceAmount:1.5,iceUnit:'u'}},
-   'mining ice ship':{version:1,values:{iceShip:'Raven'}}}).map(([name,plan])=>
+   'mining ice ship':{version:1,values:{iceShip:'Raven'}},
+   // REVISION-5-1 P1: units declared without their own valid amount; the reader would load the default as units.
+   'mining ice units without an amount':{version:1,values:{iceUnit:'u'}},
+   'mining ice units with an amount of the wrong type':{version:1,values:{iceUnit:'u',iceAmount:'101'}}}).map(([name,plan])=>
    [name,JSON.stringify({...good,plans:{'marketMoves.miningPlan.v1':JSON.stringify(plan)}})])),
   'omega candidate key':JSON.stringify({...good,plans:{'marketMoves.omegaLibrary.v1':JSON.stringify({version:1})}}),
   // REVISION-1-1 P1: a known version whose inner fields the reader would drop or replace with defaults.
@@ -546,6 +549,11 @@ test('app data with every optional field is accepted (plan name and repeat, Resu
  assert.equal(validators['mm.production.jobs.v1'](JSON.stringify({v:2,id:'b',fuel:recipe.id,bp:recipe.bp,runs:10,jobs:3,split:[2,1],perJob:3600,perChar:[3600,3000],repeat:2,startedAt:1,marks:{1:'cancel'}})),true,'v:2 batch');
  for(const [k,v] of Object.entries(values))assert.equal(validators[k](v),true,k);
  assert.equal(validators['mm.production.plan.v1'](JSON.stringify({v:1,split:[2,14]})),true,'a v:1 split above 11 is kept until the user confirms the cut');
+ // REVISION-5-1 P1: v1 Mining plans written before the ice fields stay valid, and so do units with their own amount.
+ const mining=values=>validators['marketMoves.miningPlan.v1'](JSON.stringify({version:1,values}));
+ assert.equal(mining({acc:3,hrs:2.5}),true,'v1 plan before the ice fields');
+ assert.equal(mining({iceUnit:'m3'}),true,'cubic metres without an amount keep the default volume');
+ assert.equal(mining({iceUnit:'u',iceAmount:100000}),true,'units with their own amount');
 });
 
 test('the Plan Omega library joins the backup only where its module is present (local build, D5)',async()=>{

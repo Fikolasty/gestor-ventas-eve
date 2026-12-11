@@ -185,6 +185,9 @@ test('migración: valores nuevos inválidos vuelven a sus valores por defecto',(
     [{iceMiners:1001},'iceMiners',1],
     [{iceUnit:'kg'},'iceUnit','m3'],
     [{iceAmount:1.5,iceUnit:'u'},'iceAmount',100000],
+    // REVISION-5-1 P1: units without their own valid amount never turn the default volume into units.
+    [{iceUnit:'u'},'iceAmount',100000],
+    [{iceAmount:'101',iceUnit:'u'},'iceAmount',100000],
     [{iceAmount:-3},'iceAmount',100000],
     [{iceAmount:2e9},'iceAmount',100000],
     [{iceShip:'Orca'},'iceShip',''],

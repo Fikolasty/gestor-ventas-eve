@@ -115,7 +115,9 @@ const MineUI=(()=>{
     target.iceType=ICE_TYPES.some(ice=>ice.id===target.iceType)?target.iceType:null;
     target.iceMiners=Number.isSafeInteger(target.iceMiners)&&target.iceMiners>=1&&target.iceMiners<=1000?target.iceMiners:1;
     target.iceUnit=['m3','u'].includes(target.iceUnit)?target.iceUnit:'m3';
-    if(!validIceAmount(target.iceAmount,target.iceUnit)){target.iceAmount=ICE_DEFAULT_AMOUNT;target.iceUnit='m3';}
+    // REVISION-5-1 P1: units need their own valid amount; the default amount is a volume, never units.
+    const ownAmount=own(values,'iceAmount')&&target.iceAmount===values.iceAmount;
+    if(!validIceAmount(target.iceAmount,target.iceUnit)||target.iceUnit==='u'&&!ownAmount){target.iceAmount=ICE_DEFAULT_AMOUNT;target.iceUnit='m3';}
     target.iceShip=target.iceShip===''||SHIPS.includes(target.iceShip)?target.iceShip:'';
     // A value the normalisation replaces was discarded too, also the implant under level III and a cost ship of the
     // other class (REVISION-2-1 P1: the interface never saves either combination).
