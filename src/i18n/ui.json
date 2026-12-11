@@ -6595,5 +6595,109 @@
   "lunar.secNull": {
     "es": "Nullsec",
     "en": "Nullsec"
+  },
+  "production.indTab": {
+    "es": "Industria",
+    "en": "Industry"
+  },
+  "production.indChars": {
+    "es": "Personajes",
+    "en": "Characters"
+  },
+  "production.indSlotsFree": {
+    "es": "Slots Libres {free} / {max}",
+    "en": "Free Slots {free} / {max}"
+  },
+  "production.indFree": {
+    "es": "Slots Libres {free}",
+    "en": "Free Slots {free}"
+  },
+  "production.indResearch": {
+    "es": "Investigación {free} / {max}",
+    "en": "Research {free} / {max}"
+  },
+  "production.indGrant": {
+    "es": "Dar Permiso",
+    "en": "Grant Access"
+  },
+  "production.indNoImplant": {
+    "es": "Sin Implante",
+    "en": "No Implant"
+  },
+  "production.indNoJobs": {
+    "es": "Sin Trabajos",
+    "en": "No Jobs"
+  },
+  "production.indNoData": {
+    "es": "Sin Datos",
+    "en": "No Data"
+  },
+  "production.indRetry": {
+    "es": "Reintentar",
+    "en": "Retry"
+  },
+  "production.indNoChars": {
+    "es": "Sin Personajes",
+    "en": "No Characters"
+  },
+  "production.indAddChar": {
+    "es": "Añadir Personaje",
+    "en": "Add Character"
+  },
+  "production.indActivity.1": {
+    "es": "Fabricación",
+    "en": "Manufacturing"
+  },
+  "production.indActivity.3": {
+    "es": "Investigación TE",
+    "en": "TE Research"
+  },
+  "production.indActivity.4": {
+    "es": "Investigación ME",
+    "en": "ME Research"
+  },
+  "production.indActivity.5": {
+    "es": "Copia",
+    "en": "Copying"
+  },
+  "production.indActivity.8": {
+    "es": "Invención",
+    "en": "Invention"
+  },
+  "production.indActivity.9": {
+    "es": "Reacción",
+    "en": "Reaction"
+  },
+  "production.indActivity.11": {
+    "es": "Reacción",
+    "en": "Reaction"
+  },
+  "production.indEnds": {
+    "es": "Termina",
+    "en": "Ends"
+  },
+  "production.indReady": {
+    "es": "Listo",
+    "en": "Ready"
+  },
+  "production.indHangar": {
+    "es": "Estación Hangar",
+    "en": "Hangar Station"
+  },
+  "production.indProductionStation": {
+    "es": "Estación Producción",
+    "en": "Production Station"
+  },
+  "production.indChange": {
+    "es": "Cambiar",
+    "en": "Change"
+  },
+  "production.indPending": {
+    "es": "Cargando Personajes",
+    "en": "Loading Characters"
+  },
+  "production.indOver": {
+    "es": "Slots Insuficientes",
+    "en": "Not Enough Slots"
   }
 }

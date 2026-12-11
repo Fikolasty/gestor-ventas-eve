@@ -24,6 +24,10 @@ const PRODUCTION_GROUP_LIMITS={jobs:[1,PRODUCTION_SLOTS_PER_CHARACTER],runs:[1,1
 const PRODUCTION_GROUP_DEFAULTS={jobs:10,runs:200,me:10,te:20};
 // FB-IMPL-01: Zainou 'Beancounter' Industry BX-804 implant, −4 % manufacturing time for the character that wears it.
 const PRODUCTION_IMPLANT_TIME=0.96;
+// IND-02: the Zainou 'Beancounter' Industry BX implants a character can wear, by type ID (checked 2026-12-11):
+// [code shown on screen, time factor]. The factor of an implant is used only when it was read from the character.
+const PRODUCTION_IMPLANTS={27170:['BX-801',.99],27167:['BX-802',.98],27171:['BX-804',.96]};
+const PRODUCTION_IMPLANT_FACTORS=[.99,.98,.96];
 // FB-REP-01: «Repetir lote ×N» runs the whole batch N times in a row (whole numbers 1–99; none is 1).
 const PRODUCTION_REPEAT_LIMITS=[1,99];
 const productionRepeatValid=v=>Number.isSafeInteger(v)&&v>=PRODUCTION_REPEAT_LIMITS[0]&&v<=PRODUCTION_REPEAT_LIMITS[1];
@@ -42,9 +46,18 @@ const productionGroupValid=g=>!!g&&typeof g==='object'&&
 const productionGroupsValid=groups=>Array.isArray(groups)&&groups.length>=1&&groups.every(productionGroupValid)&&
  groups.reduce((a,g)=>a+g.jobs,0)<=10000;
 // «Igual»: an Alt marked same takes Main's runs, ME and TE; its jobs and its implant stay its own. Main is the first character.
-function productionResolveGroups(chars){
+// IND-02/IND-04: `extra[i]` (optional, by row) carries what the screen read for that row's own character:
+// {implante, implantTime, industry, advanced}. `implante` overrides the saved preference (a character that wears no
+// implant is ×1 whatever was saved); without extra the result is exactly what it always was.
+function productionResolveGroups(chars,extra){
  const main=chars[0];
- return chars.map((c,i)=>{const from=i>0&&c.same?main:c;return {jobs:c.jobs,runs:from.runs,me:from.me,te:from.te,...(c.implante===true?{implante:true}:{})};});
+ return chars.map((c,i)=>{
+  const from=i>0&&c.same?main:c,e=extra&&extra[i]&&typeof extra[i]==='object'?extra[i]:{};
+  const wearing=(Object.hasOwn(e,'implante')?e.implante:c.implante)===true;
+  return {jobs:c.jobs,runs:from.runs,me:from.me,te:from.te,...(wearing?{implante:true}:{}),
+   ...(wearing&&e.implantTime!=null?{implantTime:e.implantTime}:{}),
+   ...(e.industry!=null?{industry:e.industry}:{}),...(e.advanced!=null?{advanced:e.advanced}:{})};
+ });
 }
 // Totals of a plan: jobs, runs (Σ jobs×runs) and characters.
 const productionGroupsTotals=groups=>({jobs:groups.reduce((a,g)=>a+g.jobs,0),runs:groups.reduce((a,g)=>a+g.jobs*g.runs,0),chars:groups.length});
@@ -78,7 +91,8 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  const pool=grouped?productionGroupsValid(groups):p.split!=null?productionSplitValid(p.split)&&p.split.reduce((a,b)=>a+b,0)===p.jobs:integer(p.slots,1);
  const jobs=grouped&&pool?groups.reduce((a,g)=>a+g.jobs,0):p.jobs;
  const valid=!!recipe&&pool&&integer(jobs,1)&&jobs<=10000&&
-  groups.every(g=>integer(g.runs,1)&&g.runs<=1000000&&percent(g.me)&&g.me<=10&&percent(g.te)&&g.te<=20)&&
+  groups.every(g=>integer(g.runs,1)&&g.runs<=1000000&&percent(g.me)&&g.me<=10&&percent(g.te)&&g.te<=20&&
+   (g.industry==null||integer(g.industry,1)&&g.industry<=5)&&(g.advanced==null||integer(g.advanced)&&g.advanced<=5))&&
   integer(p.industry,1)&&p.industry<=5&&integer(p.advanced)&&p.advanced<=5&&
   ['BPO','BPC'].includes(p.kind)&&(p.kind!=='BPC'||integer(p.available,1)&&groups.every(g=>g.runs<=p.available))&&
   !!facility&&mult!=null&&rigM!=null&&rigT!=null&&(!['azbel','sotiyo'].includes(p.facility)||p.rigM===p.rigT)&&
@@ -89,7 +103,8 @@ function productionEstimate(p,recipe,quotes,adjusted,rates){
  if(!valid)return {valid:false,rows:[],blocks:0,complete:false,priceComplete:false,shipped:[],purchases:0};
  const bonus=productionRigBonus(p.facility,p.security,p.rigM,p.rigT);
  const per=groups.map(g=>({jobs:g.jobs,runs:g.runs,me:g.me,te:g.te,mFactor:facility[0]*(1-bonus.material)*(1-g.me/100),eiv:0,
-  seconds:recipe.time*g.runs*(1-g.te/100)*facility[1]*(1-bonus.time)*(1-.04*p.industry)*(1-.03*p.advanced)*(g.implante===true?PRODUCTION_IMPLANT_TIME:1)}));
+  seconds:recipe.time*g.runs*(1-g.te/100)*facility[1]*(1-bonus.time)*(1-.04*(g.industry??p.industry))*(1-.03*(g.advanced??p.advanced))*
+   (g.implante===true?PRODUCTION_IMPLANT_FACTORS.includes(g.implantTime)?g.implantTime:PRODUCTION_IMPLANT_TIME:1)}));
  const repeat=p.repeat??1;
  // Characters run in parallel: the slowest group's job is the batch (legacy: one pool, its waves in series).
  const seconds=Math.max(...per.map(g=>g.seconds));

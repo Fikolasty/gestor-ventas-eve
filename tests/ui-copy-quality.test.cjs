@@ -231,3 +231,38 @@ test('mineria-sistema-hielo copy is bilingual, Title Case, short and keeps Confi
  assert.equal(messages['lunar.iceEstimatedTime'].en,'Estimated Time');
  for(const lang of ['es','en'])assert.ok(messages['lunar.iceBest'][lang].includes('{ship}'),`iceBest ${lang} {ship}`);
 });
+
+test('IND copy: the production.ind* keys are bilingual, short, Title Case and never say ESI; the old labels are untouched',()=>{
+ const keys=Object.keys(messages).filter(key=>/^production\.ind[A-Z]/.test(key));
+ assert.ok(keys.length>=25,'the Industria keys exist');
+ for(const key of keys){
+  for(const lang of ['es','en']){
+   const text=messages[key]?.[lang];
+   assert.ok(typeof text==='string'&&text.trim(),key+' '+lang);
+   assert.ok(text.length<=40,key+' '+lang+' is short');
+   assert.deepEqual(shouting(text),[],key+' '+lang+' does not shout');
+   assert.doesNotMatch(text,/esi/i,key+' '+lang+' never says ESI');
+   assert.doesNotMatch(text,accentedItem,key+' '+lang);
+   // Title Case: every word of 4+ letters starts in capitals (words inside {braces} are values).
+   for(const word of text.replace(/\{[^}]*\}/g,'').split(/[\s /]+/).filter(w=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ]{4,}$/.test(w)))
+    assert.match(word,/^[A-ZÁÉÍÓÚÑ]/,key+' '+lang+' «'+word+'»');
+  }
+ }
+ // «Slots Libres X / Y»: the numbers and the slash cannot be split.
+ for(const key of ['production.indSlotsFree','production.indResearch'])for(const lang of ['es','en']){
+  assert.ok(messages[key][lang].includes('{free} / {max}'),key+' '+lang);
+ }
+ assert.equal(messages['production.indSlotsFree'].es,'Slots Libres {free} / {max}');
+ for(const id of [1,3,4,5,8,9,11])assert.ok(messages['production.indActivity.'+id]?.es&&messages['production.indActivity.'+id]?.en,'activity '+id);
+ // The labels that already existed keep their meaning: the Industry level of the profile and the finished/ready job words.
+ assert.match(messages['production.industry'].es,/^Industry/);assert.match(messages['production.industry'].en,/^Industry/);
+ assert.equal(messages['production.jobDone'].es,'Terminado');assert.equal(messages['production.jobDone'].en,'Finished');
+ assert.equal(messages['production.jobReady'].es,'Lista');assert.equal(messages['production.jobReady'].en,'Ready');
+ assert.equal(messages['production.indTab'].es,'Industria');assert.notEqual(messages['production.indTab'].es,messages['production.industry'].es);
+});
+test('the five Production tabs keep the first four in place and the Industria tab has its own route and label key',()=>{
+ const production=fs.readFileSync(path.join(src,'js/ui/production.js'),'utf8'),settings=fs.readFileSync(path.join(src,'js/ui/settings.js'),'utf8');
+ assert.match(production,/PRODUCTION_TABS=\['plan','materials','steps','result','industry'\]/);
+ assert.match(production,/tabLabel=k=>k==='industry'\?'indTab':k/);
+ assert.match(settings,/productionRoutes=\{plan:'plan',materials:'materiales',result:'resultado',steps:'pasos',industry:'industria'\}/);
+});

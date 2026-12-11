@@ -266,3 +266,18 @@ test('the implant defaults to checked only for a new plan and an added character
  // Stored as written: the default plan round-trips with its implant.
  assert.deepEqual(plain(d.readProductionPlan(d.productionPlanText(d.productionDefaultPlan()))),[{jobs:10,runs:200,me:10,te:20,implante:true}]);
 });
+
+test('IND: the BX implant table and the per-row extras of the groups',()=>{
+ const table=vm.runInNewContext(read('src/js/domain/production.js')+'\n({PRODUCTION_IMPLANTS,PRODUCTION_IMPLANT_FACTORS})');
+ assert.deepEqual(plain(table.PRODUCTION_IMPLANTS),{27170:['BX-801',.99],27167:['BX-802',.98],27171:['BX-804',.96]});
+ const chars=[{jobs:5,runs:100,me:10,te:20,implante:true},{jobs:3,runs:100,me:10,te:20,same:true,implante:true}];
+ // Without extra: exactly the groups of before.
+ assert.deepEqual(plain(d.productionResolveGroups(chars)),[{jobs:5,runs:100,me:10,te:20,implante:true},{jobs:3,runs:100,me:10,te:20,implante:true}]);
+ // With extra: a row that wears nothing is ×1 (implante false), a BX carries its own factor, levels are the row's own.
+ const grouped=d.productionResolveGroups(chars,[{implante:true,implantTime:.98,industry:5,advanced:4},{implante:false}]);
+ assert.deepEqual(plain(grouped),[{jobs:5,runs:100,me:10,te:20,implante:true,implantTime:.98,industry:5,advanced:4},{jobs:3,runs:100,me:10,te:20}]);
+ const p={...base(),groups:grouped},m=d.productionEstimate(p,recipe,quotes(),adj(),rates);
+ const flat=d.productionEstimate({...p,groups:chars.map(c=>({jobs:c.jobs,runs:c.runs,me:c.me,te:c.te}))},recipe,quotes(),adj(),rates).groups;
+ // base() is already Industry 5 / Advanced 4: only the BX-802 factor differs in the first row, the second is ×1.
+ near(m.groups[0].seconds/flat[0].seconds,.98);near(m.groups[1].seconds/flat[1].seconds,1);
+});

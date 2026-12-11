@@ -4,10 +4,13 @@
 const ProductionUI=(()=>{
  const fuels=FUEL_RECIPES;
  // FB-CHECKLIST-01: «Paso a paso» is the fourth tab.
- // Planeación · Materiales · Pasos · Resultado. The ids (and the #produccion/plan route) stay as they were stored.
- const PRODUCTION_TABS=['plan','materials','steps','result'];
+ // Planeación · Materiales · Pasos · Resultado · Industria. The ids (and the #produccion/plan route) stay as they were stored;
+ // the new tab goes last so no existing route, order or Home-key behavior moves.
+ const PRODUCTION_TABS=['plan','materials','steps','result','industry'];
+ // «production.industry» already names the Industry skill level of the profile: the tab has its own key.
+ const tabLabel=k=>k==='industry'?'indTab':k;
  const state={fuel:4247,jobs:10,chars:[],repeat:1,kind:'BPO',available:200,shipping:0,outbound:0,install:null,acquire:'sell',sale:'order',tab:'plan',owned:{},sent:{},included:{},manual:{},discount:{},fuelPrice:null,facility:'station',security:'high',rigM:0,rigT:0,industry:1,advanced:0,systemId:30000142,index:null,facilityTax:.25,sccTax:4,alphaTax:0,regionTax:0};
- let lang='es',loading=false,priceNotice='',skillNotice='',systemNotice='',refreshAll=false,industryRequest=0,installRequest=null,active=false;
+ let lang='es',loading=false,priceNotice='',systemNotice='',refreshAll=false,industryRequest=0,installRequest=null,active=false;
  // Effective production system: Settings > Production System, or Jita when empty. systemState is ok | resolving | unresolved | error.
  let systemName='Jita',systemState='ok',appliedPreference=null,systemSync=null,syncSerial=0;
  // Index carried by the consent draft: kept when the first sync lands on the same system, never reused later.
@@ -35,8 +38,27 @@ const ProductionUI=(()=>{
   state.chars=Array.isArray(chars)&&chars.length?chars:productionDefaultPlan();
   state.jobs=state.chars.reduce((a,c)=>a+c.jobs,0);
  }
- // The groups the formulas use: an Alt with «Igual» takes Main's runs, ME and TE.
- const groups=(chars=state.chars)=>productionResolveGroups(chars);
+ // IND-04: a row is linked to a character by NAME (the one the user types); nothing is stored for it. The id is resolved once
+ // per flow (render, calculation, start) and everything of that row is read from that id, never from the active character.
+ const nameKey=v=>String(v??'').trim().toLowerCase();
+ const industryApi=()=>window.mmIndustry||null;
+ function linkMap(){
+  const map=new Map(),api=industryApi();
+  if(api)for(const c of api.chars())if(!map.has(nameKey(c.name)))map.set(nameKey(c.name),c.id);
+  return map;
+ }
+ // One view per row: null when the row is not linked (or its record disappeared): then it is a manual row as always.
+ function linkRows(chars=state.chars){
+  const api=industryApi(),map=linkMap();
+  return chars.map(c=>{const id=c.name?map.get(nameKey(c.name)):undefined;return id==null||!api?null:api.view(id);});
+ }
+ const rowExtras=(chars,rows)=>chars.map((c,i)=>Industry.rowExtra(c.implante===true,rows[i]));
+ // The groups the formulas use: an Alt with «Igual» takes Main's runs, ME and TE. A linked row takes its implant and its
+ // Industry/Advanced Industry levels from its own character; the saved preference stays as the user left it.
+ const groups=(chars=state.chars,rows=linkRows(chars))=>productionResolveGroups(chars,rowExtras(chars,rows).map(x=>x.extra));
+ // A linked row still waiting for its character's data never gets a shorter time than the real one: ×1 and the time is a dash.
+ const holdTime=r=>r&&r.valid&&!r.pending?{...r,pending:'chars',seconds:null,perJobSeconds:null,blocksPerHour:null,profitPerHour:null}:r;
+ const pendingText=m=>m.pending==='chars'?t('indPending'):t('systemPending',{system:escape(systemName)});
  // REVISION-2-1: a v:1 plan cut to 11 jobs per character stays stored as it was until the user confirms the cut.
  let planCut=null;
  // FB-REP-01: the repeat ×N is stored with the plan and read on its own (none or invalid is 1).
@@ -55,18 +77,20 @@ const ProductionUI=(()=>{
   try{
    const owned=inventory?Object.fromEntries(materialIds.map(id=>[id,inventoryOverrides.has(id)?plan.owned[id]:inventory.stock[id]??0])):plan.owned;
    // Rig bonus depends on security: with a rig and no security yet, never fall back to x1. Cost figures stay pending.
+   const rows=linkRows(plan.chars),extras=rowExtras(plan.chars,rows),grouped=productionResolveGroups(plan.chars,extras.map(x=>x.extra)),charsPending=extras.some(x=>x.pending);
    if(plan.security==null&&plan.facility!=='station'&&(plan.rigM||plan.rigT)){
-    const base=productionEstimate({...plan,owned,groups:groups(plan.chars),security:'high'},fuel,quoteMap(),ccpAdjusted,rates());
+    const base=productionEstimate({...plan,owned,groups:grouped,security:'high'},fuel,quoteMap(),ccpAdjusted,rates());
     if(!base.valid)return {...base,fuel};
     return {valid:true,pending:'system',fuel,blocks:base.blocks,volume:base.volume,waves:base.waves,jobs:base.jobs,totalRuns:base.totalRuns,stationTax:null,stationTaxPerJob:null,rows:base.rows.map(r=>({...r,required:null,perJob:null,used:null,missing:null,remaining:null,cost:null,landed:null,units:null,volume:null,shipping:null,shippingUnit:null})),
      shipped:[],allocation:{complete:false},complete:false,priceComplete:false,opportunityComplete:false,purchases:null,opportunity:null,install:null,eiv:null,expenses:null,economic:null,net:null,profit:null,cashProfit:null,even:null,buySaving:null,
      seconds:null,perJobSeconds:null,blocksPerHour:null,profitPerHour:null,profitPerBlock:null,jobLong:false,salePrice:null,materialVolume:null};
    }
-   const estimate=productionEstimate({...plan,owned,groups:groups(plan.chars),security:plan.security??'high'},fuel,quoteMap(),ccpAdjusted,rates());
+   const estimate=productionEstimate({...plan,owned,groups:grouped,security:plan.security??'high'},fuel,quoteMap(),ccpAdjusted,rates());
    if(estimate.rows.some(row=>row.missing>0&&stockUncertain(row.id))){
-    return {...estimate,fuel,stockComplete:false,priceComplete:false,complete:false,expenses:null,economic:null,profit:null,cashProfit:null,even:null,buySaving:null,profitPerBlock:null,profitPerHour:null};
+    const partial={...estimate,fuel,stockComplete:false,priceComplete:false,complete:false,expenses:null,economic:null,profit:null,cashProfit:null,even:null,buySaving:null,profitPerBlock:null,profitPerHour:null};
+    return charsPending?holdTime(partial):partial;
    }
-   return {...estimate,fuel};
+   return charsPending?holdTime({...estimate,fuel}):{...estimate,fuel};
   }
   catch(e){return {valid:false,complete:false,priceComplete:false,rows:[],shipped:[],blocks:0,purchases:0,fuel};}
  }
@@ -80,10 +104,6 @@ const ProductionUI=(()=>{
  const open=id=>root.querySelector('#'+id)?.open?'open':'';
  let expanded=new Set();
  let importBusy=false,importError='',inventory=null,importSerial=0,resumeImport=false,resumeChar=null,draftOther=false;
- // Manual Industry levels a character's levels replaced; they also travel in the consent draft (REVISION-2-1 P0).
- let skillManual={};
- // Levels of the draft's character waiting for that character to be the active identity again (REVISION-2-2 P0).
- let draftSkills=null;
  let catalog=null,inventoryQuery=null,inventoryStation=null,importPilot=null,configuredSystem=null,defaultSystem=null;
  const inventoryOverrides=new Set();
  const materialIds=[...new Set(fuels.flatMap(f=>f.materials.map(m=>m.id)))];
@@ -135,7 +155,7 @@ const ProductionUI=(()=>{
  }
  const systemLabel=id=>placeLabels('system',[...new Set([...inventorySystems().map(system=>system.id),id])]).get(id);
  // One maqueta for Materials (stock filter) and the profile (draft): only the data-* attributes and state differ.
- function systemStationSelects(scope){
+ function systemStationParts(scope){
   const site=scope==='site',pilot=importAuth()?.identity(),attr=site?'data-site':'data-import';
   const effective=systemState==='ok'?{id:state.systemId,name:systemName}:null,fallback=site?effective:defaultSystem;
   const systems=inventorySystems();
@@ -156,17 +176,18 @@ const ProductionUI=(()=>{
   }
   const stationTitle=!site&&station?stationLabels.get(station):'';
   // FB-PLAN-03: in Plan the pair is «Sistema · Instalación»; the detected type follows the installation's name.
-  const kind=site?siteKind():null,stationLabel=site?t('facility')+(kind?' · '+(kind.name??t('station')):''):t('chooseInventoryStation');
-  return `<label><span>${site?t('siteSystem'):t('chooseInventorySystem')}</span><select ${attr}-system ${systemOff?'disabled':''} ${site?`aria-busy="${importBusy}"`:''}>
+  const stationLabel=site?t('indProductionStation'):t('chooseInventoryStation');
+  return {system:`<label><span>${site?t('siteSystem'):t('chooseInventorySystem')}</span><select ${attr}-system ${systemOff?'disabled':''} ${site?`aria-busy="${importBusy}"`:''}>
       <option value="" disabled ${showPlaceholder?'selected':''}>${escape(placeholder)}</option>
       ${options.map(({id,name})=>`<option value="${id}" ${!showPlaceholder&&String(id)===selected?'selected':''}>${escape(name)}</option>`).join('')}
-     </select></label>
-     <label><span>${escape(stationLabel)}</span><select ${attr}-station ${stationOff?'disabled':''}${stationTitle?` title="${escape(stationTitle)}"`:''}>
+     </select></label>`,
+   station:`<label><span>${escape(stationLabel)}</span><select ${attr}-station ${stationOff?'disabled':''}${stationTitle?` title="${escape(stationTitle)}"`:''}>
       <button><selectedcontent></selectedcontent></button>
       <option value="">${t(site?'siteNoStation':'inventoryAllStations')}</option>
       ${stations.map(id=>`<option value="${id}" ${id===station?'selected':''}>${escape(stationLabels.get(id))}</option>`).join('')}
-     </select></label>`;
+     </select></label>`};
  }
+ const systemStationSelects=scope=>{const parts=systemStationParts(scope);return parts.system+parts.station;};
  function renderMaterialSources(){
   const unresolved=catalog?.locations.some(group=>!catalog.systemIds[group.root]);
   const status=importError?t(importError):inventory?
@@ -232,7 +253,7 @@ const ProductionUI=(()=>{
   // Save the request, not the fetched assets, across the consent redirect. REVISION-3-2 P0: the character is fixed
   // once (also an active record «Sin Acceso») and the same one names the draft and the consent.
   const auth=importAuth(),char=auth?.target?.()??null;
-  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char,skillManual}));}catch(e){}
+  try{sessionStorage.setItem('mm.production.authDraft',JSON.stringify({at:Date.now(),state,system:stockSystem(),char}));}catch(e){}
   auth?.authorize(char);
  }
  inventoryRoot.addEventListener('click',e=>{
@@ -294,10 +315,6 @@ const ProductionUI=(()=>{
  });
  window.addEventListener('mm-eve-identity',()=>{
   const pilot=importAuth()?.identity(),id=pilot?.id??null;
-  if(draftSkills&&id!=null){
-   const draft=draftSkills;draftSkills=null;
-   if(id===draft.char){Object.assign(skillManual,draft.manual);Object.assign(state,draft.esi);if(active)render();}
-  }
   if(importPilot!==id)draftOther=false;
   if(importPilot!==id||!pilot?.assets){
    importSerial++;importBusy=false;catalog=null;inventory=null;inventoryStation=null;defaultSystem=null;siteDraft.system=null;siteDraft.station=null;inventoryQuery=resumeImport?inventoryQuery:null;
@@ -319,12 +336,8 @@ const ProductionUI=(()=>{
     restoredIndex=state.index!=null?{id:state.systemId,index:state.index}:null;
     inventoryQuery=typeof draft.system==='string'&&draft.system?draft.system:null;
     state.tab='materials';resumeImport=true;resumeChar=Number.isSafeInteger(draft.char)?draft.char:null;
-    // REVISION-2-2 P0: levels applied from a character came back with the state. The manual ones go first; the
-    // character's return only when that character is the active identity again (another tab may have changed it).
-    const manual={},esi={};
-    for(const key of ['industry','advanced'])if(Number.isInteger(draft.skillManual?.[key])&&draft.skillManual[key]>=0&&draft.skillManual[key]<=5){
-     esi[key]=state[key];manual[key]=state[key]=draft.skillManual[key];}
-    draftSkills=Object.keys(manual).length&&resumeChar!=null?{char:resumeChar,esi,manual}:null;
+    // IND-04: a draft of an older version may carry the levels copied from the active character: that field is ignored.
+    // Industry and Advanced Industry of the profile are manual entries now; linked rows read their own character.
     queueMicrotask(()=>{selectAppModule('production');resumeInventory();});
    }
   }
@@ -347,9 +360,23 @@ const ProductionUI=(()=>{
  let charRename=null;
  const charName=(c,i)=>c.name||(i===0?importAuth()?.identity()?.name||t('charMain'):t('charAlt',{n:i}));
  // A small field typed directly (digits only, clamped while typing and when leaving). «Igual» shows Main's value, disabled.
- function charField(c,i,key,label,pct){
+ function charField(c,i,key,label,pct,limit=null){
   const off=i>0&&!!c.same&&key!=='jobs',value=off?state.chars[0][key]:c[key];
-  return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}" ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span></label>`;
+  // IND-06: past the free slots of its character the box turns amber and the field says so to a screen reader; the typed value is never cut.
+  const warn=limit&&key==='jobs',note=warn?`<span class="fp-sr" id="fp-over-${i}">${escape(t('indFree',{free:num(limit.free)}))}</span>`:'';
+  return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"${warn?' data-over':''}><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}"${warn?` aria-invalid="true" aria-describedby="fp-over-${i}"`:''} ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span>${note}</label>`;
+ }
+ // «Slots Libres X / Y» of a linked row; the gap stays (hidden) when the row has no data, so Trabajos keeps its column.
+ const slotsChip=view=>view?.slots?`<span class="fp-slots" data-slots="${view.slots.manufacturing.free}/${view.slots.manufacturing.max}">${escape(t('indSlotsFree',{free:num(view.slots.manufacturing.free),max:num(view.slots.manufacturing.max)}))}</span>`:
+  `<span class="fp-slots" data-slots-gap aria-hidden="true">${escape(t('indSlotsFree',{free:0,max:0}))}</span>`;
+ // The implant box by state (IND-02). The saved preference only counts where the box is live; where the data is pending or
+ // says «none», the box is off and the factor is ×1 whatever was saved.
+ function implantBox(c,i,view,extra){
+  const box=(mode,label,checked,disabled)=>`<label class="fp-implant" data-implant-mode="${mode}"><input type="checkbox" data-char-implant="${i}" ${checked?'checked':''} ${disabled?'disabled':''}><span>${escape(label)}</span></label>`;
+  if(extra.implant==='code')return box('code',Industry.implantLabel({code:extra.code,time:extra.extra.implantTime}),c.implante===true,false);
+  if(extra.implant==='none')return box('none',t('indNoImplant'),false,true);
+  if(extra.implant==='pending')return box('pending',view?.implants?.status==='error'?t('indNoData'):'—',false,true);
+  return box('manual',t('charImplant'),!!c.implante,false);
  }
  // CAMBIO-2: an Alt's Runs/ME/TE/implant zone is folded while «Igual» is checked and open otherwise; the empty area
  // between «Igual» and Trabajos flips it. The flip lives in memory only and is dropped when «Igual» changes.
@@ -358,22 +385,26 @@ const ProductionUI=(()=>{
  // CAMBIO-2: the row line is Nombre · «Igual» · (fold area) · Trabajos · × (CAMBIO-3, Main: only Nombre); below it, the
  // zone Runs · ME · TE · «Implante −4%» (always shown for Main, then its Trabajos on the right). The implant is always the character's own.
  function renderChars(){
+  // One link resolution for the whole paint: every row below reads the character it resolved here.
+  const linked=linkRows(),extras=rowExtras(state.chars,linked),known=industryApi()?.chars()??[];
+  const over=Industry.overLimit(state.chars.map((c,i)=>({id:linked[i]?.id??null,jobs:c.jobs,free:linked[i]?.slots?.manufacturing.free??null})));
   const rows=state.chars.map((c,i)=>{
-   const name=charName(c,i),folded=charFolded(c,i);
-   const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
+   const name=charName(c,i),folded=charFolded(c,i),limit=linked[i]&&over.has(linked[i].id)?{free:over.get(linked[i].id)}:null;
+   const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" list="fp-char-names" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
     `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
-   const implant=`<label class="fp-implant"><input type="checkbox" data-char-implant="${i}" ${c.implante?'checked':''}><span>${t('charImplant')}</span></label>`;
+   const implant=implantBox(c,i,linked[i],extras[i]),chip=slotsChip(linked[i]);
    const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:'';
    const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
    const remove=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
    // CAMBIO-3: Main's Trabajos closes its zone (label above, 72 px like Runs), followed by an invisible slot as wide as an Alt's ×, so both line up.
    // The Alt's Trabajos + × share the same .fp-char-end group (never split, anchored right whatever the font or line break).
-   const jobs=charField(c,i,'jobs',t('jobs')),end=i?'':`<div class="fp-char-end">${jobs}<span class="fp-char-x" aria-hidden="true"></span></div>`;
+   const jobs=charField(c,i,'jobs',t('jobs'),false,limit),end=i?'':`<div class="fp-char-end">${jobs}<span class="fp-char-x" aria-hidden="true"></span></div>`;
    const zone=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)}${implant}${end}</div>`;
-   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${same}${gap}${i?`<div class="fp-char-end">${jobs}${remove}</div>`:''}</div>${zone}</div>`;
+   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${same}${gap}${chip}${i?`<div class="fp-char-end">${jobs}${remove}</div>`:''}</div>${zone}</div>`;
   }).join('');
   const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
-  return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p>${cut}<div class="fp-chars-list">${rows}</div></div>`;
+  const names=`<datalist id="fp-char-names">${known.map(c=>`<option value="${escape(c.name)}"></option>`).join('')}</datalist>`;
+  return `<div class="fp-wide fp-chars-box no-tr"><p class="fp-chars-title">${t('characters')}</p>${cut}<div class="fp-chars-list">${rows}</div>${names}</div>`;
  }
  // FB-PLAN-03: «Sistema · Instalación» from the authorized inventory; the type is detected from the structure.
  // Only when it cannot be told does the small type selector appear.
@@ -383,9 +414,18 @@ const ProductionUI=(()=>{
   if(facility==='station')state.rigM=state.rigT=0;
   if(['azbel','sotiyo'].includes(facility))state.rigT=state.rigM;
  }
+ // IND-07: three rows on the same two columns (the field and a box of 84×30): the system with an empty box, the hangar
+ // station of the Materials filter (read only) with «Cambiar», and the production station with its detected type.
  function renderSite(){
-  const type=siteKind()?'':pick('facility',t('facilityType'),[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']],'fp-site-type');
-  return `<div class="fp-wide fp-site mm-form-scope"><div class="fp-fields mm-form-grid">${systemStationSelects('site')}${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${type}${produceHereBox()}${repeatBox()}${catalogLine()}</div></div>`;
+  const parts=systemStationParts('site'),kind=siteKind();
+  const hangarId=inventoryStation,hangar=hangarId==null?'—':catalog?.names?.[hangarId]||t('namePending');
+  const typeBox=kind?`<span class="fp-site-box fp-site-kind" data-site-kind>${escape(kind.name??t('station'))}</span>`:
+   `<span class="fp-site-box fp-site-kind"><select data-state="facility" aria-label="${escape(t('facilityType'))}">${[['station',t('station')],['raitaru','Raitaru'],['azbel','Azbel'],['sotiyo','Sotiyo']].map(([v,l])=>`<option value="${v}" ${state.facility===v?'selected':''}>${l}</option>`).join('')}</select></span>`;
+  const rows=`<div class="fp-site-rows fp-wide">
+   <div class="fp-site-row" data-site-row="system">${parts.system}<span class="fp-site-box" aria-hidden="true"></span></div>
+   <div class="fp-site-row" data-site-row="hangar"><label><span>${t('indHangar')}</span><output class="fp-site-hangar" title="${escape(hangar)}">${escape(hangar)}</output></label><button type="button" class="ghost fp-site-box" data-site-change>${t('indChange')}</button></div>
+   <div class="fp-site-row" data-site-row="production">${parts.station}${typeBox}</div></div>`;
+  return `<div class="fp-wide fp-site mm-form-scope"><div class="fp-fields mm-form-grid">${rows}${input('facilityTax',t('facilityTax'),'any',cleanDecimal)}${produceHereBox()}${repeatBox()}${catalogLine()}</div></div>`;
  }
  // FB-REP-01 / CAMBIO-3: «Repetir Lote» closes the installation row on the right; clamped to 1–99 while typing and when leaving.
  const repeatBox=()=>`<div class="fp-repeat"><label><span>${t('repeat')}</span><span class="fp-repeat-box"><input data-plan-repeat type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${state.repeat}"></span></label></div>`;
@@ -514,7 +554,7 @@ const ProductionUI=(()=>{
    `<span class="fp-fig${n<0?' fp-neg':blue?' fp-blue':''}">${money(cents?Math.round(n*100)/100:Math.round(n),false)}${unit?'<small>ISK</small>':''}</span>`:'<span class="fp-fig">—</span>';
   const isk=n=>num(Math.round(Math.abs(n)))+' ISK',signed=n=>Number.isFinite(n)?(n<0?'−':'+')+isk(n):'—';
   const seg=(attr,value,label,on)=>`<button type="button" ${attr}="${value}" aria-pressed="${on}">${label}</button>`;
-  const reason=!r.valid?(m.pending?t('systemPending',{system:place}):t('validation')):r.price==='system'?t('resultSystemPriceMissing',{system:place}):
+  const reason=!r.valid?(m.pending?pendingText(m):t('validation')):r.price==='system'?t('resultSystemPriceMissing',{system:place}):
    r.price==='mine'&&r.blockPrice==null?t('resultMineEmpty'):r.blockPrice==null?t('quoteMissing'):t('resultBannerPendingText');
   const status=!r.valid||r.blockPrice==null?reason:
    t('resultStatusLine',{where:r.where==='jita'?'Jita':place,price:formatIskInput(r.blockPrice)+' ISK',source:r.price==='mine'?t('resultMyPrice'):'Jita'})+' · '+
@@ -762,7 +802,7 @@ const ProductionUI=(()=>{
     <div class="fp-steps-box"><p class="fp-k">${t('stepsBpTitle')}</p><label class="fp-steps-bp"><input type="checkbox" data-check-bp ${check.includeBp?'checked':''}>${t('stepsBpInclude')}</label>
      <p class="fp-note">${t('stepsBpHelp',{price:priceSlot('bp','bp',bpText,true)})}</p></div>
    </div>
-   ${c.valid?`<ol class="fp-steps-list">${CHECKLIST_STEPS.map((id,i)=>renderStep(c,id,i)).join('')}</ol>`:`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t('validation')}</p>`}
+   ${c.valid?`<ol class="fp-steps-list">${CHECKLIST_STEPS.map((id,i)=>renderStep(c,id,i)).join('')}</ol>`:`<p class="fp-validation">${m.pending?pendingText(m):t('validation')}</p>`}
   </section></section>`;
  }
 
@@ -778,7 +818,7 @@ const ProductionUI=(()=>{
  };
  // ISK drafts whose change Chrome fired while being detached by a repaint: they are confirmed when the field is left.
  let repainting=false;const iskDrafts=new WeakSet();
- const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-skills]','#fp-industry-profile>summary','.fp-security-output'];
+ const focusTargets=['[data-import-system]','[data-import-station]','[data-site-system]','[data-site-station]','[data-produce-here]','[data-production-system]','[data-production-refresh]','[data-import-fetch]','#fp-industry-profile>summary','.fp-security-output'];
  // ---------- Local job timer (FB-JOBS-01). Only PRODUCTION_JOBS_KEY is read or written; no ESI. ----------
  // unsaved/closedId remember what the browser refused to persist, so a failed write never loses the view.
  const jobs={batch:null,unreadable:false,unsaved:null,closedId:null,replaced:null,note:'',timer:0,finished:false};
@@ -824,7 +864,14 @@ const ProductionUI=(()=>{
  }
  function startJobs(){
   const estimate=calculate();
+  jobs.note='';
   if(!estimate.valid||estimate.pending)return;
+  // IND-06: the batch never starts above the free slots of a linked character. A new link resolution and a fresh read of the
+  // views, summed per id (two rows of one character add up); unknown slots neither warn nor block.
+  const linked=linkRows();
+  if(Industry.overLimit(state.chars.map((c,i)=>({id:linked[i]?.id??null,jobs:c.jobs,free:linked[i]?.slots?.manufacturing.free??null}))).size){
+   jobs.note='indOver';setTab('plan');root.querySelector('[data-over] input')?.focus();return;
+  }
   const stored=jobsStored(),replace=stored!==undefined&&readJobsBatch(stored).unreadable?stored:null;
   if(replace!==null&&!confirm(t('jobsReplaceConfirm')))return;
   const now=Date.now(),id=crypto.randomUUID?.()??now+'-'+Math.random(),g=groups();
@@ -895,6 +942,42 @@ const ProductionUI=(()=>{
   paintJobs();
  });
  syncJobs();
+ // ---------- Industria tab (IND-01/03/05): one card per record of Accounts, read only. ----------
+ const grantButton=id=>`<button type="button" class="ghost small fp-ind-btn" data-ind-grant="${id}">${t('indGrant')}</button>`;
+ const retryButton=id=>`<button type="button" class="ghost small fp-ind-btn" data-ind-retry="${id}">${t('indRetry')}</button>`;
+ // What a card shows for a read that is not ok: «Dar Permiso» (no scope), «Sin Datos» + «Reintentar» (error) or a dash (pending).
+ function indMissing(id,statuses){
+  if(statuses.includes('denied'))return grantButton(id);
+  if(statuses.includes('error'))return `<span class="fp-ind-nodata">${t('indNoData')}</span>${retryButton(id)}`;
+  return '<span class="fp-ind-busy" aria-busy="true">—</span>';
+ }
+ function indJobRow(job,now){
+  const kind=[1,3,4,5,8,9,11].includes(job.activity)?t('indActivity.'+job.activity):'—',name=industryApi().nameOf(job.type);
+  const done=job.status==='ready'||job.end<=now,end=done?t('indReady'):t('indEnds')+' '+formatDuration((job.end-now)/1000);
+  return `<li class="fp-ind-job" data-activity="${job.activity}">${typeIconHtml(job.type)}<span class="fp-ind-jname" title="${escape(name??'')}">${name?escape(name):'—'}</span>`+
+   `<span class="fp-ind-jkind">${escape(kind)}</span><span class="fp-ind-jruns">×${num(job.runs)}</span><span class="fp-ind-jend">${escape(end)}</span></li>`;
+ }
+ function indCard(v,now){
+  const head=`<header class="fp-ind-head"><span class="fp-ind-face"><img src="https://images.evetech.net/characters/${v.id}/portrait?size=64" alt="" width="32" height="32" referrerpolicy="no-referrer" onerror="this.hidden=true"></span><h4 class="fp-ind-name" title="${escape(v.name)}">${escape(v.name)}</h4></header>`;
+  if(v.access==='noAccess')return `<article class="fp-ind-card" data-ind-card="${v.id}" data-access="none">${head}<div class="fp-ind-body">${grantButton(v.id)}</div></article>`;
+  const loading=['skills','implants','jobs'].some(k=>['loading','none'].includes(v[k].status));
+  let slots;
+  if(v.slots){
+   const m=v.slots.manufacturing,r=v.slots.research,text=t('indSlotsFree',{free:num(m.free),max:num(m.max)});
+   slots=`<div class="fp-ind-gauge" role="img" aria-label="${escape(text)}"><span class="fp-ind-fill" style="width:calc(${m.free}/${m.max}*100%)"></span><span class="fp-ind-gtext">${escape(text)}</span></div>`+
+    `<p class="fp-ind-research">${escape(t('indResearch',{free:num(r.free),max:num(r.max)}))}</p>`;
+  }else slots=v.skills.status!=='ok'?indMissing(v.id,[v.skills.status]):'<span class="fp-ind-busy" aria-busy="true">—</span>'; // jobs say their own state below
+  const implant=v.implants.status==='ok'?`<span class="fp-ind-implant">${escape(v.implant?Industry.implantLabel(v.implant):t('indNoImplant'))}</span>`:indMissing(v.id,[v.implants.status]);
+  const list=v.jobs.status==='ok'?(v.list.length?`<ul class="fp-ind-jobs">${[...v.list].sort((a,b)=>a.end-b.end).map(j=>indJobRow(j,now)).join('')}</ul>`:`<p class="fp-ind-none">${t('indNoJobs')}</p>`):indMissing(v.id,[v.jobs.status]);
+  return `<article class="fp-ind-card" data-ind-card="${v.id}" aria-busy="${loading}">${head}<div class="fp-ind-body"><div class="fp-ind-slots">${slots}</div><div class="fp-ind-row">${implant}</div>${list}</div></article>`;
+ }
+ function renderIndustry(){
+  const api=industryApi(),cards=api?api.chars().map(c=>api.view(c.id)).filter(Boolean):[],now=Date.now();
+  const body=cards.length?`<div class="fp-ind-grid">${cards.map(v=>indCard(v,now)).join('')}</div>`:
+   `<div class="fp-ind-empty"><p>${t('indNoChars')}</p><button type="button" class="ghost" data-ind-add>${t('indAddChar')}</button></div>`;
+  return `<section role="tabpanel" id="fp-industry" aria-labelledby="fp-tab-industry" ${state.tab!=='industry'?'hidden':''}><section class="panel fp-ind"><header class="fp-section-head"><h3 class="fp-panel-title">${t('indChars')}</h3></header>${body}</section></section>`;
+ }
+
  function render(){
   renderLater=false;
   lang=S.lang==='en'?'en':'es';
@@ -905,6 +988,9 @@ const ProductionUI=(()=>{
   // FB-PLAN-03: the character controls (name, «Igual», ✕, + Add) get the focus back on the same character.
   const charFocus=active?.matches('[data-char-name],[data-char-same],[data-char-implant],[data-char-fold],[data-char-add]')?['data-char-name','data-char-same','data-char-implant','data-char-fold','data-char-add'].map(a=>active.hasAttribute(a)?`[${a}${a==='data-char-add'?'':`="${active.getAttribute(a)}"`}]`:null).find(Boolean):null;
   // Fields with a typed draft survive the repaint as the same node: text, selection and validity stay as the user left them.
+  // IND-05: the Industry actions and the tabs get the focus back by action and id (the same card, the same character).
+  const keep=!active?null:active.hasAttribute('data-ind-grant')?`[data-ind-grant="${active.dataset.indGrant}"]`:active.hasAttribute('data-ind-retry')?`[data-ind-retry="${active.dataset.indRetry}"]`:
+   active.hasAttribute('data-ind-add')?'[data-ind-add]':active.matches('.fp-tabs [data-tab]')?`.fp-tabs [data-tab="${active.dataset.tab}"]`:null;
   const retainedOwned=active?.matches('[data-material=owned],[data-isk],[data-char-field],[data-char-rename],[data-result-mine],[data-check-input],[data-plan-repeat]')?active:null;
   const focus=active?.matches('input:not([type=checkbox]),select')?{key:active.dataset.state,material:active.dataset.material,id:active.dataset.id,charField:active.dataset.charField,char:active.dataset.char,rename:active.dataset.charRename,paid:active.dataset.paidAmount,mine:active.hasAttribute('data-result-mine'),repeat:active.hasAttribute('data-plan-repeat'),checkInput:active.dataset.checkInput,value:active.value}:null;
   const m=calculate(),modes=purchaseModes();
@@ -914,24 +1000,25 @@ const ProductionUI=(()=>{
   const iconKey=i=>(i.closest('.fp-out-figs')?'out:':'')+i.dataset.tid;
   const loadedIcons=new Map([...root.querySelectorAll(icons)].filter(i=>i.complete&&i.naturalWidth>0).map(i=>[iconKey(i),i]));
   const html=`<header class="fp-heading"><h2>${t('title')}</h2></header>
-   <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(k)}</button>`).join('')}</nav>
+   <nav class="fp-tabs" role="tablist" aria-label="${t('title')}">${PRODUCTION_TABS.map(k=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${state.tab===k}" tabindex="${state.tab===k?0:-1}" aria-controls="fp-${k}" id="fp-tab-${k}">${t(tabLabel(k))}</button>`).join('')}</nav>
    <section role="tabpanel" id="fp-plan" aria-labelledby="fp-tab-plan" ${state.tab!=='plan'?'hidden':''}><div class="fp-grid"><section class="panel fp-lote"><header class="fp-card-head"><h3 class="fp-panel-title">${t('batch')}</h3><button type="button" class="ghost small fp-head-btn fp-char-add" data-char-add>${t('charAdd')}</button></header><div class="fp-fields">
    <div class="fp-wide">${pick('fuel',t('fuel'),fuels.map(f=>[f.id,f.name]))}</div>
-   ${renderChars()}</div>${m.pending?`<p class="fp-validation">${t('systemPending',{system:escape(systemName)})}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
+   ${renderChars()}</div>${m.pending?`<p class="fp-validation">${pendingText(m)}</p>`:m.valid?'':`<p class="fp-validation">${t('validation')}</p>`}${state.industry<1?`<p class="fp-validation">${t('industryWarning')}</p>`:''}${m.jobLong?`<p class="fp-validation">${t('jobLong')}</p>`:''}
    </section>
    <section class="panel fp-out"><header class="fp-card-head"><h3 class="fp-panel-title">${t('output')}</h3><button class="ghost small fp-head-btn fp-next" type="button" data-tab="materials">${t('next')}</button></header><div class="fp-out-top">${renderOutHead(m)}${renderOverview(m)}</div><div class="fp-out-bottom"><div class="fp-fields">${renderSite()}<details id="fp-industry-profile" class="fp-wide fp-rule mm-form-scope" ${profileOpen?'open':''}><summary>${t('advancedGroup')}</summary><div class="fp-fields mm-form-grid">
    ${input('index',t('index'),'any',cleanDecimal)}<label><span>${t('securityBonus')}</span><output class="fp-security-output" tabindex="0" title="${escape(securityText())}">${escape(securityText())}</output></label><button type="button" class="ghost mm-form-action" data-production-system>${t('systemLoad')}</button>
    ${state.facility==='station'?rigPick('rigM','material'):['azbel','sotiyo'].includes(state.facility)?rigPick('rigM','combined'):rigPick('rigM','material')+rigPick('rigT','time')}
-   ${input('industry',t('industry'))}${input('advanced',t('advanced'))}<button type="button" class="ghost mm-form-action" data-production-skills>${t('syncSkills')}</button>${skillNotice?`<p class="fp-note fp-wide" role="status">${escape(skillNotice)}</p>`:''}
+   ${input('industry',t('industry'))}${input('advanced',t('advanced'))}${iskInput('install',t('install'))}
    ${input('sccTax',t('sccTax'),'any',cleanDecimal)}${input('alphaTax',t('alphaTax'),'any',cleanDecimal)}${input('regionTax',t('regionTax'),'any',cleanDecimal)}
-   ${iskInput('install',t('install'))}${iskInput('outbound',t('outbound'),'mm-form-span2')}${systemNotice?`<p class="fp-note fp-wide fp-system-notice">${escape(systemNotice)}</p>`:''}</div></details></div></div></section></div></section>
+   ${iskInput('outbound',t('outbound'),'mm-form-wide')}${systemNotice?`<p class="fp-note fp-wide fp-system-notice">${escape(systemNotice)}</p>`:''}</div></details></div></div></section></div></section>
    ${renderMaterials(modes[1].estimate,modes)}
    ${renderSteps(m)}
    <section role="tabpanel" id="fp-result" aria-labelledby="fp-tab-result" ${state.tab!=='result'?'hidden':''}>${renderResultSummary(m)}
    <details class="fp-disclosure fp-sale-analysis" id="fp-sale-analysis" ${open('fp-sale-analysis')}><summary>${t('compareSaleAnalysis')}</summary>
-   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis fp-real"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?t('systemPending',{system:escape(systemName)}):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
+   <section class="panel"><div class="fp-toolbar"><h3 class="fp-panel-title">${t('compareSaleAnalysis')}</h3>${pick('sale',t('sale'),[['order',t('saleOrder')],['instant',t('saleInstant')]])}</div><dl class="fp-kpis fp-real"><div><dt>${t('economic')}</dt><dd>${money(m.profit)}</dd></div><div><dt>${t('cash')}</dt><dd>${money(m.cashProfit)}</dd></div><div><dt>${t('even')}</dt><dd>${money(m.even)}</dd></div></dl>${m.complete?'':`<p class="fp-validation">${m.pending?pendingText(m):t(!m.valid?'validation':!m.allocation?.complete?'none':'partialData')}</p>`}<div class="fp-fields">${input('fuelPrice',t('fuelPrice'),.01)}</div><p class="fp-note">${t('scope')}</p></section>
    <div class="fp-grid" style="margin-top:16px"><section class="panel"><h3 class="fp-panel-title">${t('expenses')}</h3><dl class="fp-lines">${[[t('purchase')+(m.complete?'':` · ${t('partial')}`),m.purchases==null?null:-m.purchases],[t('shipment'),-state.shipping],[t('install'),m.install==null?null:-m.install],[t('outbound'),-state.outbound],[t('cashCost')+(m.priceComplete?'':` · ${t('partial')}`),m.expenses==null?null:-m.expenses],[t('ownedValue'),m.opportunity==null?null:-m.opportunity],[t('econCost')+(m.priceComplete?'':` · ${t('partial')}`),m.economic==null?null:-m.economic],[t('net'),m.net]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="fp-note">${t('cashNote')}</p><p class="fp-note">${t('fixture')}</p><dl class="fp-lines fp-real">${[[t('eiv'),m.eiv],[t('marginBlock'),m.profitPerBlock],[t('profitHour'),m.profitPerHour]].map(([l,v])=>`<div><dt>${l}</dt><dd>${money(v)}</dd></div>`).join('')}</dl></section>
-   <section class="panel fp-real"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>`;
+   <section class="panel fp-real"><h3 class="fp-panel-title">${t('comparison')}</h3><div class="fp-comparison" style="border:0;margin:0;padding:0"><h4>${t('vsStock')}</h4><strong>${money(m.profit)}</strong><p>${t('vsStockNote')}</p></div><div class="fp-comparison"><h4>${t('vsBuy')}</h4><strong>${money(m.buySaving)}</strong><p>${t('vsBuyNote')}</p></div></section></div></details></section>
+   ${renderIndustry()}`;
   // Replacing the DOM detaches the focused field and Chrome then fires its change: that is not a confirmation.
   repainting=true;try{root.innerHTML=html;}finally{repainting=false;}
   root.querySelectorAll(icons).forEach(i=>{const old=loadedIcons.get(iconKey(i));if(old)i.replaceWith(old);});
@@ -944,9 +1031,13 @@ const ProductionUI=(()=>{
    copy.replaceChildren(document.createTextNode(displayAmount),unit);
   });
   const refocus=active&&focusTargets.find(selector=>active.matches(selector));
-  if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
+  if(keep)root.querySelector(keep)?.focus({preventScroll:true});
+  else if(refocus)root.querySelector(refocus)?.focus({preventScroll:true});
   else if(charFocus)(root.querySelector(charFocus)??root.querySelector('[data-char-add]'))?.focus({preventScroll:true});
-  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.charField?`[data-char-field="${focus.charField}"][data-char="${focus.char}"]`:focus.rename!=null?`[data-char-rename="${focus.rename}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.repeat?'[data-plan-repeat]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
+  else if(focus){const selector=focus.material?`[data-material="${focus.material}"][data-id="${focus.id}"]`:focus.charField?`[data-char-field="${focus.charField}"][data-char="${focus.char}"]`:focus.rename!=null?`[data-char-rename="${focus.rename}"]`:focus.paid!=null?`[data-paid-amount="${focus.paid}"]`:focus.mine?'[data-result-mine]':focus.repeat?'[data-plan-repeat]':focus.checkInput?`[data-check-input="${focus.checkInput}"]`:`[data-state="${focus.key}"]`;const next=root.querySelector(selector);if(next){if(retainedOwned){const {selectionStart:a,selectionEnd:b,selectionDirection:d}=retainedOwned;
+   // The kept node takes the state attributes of the new one (a limit warning appears or goes while the user types).
+   for(const name of ['aria-invalid','aria-describedby','aria-label','disabled'])if(next.hasAttribute(name))retainedOwned.setAttribute(name,next.getAttribute(name));else retainedOwned.removeAttribute(name);
+   next.replaceWith(retainedOwned);retainedOwned.focus({preventScroll:true});if(a!=null)retainedOwned.setSelectionRange(a,b,d);}else{next.value=focus.value;next.focus({preventScroll:true});}}}
   paintJobs(m);
   fitMaterialStats();
   // FB-PLAN-03: «Sistema · Instalación» is on Plan itself: it needs the catalog (systems/stations) once assets are authorized.
@@ -1077,6 +1168,8 @@ const ProductionUI=(()=>{
    if(name)c.name=name;else delete c.name;
    state.chars[i]=c;savePlan();
   }
+  // IND-09: the typed name may link the row to a character: its data is asked now.
+  ensureIndustry();
   if(defer){renderAfterFocus();return;}
   render();root.querySelector(`[data-char-name="${i}"]`)?.focus({preventScroll:true});
  }
@@ -1314,6 +1407,7 @@ const ProductionUI=(()=>{
   syncProductionSystem();
   render();
   resumeInventory();
+  ensureIndustry();
   if(writeRoute&&document.body.dataset.mmView==='production')syncAppRoute();
   if(tab==='result'){
    const estimate=calculateManufacturing();
@@ -1398,25 +1492,64 @@ const ProductionUI=(()=>{
   const item=e.target.closest('[data-production-item]');if(item)updatePrices(Number(item.dataset.productionItem));
   if(e.target.closest('[data-production-system]')){if(systemState==='ok')updateSystem(true);else syncProductionSystem(true);}
   if(e.target.closest('[data-install-retry]'))refreshInstall();
-  if(e.target.closest('[data-production-skills]')){
-   if(!pilotSkills){skillNotice=t('noSkills');render();return;}
-   // ESI-ACC-001 (REVISION-1-2 P0): keep the manual levels the first time a character's levels replace them.
-   for(const key of ['industry','advanced'])if(!(key in skillManual))skillManual[key]=state[key];
-   state.industry=pilotSkills.get(3380)??0;state.advanced=pilotSkills.get(3388)??0;skillNotice=t('skillSource');render();
-  }
  });
- // A level typed after applying a character's levels is manual from then on.
- root.addEventListener('change',e=>{const key=e.target.dataset?.state;if(key!=='industry'&&key!=='advanced')return;
-  delete skillManual[key];if(draftSkills){delete draftSkills.esi[key];delete draftSkills.manual[key];}},true);
- let pilotSkills=null;
- // null = the character changed or left: its levels go and the manual ones come back.
- window.mmProductionSkills=skills=>{pilotSkills=skills?new Map(skills.map(x=>[x.skill_id,x.active_skill_level])):null;
-  if(skills||!Object.keys(skillManual).length)return;
-  Object.assign(state,skillManual);skillManual={};skillNotice='';if(active)render();};
  const cacheNames=()=>active?fuels.flatMap(f=>[f.name,f.name+' Blueprint',...f.materials.map(m=>m.name)]):[];
  window.mmProductionCacheNames=cacheNames;
  window.mmProductionRender=()=>{if(document.body.dataset.mmView==='production')render();};
 root.addEventListener('toggle',e=>{if(e.target.id==='fp-industry-profile'&&e.target.open)ensureCatalog();},true);
+ // ---------- Loading by character (IND-03/IND-09). ensure() only asks what is absent or expired; one timer wakes the next expiry. ----------
+ // The ids a view needs: every record in Industria; in every other tab the characters the plan rows are linked to (the time of
+ // Resultado, Pasos and Materiales depends on them as much as Planeación's). Nothing else is asked.
+ function industryIds(){
+  const api=industryApi();
+  if(!api)return [];
+  if(state.tab==='industry')return api.chars().map(c=>c.id);
+  return [...new Set(linkRows().filter(Boolean).map(v=>v.id))];
+ }
+ let industryTimer=0;
+ function scheduleIndustry(ids=industryIds()){
+  clearTimeout(industryTimer);industryTimer=0;
+  const api=industryApi(),soon=api&&active&&!root.hidden&&ids.length?api.next(ids):null;
+  if(soon==null)return;
+  industryTimer=setTimeout(()=>{industryTimer=0;ensureIndustry();},Math.min(2147483000,Math.max(1000,soon-Date.now())));
+ }
+ function ensureIndustry(options){
+  const api=industryApi();
+  if(!api||!active||root.hidden)return;
+  const ids=industryIds();
+  if(ids.length)api.ensure(ids,options);
+  scheduleIndustry(ids);
+ }
+ // Product names of the jobs on screen: catalog data, asked once.
+ function wantIndustryNames(){
+  const api=industryApi();
+  if(!api||state.tab!=='industry')return;
+  api.names(api.chars().flatMap(c=>api.view(c.id)?.list??[]).map(j=>j.type));
+ }
+ // Every load, identity, access or cache event repaints the visible view once (coalesced). A new epoch also asks again.
+ let industryPaint=0;
+ industryApi()?.onChange(reason=>{
+  if(!active||root.hidden)return;
+  if(reason==='reset')ensureIndustry();else scheduleIndustry();
+  if(reason!=='names')wantIndustryNames();
+  if(industryPaint)return;
+  industryPaint=setTimeout(()=>{industryPaint=0;if(active&&!root.hidden)renderAfterFocus();},30);
+ });
+ root.addEventListener('click',e=>{
+  let el;
+  if((el=e.target.closest('[data-ind-grant]'))){industryApi()?.authorize(Number(el.dataset.indGrant));return;}
+  if((el=e.target.closest('[data-ind-retry]'))){
+   const id=Number(el.dataset.indRetry),view=industryApi()?.view(id);
+   if(view)industryApi().ensure([id],{force:true,kinds:Industry.KINDS.filter(k=>view[k].status==='error')});
+   render();return;
+  }
+  if(e.target.closest('[data-ind-add]')){document.getElementById('eveAddCharacter')?.click();return;}
+  // «Cambiar»: opens Materiales and puts the focus on the station filter if it is enabled, else on its first enabled control.
+  if(e.target.closest('[data-site-change]')){
+   setTab('materials');
+   (root.querySelector('[data-import-station]:not(:disabled)')||root.querySelector('#fp-materials :is(select,button,input,summary):not(:disabled)'))?.focus();
+  }
+ });
  window.mmProductionShown=tab=>{active=true;root.hidden=false;setTab(tab??state.tab,false);};
  return {state,calculate,render,cacheNames,updatePrices,updateSystem,setExpanded(ids){expanded=new Set(ids.map(String));render();},setTab};
 })();

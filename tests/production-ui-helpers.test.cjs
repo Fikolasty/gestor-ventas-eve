@@ -34,13 +34,14 @@ test('production.js applies cleanDecimal to the index and the four percent field
   for(const key of ['index','facilityTax','sccTax','alphaTax','regionTax'])assert.match(production,new RegExp(`input\\('${key}',t\\('${key}'\\),'any',cleanDecimal\\)`),key);
 });
 test('profile buttons follow their fields and the inline margin is gone',()=>{
-  const system=production.indexOf("systemStationSelects('site')"),index=production.indexOf("input('index'"),button=production.indexOf('mm-form-action" data-production-system');
+  const system=production.indexOf("systemStationParts('site')"),index=production.indexOf("input('index'"),button=production.indexOf('mm-form-action" data-production-system');
   assert.ok(system>0&&system<index&&index<button);
-  const skills=production.indexOf("input('advanced'"),skillButton=production.indexOf('mm-form-action" data-production-skills');
-  assert.ok(skills>0&&skills<skillButton);
+  // IND-04: «Sincronizar Habilidades» is gone; Industry and Advanced Industry stay as the manual entries of the profile.
+  assert.ok(production.indexOf("input('advanced'")>index);
+  assert.ok(!production.includes('data-production-skills'));
   assert.ok(!production.includes('class="fp-fields" style="margin-top:16px"'));
   assert.match(production,/id="fp-industry-profile" class="[^"]*mm-form-scope/);
-  assert.equal((production.match(/mm-form-action/g)||[]).length,2);
+  assert.equal((production.match(/mm-form-action/g)||[]).length,1);
 });
 test('the profile has neither a System ID field nor a manual security select',()=>{
   assert.ok(!production.includes("input('systemId'"));

@@ -629,3 +629,18 @@ test('14 · REVISION-3-1 P1: other tabs are told when an import or Borrar Todo w
  assert.equal((await tab(refused).clearAll()).status,'signal-failed');
  assert.equal(refusedSeen.at(-2),Accounts.RESTORE_REVERTED);assert.equal(refusedSeen.at(-1),null);
 });
+
+test('IND: Industry reads any record through Accounts.refresh and is wired to every identity and cache event',()=>{
+ const sso=read('src/js/auth/eve-sso.js'),industry=read('src/js/services/industry.js');
+ // The token capability: frozen, restricted, and the renewal goes through the one serialized refresh of Accounts.
+ assert.match(sso,/window\.mmIndustryAuth=Object\.freeze\(\{read:industryAuth\.read,authorize:industryAuthorize\}\)/);
+ assert.match(industry,/accounts\.refresh\(id,m\|\|\{\}\)/);
+ assert.doesNotMatch(industry,/window\./,'the data module exposes nothing');
+ // Identity change, other tab, permission switch, Olvidar and «Borrar Caché» all reach the epoch.
+ assert.match(sso,/const refreshUI=\(\)=>\{const on=!!session;\s*\/\/[^\n]*\n\s*industryCheck\(\);/);
+ assert.match(sso,/industryCheck\(\);\s*reconcile\(\);/);
+ assert.match(sso,/esiClearCache\(\);industry\.clear\(\)/);
+ // The active character is never what a read is for: no mmProductionSkills copy of the active levels survives.
+ assert.doesNotMatch(sso,/mmProductionSkills/);
+ assert.doesNotMatch(read('src/js/ui/production.js'),/mmProductionSkills|skillManual|pilotSkills/);
+});

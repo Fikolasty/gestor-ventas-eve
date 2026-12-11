@@ -74,6 +74,18 @@
   const accounts=Accounts.create({storage,locks:navigator.locks||null,fetch:(url,opt)=>fetch(url,opt),client:EVE_CLIENT_ID,
     base:ESI_SCOPES.base,catalog:ESI_SCOPE_CATALOG,verifyJwt:(token,opt)=>verifyJwt(token,opt),validators,extraPlans});
   let session=null,refreshPending=null,pendingFor=null,sessionEpoch=0,syncSerial=0,applyingESI=false;
+  // IND-03/IND-04: industry per character. The token of any record (not only the active one) lives in this closure;
+  // the screens only see get/ensure/view and the events, never a token.
+  const industryAuth=Industry.createAuth({accounts,session:()=>session,renew:()=>renew(),fetch:(url,opt)=>esiNetworkFetch(url,opt)});
+  const industry=Industry.create({accounts,auth:industryAuth,
+    names:ids=>esiFetch('/universe/names/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids)}).then(r=>r.json())});
+  // What decides whether a character read before is still trusted: who is active and each record's generation, access and scopes
+  // (a refresh rotation or a renewed session changes none of it, so it does not discard loads in flight).
+  let industrySignature=null;
+  function industryCheck(){
+    const doc=accounts.read(),signature=JSON.stringify([doc.active,Object.values(doc.chars).map(c=>[c.id,c.gen,c.refresh!=null,c.scopes])]);
+    if(signature!==industrySignature){industrySignature=signature;industry.invalidate();}
+  }
   const revisions=new Map();
   const trackEdit=e=>{if(!applyingESI&&e.target.id&&(e.target.dataset.mmSkillSource!=='esi'||e.isTrusted)){revisions.set(e.target.id,(revisions.get(e.target.id)||0)+1);if(e.isTrusted)delete e.target.dataset.mmSettingSource;}};
   $e('settings').addEventListener('input',trackEdit);$e('settings').addEventListener('change',trackEdit);
@@ -143,6 +155,8 @@
     }
   }
   const refreshUI=()=>{const on=!!session;
+    // A new identity, access or permission invalidates everything read by character (a new epoch for the flows in flight).
+    industryCheck();
     if(on){$e('evePilotName').removeAttribute('data-i18n');$e('evePilotName').classList.add('no-tr');$e('evePilotName').textContent=session.name;}
     else{$e('evePilotName').classList.remove('no-tr');$e('evePilotName').dataset.i18n='sso.connect';$e('evePilotName').textContent=tx('sso.connect');}
     $e('eveProfile').hidden=$e('eveLogout').hidden=syncButton.hidden=!on;
@@ -225,6 +239,16 @@
     assets:page=>{if(!Number.isSafeInteger(page)||page<1)throw Error('Invalid page');return inventoryRequest('?compatibility_date=2026-10-01&page='+page);},
     names:ids=>{if(!Array.isArray(ids)||ids.length>1000||ids.some(id=>!Number.isSafeInteger(id)||id<=0))throw Error('Invalid asset IDs');return inventoryRequest('names/?compatibility_date=2026-10-01',ids);}
   });
+  // IND-03: the records for the Industry tab and Planeación, without tokens. «Dar Permiso» asks only what is missing.
+  const industryChars=()=>Object.values(accounts.read().chars).map(c=>({id:c.id,name:c.name,access:c.refresh!=null,scopes:[...c.scopes]}));
+  function industryAuthorize(id){
+    const c=accounts.read().chars[id];if(!c)return;
+    const add=c.refresh==null?[]:[Industry.SCOPE.implants,Industry.SCOPE.jobs].filter(s=>!c.scopes.includes(s));
+    startLogin({char:id,scopes:accounts.scopesFor(id,{add})});
+  }
+  window.mmIndustryAuth=Object.freeze({read:industryAuth.read,authorize:industryAuthorize});
+  window.mmIndustry=Object.freeze({chars:industryChars,get:industry.get,view:industry.view,ensure:industry.ensure,next:industry.next,invalidate:industry.invalidate,
+    clear:industry.clear,names:industry.names,nameOf:industry.nameOf,onChange:industry.onChange,authorize:industryAuthorize});
   // C3: every ESI-sourced field goes back to the manual value it replaced and is marked manual.
   function restoreManual(){
     applyingESI=true;
@@ -254,7 +278,7 @@
   function dropSession(){
     // REVISION-1-2 P1: a profile update of the previous character never blocks the next one's sync.
     sessionEpoch++;syncButton.disabled=false;esiProcessingSkills=null;restoreManual();readSkills(false);SkillUI.setPilot(null);
-    window.mmProductionSkills?.(null);window.mmOmegaSkills?.(null);session=null;
+    window.mmOmegaSkills?.(null);session=null;
     if(setAlliance('')&&typeof refresh==='function')refresh();refreshUI();
   }
   // REVISION-2-2 P1: the manual prices typed for one market never price another. Whenever the automatic market
@@ -319,7 +343,6 @@
         readSkills(false);
       }finally{applyingESI=false;}
       SkillUI.setPilot({name:session.name,skills:data.skills});
-      window.mmProductionSkills?.(data.skills);
       window.mmOmegaSkills?.({id:pilotId,name:session.name,skills:data.skills});
     })()]:[];
     // Optional scopes (Implantes…) never count as missing access (ESI-ACC-001 §5).
@@ -409,6 +432,8 @@
       return;
     }
     if(e.key!==null&&e.key!==Accounts.KEY)return;
+    // Another tab changed the records (access, scope, generation or the active one): what was read is no longer trusted.
+    industryCheck();
     reconcile();
   });
   // Backup. «Incluir Acceso» is never saved: unchecked on every load and after every export (C7).
@@ -438,7 +463,7 @@
     // REVISION-2-1 P1: other tabs could not be told to freeze (storage full): the file is valid and can be used again.
     if(r.status==='signal-failed'){openProfile();status(tx('sso.accounts.storageFull'));}else invalid();
   });
-  $e('eveClearCache').addEventListener('click',async()=>{await accounts.clearCache();esiClearCache();status(tx('sso.accounts.cacheCleared'));});
+  $e('eveClearCache').addEventListener('click',async()=>{await accounts.clearCache();esiClearCache();industry.clear();status(tx('sso.accounts.cacheCleared'));});
   $e('eveClearAll').addEventListener('click',async()=>{
     if(!confirm(tx('sso.accounts.clearAllConfirm')))return;
     stFreeze();const r=await accounts.clearAll();

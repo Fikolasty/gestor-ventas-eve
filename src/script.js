@@ -271,7 +271,7 @@ function removeFromPaste(name){
   syncFromPaste(false);
 }
 
-/*__MODULE_ESI__*//*__MODULE_ACCOUNTS__*//*__MODULE_PRODUCTION_SERVICE__*/// ================= Verificación del pegado contra la API =================
+/*__MODULE_ESI__*//*__MODULE_ACCOUNTS__*//*__MODULE_INDUSTRY__*//*__MODULE_PRODUCTION_SERVICE__*/// ================= Verificación del pegado contra la API =================
 // El juego redondea el volumen a 2 decimales → tolerancia 0.005 + 0.1%.
 function verify(o,allowDeduce){
   const ch=[];o.checks=ch;const a=o.jita;

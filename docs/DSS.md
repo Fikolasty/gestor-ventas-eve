@@ -3583,3 +3583,41 @@ Pedido explícito del propietario; solo layout de Planeación. Ninguna fórmula,
 **Limitaciones:** el tiempo es el promedio del modelo, no una simulación de ciclos; Skills III hereda su aviso de estimación. Hay dos selectores de hielo (valoración ISK y tiempo); el de tiempo toma del primero solo su valor inicial.
 
 **Estado:** candidata local, no publicada.
+
+## Producción: Industria por personaje — IND-01…IND-09 (2026-12-11, candidata local, tamaño C)
+
+**Decisión:** Producción gana una quinta pestaña **Industria** (`#produccion/industria`, la última, así que Planeación, la tecla Inicio y las rutas existentes no se mueven) con una tarjeta por registro de «Permisos Y Respaldo»: retrato y nombre, indicador «Slots Libres X / Y» (caja de 30 px, relleno en porcentaje, el texto no se parte) y «Investigación X / Y», implante con su **código** (`BX-804 −4%`, nunca «ESI»), y una fila por trabajo (icono de 32 px, nombre, tipo, runs, «Termina …» o «Listo»). Solo lectura. Sin permiso: «Dar Permiso» (pide solo lo que falta, para ese personaje; el activo no cambia). Cargando: «—»; error: «Sin Datos» + «Reintentar»; sin registros: «Sin Personajes» + «Añadir Personaje».
+
+**Planeación:** una fila se vincula a un personaje **por su nombre** (el que el usuario escribe con el control de renombrar, que ahora ofrece los nombres de los registros en un `datalist`). No hay campo nuevo, ni vínculo automático del Principal, ni escritura sin edición del usuario; el plan v2, su lector, el respaldo y el rollback no cambian. La fila vinculada muestra «Slots Libres X / Y» (el hueco se conserva, invisible, cuando no hay dato, para que Trabajos quede en su columna), el implante por estado y lee sus habilidades por id. Casillas de 36 px.
+
+| Fila | Casilla de implante | Factor |
+|---|---|---|
+| Sin vínculo, o vinculada con `denied`/`noAccess` | «Implante −4%» manual | ×0,96 si está marcada |
+| Vinculada, leída con BX | su código | el del BX si está marcada |
+| Vinculada, leída sin BX | «Sin Implante», desactivada | ×1 aunque la preferencia guardada sea `true` |
+| Vinculada, cargando o `error` | «—» o «Sin Datos», desactivada | ×1 y el tiempo es «—» (`pending:'chars'`) |
+
+**Habilidades:** se retira «Sincronizar Habilidades» (y `pilotSkills`, `skillManual`, `draftSkills`, `mmProductionSkills`, el campo del borrador y su aviso). Industry y Advanced Industry del perfil son entradas **manuales** para las filas sin vínculo; una fila vinculada con lectura `ok` usa los niveles de su personaje. Cambiar el activo no altera ninguna fila vinculada. Un borrador antiguo con `skillManual` se ignora. Consecuencia de layout: sin el botón, la rejilla del «Perfil Industrial y Logística» pasa a Industry · Advanced · Instalación en la misma fila y «Envío a Jita» ocupa la fila completa; las claves `production.syncSkills`, `noSkills` y `skillSource` quedan sin uso y no se borran.
+
+**Límite de slots:** los Trabajos de las filas de un mismo personaje se suman y se comparan con sus slots libres. Si se superan: borde ámbar (`--thrust`, `data-over`) en la casilla, `aria-invalid` y `aria-describedby` hacia «Slots Libres N» solo para lectores de pantalla; el valor tecleado no se recorta. `startJobs()` lo comprueba otra vez con una resolución y una lectura nuevas, no inicia el lote y enfoca la primera casilla marcada (cambia a Planeación). Con slots desconocidos no hay aviso ni bloqueo.
+
+**Producción Prevista:** Sistema, Estación Hangar (la del filtro de Materiales, solo lectura, o «—») y Estación Producción comparten una columna de cajas de 84×30 px: vacía, «Cambiar» (abre Materiales y enfoca el filtro de estación si está habilitado, si no su primer control habilitado) y la etiqueta del tipo detectado (o el selector de tipo en la misma caja). Rigs e impuesto de estructura **no se leen de ESI**: siguen manuales en el perfil.
+
+**Defecto evitado:** OQ-038. **Pruebas:** `tests/industry-characters.test.cjs` (diez casos del diseño), `tests/production-groups.test.cjs`, `tests/accounts-esi.test.cjs`, `tests/ui-copy-quality.test.cjs`, `tests/browser_industry_characters.py`, `tests/browser_accounts_esi.py` y `tests/browser_production205.py` ajustados.
+
+| ID | Requisito | Riesgo | Aceptación observable | Prueba | Estado |
+|---|---|---|---|---|---|
+| IND-01 | Slots y slots libres por personaje | Medio | Con fixture 5/5 y 9 activos: «Slots Libres 2 / 11» | Node 1, navegador, manual 1 y 3 | NOT_RUN en manual |
+| IND-02 | Implante con código, sin «ESI»; bono solo si está confirmado | Alto (cálculo) | `BX-804 −4%`; `true` sin BX, pendiente o fallido dan ×1 | Node 2 y 7, navegador | NOT_RUN en manual |
+| IND-03 | Solo con permiso y scope vigentes; si no, «Dar Permiso» | Alto (ESI/SSO) | Cero peticiones sin scope o con token sin scope; la pérdida de acceso con el mismo `gen` oculta los datos | Node 3 y 5b/5c, manual 2 y 6 | NOT_RUN en manual |
+| IND-04 | Sin copias de datos de personaje; id fijado por flujo; invalidación por evento | Alto (estado) | Gen, acceso, scope, activo o caché cambiados a mitad de la carga: sin datos cruzados ni viejos; habilidades por id | Node 5, 7 y 9, navegador, manual 5 | NOT_RUN en manual |
+| IND-05 | Errores sin romper la pantalla; foco conservado | Medio | 500/timeout dan «Sin Datos» + «Reintentar»; el foco sigue en la misma acción e id tras repintar | Node 6, navegador | NOT_RUN en manual |
+| IND-06 | Trabajos ≤ slots libres por id | Medio | `data-over` + `aria-invalid`; `startJobs()` no inicia por encima del límite (exacto, 0, dos filas) | Node 8, navegador, manual 4 | NOT_RUN en manual |
+| IND-07 | Geometría de Planeación: 36 px, columna Trabajos, 84×30 | Medio | Medidas ±1 px a 390–1440, Dark/Light, es/en | navegador y capturas | NOT_RUN en manual |
+| IND-08 | Rigs e impuesto de estructura no se leen de ESI | Bajo | Siguen manuales en «Perfil Industrial y Logística» | revisión del diff | NOT_RUN |
+| IND-09 | Carga en Planeación sin pasar por Industria | Medio | Acceso directo y caducidad repintan los chips | navegador, manual 4 | NOT_RUN en manual |
+
+**Riesgos y límites:** (1) se desconoce si `/characters/{id}/industry/jobs/` incluye los trabajos que el personaje instaló para su corporación: de no incluirlos, «Slots Libres» es una cifra **conocida** (parcial), no exacta; leer trabajos corporativos queda fuera de alcance y se anota aquí tras la prueba manual. (2) El bono de BX-801 (−1 %) tiene el ID confirmado pero el bono no se pudo comprobar (timeout de ESI): se verifica en la prueba manual. (3) Un personaje renombrado en EVE deja de coincidir y su fila vuelve a ser manual hasta reescribir el nombre. (4) Cinco pestañas a 390 px: la barra desplaza dentro de sí misma si no caben, sin scroll horizontal de la página. (5) ESI/SSO real no probado extremo a extremo; todo lo anterior se verificó con ESI simulado.
+
+**Estado:** candidata local. Tarea C (toca `auth/`, `services/` y `domain/`): revisión de Codex obligatoria (sin sustituto), prueba manual del propietario con ESI real y publicación solo con «APRUEBA industria-personajes probado». No es LIVE.
+

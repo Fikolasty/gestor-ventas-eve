@@ -259,53 +259,53 @@ class AccountsTests(unittest.TestCase):
   page=page or self.page;self.open_profile(page)
   page.locator(f'#eveAccountsTable [data-row="{character}"] [data-act="use"]').click();self.wait_session(character,page)
 
- def test_switching_character_restores_manual_production_skills(self):
-  # REVISION-1-2 P0: A's Industry levels applied in Production never time B's jobs.
+ def test_switching_character_never_changes_the_manual_production_skills(self):
+  # IND-04: Industry and Advanced Industry of the profile are manual entries; «Sincronizar Habilidades» is gone, so
+  # no character (A or B) ever writes them: switching the active character leaves the levels and the time as typed.
   self.seed([record(A,'ra',BASE),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
   levels="[ProductionUI.state.industry,ProductionUI.state.advanced]";time_="ProductionUI.calculate().seconds"
   show="""()=>{togglePanel('settings',false);selectAppModule('production');ProductionUI.setTab('plan');
    document.querySelector('#fp-industry-profile').open=true;ProductionUI.render()}"""
   p.evaluate("()=>{ProductionUI.state.industry=2;ProductionUI.state.advanced=1}");p.evaluate(show)
   manual=p.evaluate(time_);self.assertGreater(manual,0)
-  p.locator('[data-production-skills]').click()
-  self.assertEqual(p.evaluate(levels),[5,4],'A applied its levels')
-  self.assertLess(p.evaluate(time_),manual)
+  self.assertEqual(p.locator('[data-production-skills]').count(),0,'the button was retired')
   self.use(B)
-  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never those of A')
+  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels stay, never those of A or B')
   self.assertEqual(p.evaluate(time_),manual)
-  # A level typed after applying ESI is the user's: it stays when the character changes again.
-  p.evaluate(show);p.locator('[data-production-skills]').click();self.assertEqual(p.evaluate(levels),[1,1])
+  # A level typed by the user stays when the character changes again.
+  p.evaluate(show)
   p.evaluate("""()=>{const e=document.querySelector('#fp-industry-profile input[data-state="industry"]');e.value='3';
    e.dispatchEvent(new Event('change',{bubbles:true}))}""")
   self.use(A)
   self.assertEqual(p.evaluate(levels),[3,1])
 
- def test_consent_round_trip_keeps_the_manual_production_skills(self):
-  # REVISION-2-1 P0: A's levels applied before the inventory consent never time B's jobs after it.
+ def test_consent_round_trip_keeps_the_manual_production_skills_and_ignores_an_old_draft_field(self):
+  # IND-04: the consent draft no longer carries levels; one that still has the old skillManual field is ignored.
   self.refreshes['ra']=(A,[SKILL,STANDINGS],None)
   self.seed([record(A,'ra',[SKILL,STANDINGS]),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
   levels="[ProductionUI.state.industry,ProductionUI.state.advanced]";time_="ProductionUI.calculate().seconds"
   p.evaluate("""()=>{ProductionUI.state.industry=2;ProductionUI.state.advanced=1;togglePanel('settings',false);
    selectAppModule('production');ProductionUI.setTab('plan');document.querySelector('#fp-industry-profile').open=true;ProductionUI.render()}""")
   manual=p.evaluate(time_)
-  p.locator('[data-production-skills]').click();self.assertEqual(p.evaluate(levels),[5,4],'A applied its levels')
   p.evaluate("ProductionUI.setTab('materials')");p.locator('#fp-materials [data-import-fetch]').click()
   p.wait_for_function("()=>sessionStorage.getItem('mm.production.authDraft')")
+  self.assertNotIn('skillManual',p.evaluate("JSON.parse(sessionStorage.getItem('mm.production.authDraft'))"))
+  p.evaluate("()=>{const d=JSON.parse(sessionStorage.getItem('mm.production.authDraft'));d.skillManual={industry:0,advanced:0};sessionStorage.setItem('mm.production.authDraft',JSON.stringify(d))}")
   self.callback(A,[SKILL,STANDINGS]+[ASSETS,STRUCTURES],'ra2');self.wait_session(A)
-  self.assertEqual(p.evaluate(levels),[5,4],'the draft brings back A\'s applied levels')
+  self.assertEqual(p.evaluate(levels),[2,1],'the draft restores the typed levels and ignores the old field')
+  self.assertEqual(p.evaluate(time_),manual)
   self.use(B)
-  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels come back, never those of A')
+  self.assertEqual(p.evaluate(levels),[2,1],'the manual levels stay, never those of A')
   self.assertEqual(p.evaluate(time_),manual)
 
  def test_consent_back_after_another_page_made_b_active_keeps_the_manual_production_skills(self):
-  # REVISION-2-2 P0: A applied its levels and asked for consent; meanwhile another page made B the active record.
+  # IND-04: A asked for consent; meanwhile another page made B the active record: B is timed with the manual levels.
   self.refreshes['ra']=(A,[SKILL,STANDINGS],None)
   self.seed([record(A,'ra',[SKILL,STANDINGS]),record(B,'rb',BASE)]);self.wait_session(A);p=self.page
   levels="[ProductionUI.state.industry,ProductionUI.state.advanced]";time_="ProductionUI.calculate().seconds"
   p.evaluate("""()=>{ProductionUI.state.industry=2;ProductionUI.state.advanced=1;togglePanel('settings',false);
    selectAppModule('production');ProductionUI.setTab('plan');document.querySelector('#fp-industry-profile').open=true;ProductionUI.render()}""")
   manual=p.evaluate(time_)
-  p.locator('[data-production-skills]').click();self.assertEqual(p.evaluate(levels),[5,4],'A applied its levels')
   p.evaluate("ProductionUI.setTab('materials')");p.locator('#fp-materials [data-import-fetch]').click()
   p.wait_for_function("()=>sessionStorage.getItem('mm.production.authDraft')")
   p.evaluate(f"()=>{{const d=JSON.parse(localStorage.getItem('{KEY}'));d.active={B};localStorage.setItem('{KEY}',JSON.stringify(d));}}")

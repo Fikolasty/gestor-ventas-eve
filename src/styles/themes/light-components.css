@@ -354,3 +354,9 @@ html.light .paste-miss b{color:var(--prod-blue-text)}
 html.light .paste-miss li{color:var(--mut)}
 html.light .paste-miss li.more{color:var(--dim)}
 html.light .hero-intro>.paste .paste-head .status.info{color:var(--prod-blue-text)!important}
+/* IND-01..IND-09: Industria por personaje. Same geometry as Dark; only surfaces and borders. */
+html.light #production .fp-cf-box[data-over],html.light #production .fp-cf-box[data-over]:focus-within{border-color:var(--thrust)}
+html.light #production .fp-ind-card,html.light #production .fp-site-kind{background:var(--surface-card)}
+html.light #production .fp-ind-gauge{background:rgba(0,0,0,.055);border-color:rgba(31,30,29,.133)}
+html.light #production .fp-slots{background:color-mix(in srgb,var(--prod-blue) 9%,var(--surface-card))}
+html.light #production .fp-site-hangar{border-color:var(--line2)}

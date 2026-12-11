@@ -83,7 +83,7 @@ PROFILE_JS='''()=>{
   // The visible control box: ISK wrapper, rig select, output or select/input; the checkbox row is its own label.
   const produce=e.classList.contains('fp-produce-here'),c=produce?e:e.matches('input,select,button')?e:e.querySelector('.fp-isk-input,.fp-rig-pick>select,output,select,input'),r=e.getBoundingClientRect(),cr=c.getBoundingClientRect();
   const inner=c.matches('.fp-isk-input')?c.querySelector('input'):c;
-  const key=e.dataset.productionSystem!==undefined?'system':e.dataset.productionSkills!==undefined?'skills':produce?'produce':c.tagName==='OUTPUT'?'security':
+  const key=e.dataset.productionSystem!==undefined?'system':produce?'produce':c.tagName==='OUTPUT'?'security':
    inner.dataset.siteSystem!==undefined?'site-system':inner.dataset.siteStation!==undefined?'site-station':inner.dataset.state;
   return {el:e,ctl:produce?e:inner,cell:r,control:cr,isButton:e.tagName==='BUTTON',key};
  });
@@ -155,11 +155,13 @@ class ProductionTests(unittest.TestCase):
  def test_native_market_system_and_navigation(self):
   # FB-CHECKLIST-01 (CAMBIA): Planeación · Materiales · Pasos · Resultado; the ids keep their stored names.
   self.show()
-  self.assertEqual(self.p.locator('.fp-tabs [role=tab]').evaluate_all('l=>l.map(e=>[e.id,e.textContent.trim()])'),[['fp-tab-plan','Planeación'],['fp-tab-materials','Materiales'],['fp-tab-steps','Pasos'],['fp-tab-result','Resultado']])
-  self.p.locator('#fp-tab-plan').press('End');self.assertTrue(self.p.locator('#fp-result').is_visible())
+  self.assertEqual(self.p.locator('.fp-tabs [role=tab]').evaluate_all('l=>l.map(e=>[e.id,e.textContent.trim()])'),[['fp-tab-plan','Planeación'],['fp-tab-materials','Materiales'],['fp-tab-steps','Pasos'],['fp-tab-result','Resultado'],['fp-tab-industry','Industria']])
+  # IND-01: «Industria» is the fifth and last tab: End reaches it, ArrowLeft goes back to Resultado, and Home / wrap-around still work.
+  self.p.locator('#fp-tab-plan').press('End');self.assertTrue(self.p.locator('#fp-industry').is_visible())
+  self.p.locator('#fp-tab-industry').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-result').is_visible())
   self.p.locator('#fp-tab-result').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-steps').is_visible())
   self.p.locator('#fp-tab-steps').press('Home');self.assertTrue(self.p.locator('#fp-plan').is_visible())
-  self.p.locator('#fp-tab-plan').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-result').is_visible())
+  self.p.locator('#fp-tab-plan').press('ArrowLeft');self.assertTrue(self.p.locator('#fp-industry').is_visible())
   self.p.locator('#fp-tab-materials').click();self.p.locator('[data-production-refresh]').click();self.p.wait_for_function('()=>!document.querySelector("[data-production-refresh]").disabled')
   self.assertEqual(self.p.evaluate('ProductionUI.calculate().purchases>0'),True)
   self.p.locator('#fp-tab-plan').click()
@@ -617,7 +619,8 @@ class ProductionTests(unittest.TestCase):
   for c in info['controls']:
    self.assertLessEqual(abs(c['h']-40),.5,(label,'control height',c['key'],c['h']))
   self.assertEqual({c['fs'] for c in info['controls']},{'14px'},(label,'font size'))
-  names={'skills':self.p.evaluate('()=>tx("production.syncSkills")'),'system':self.p.evaluate('()=>tx("production.systemLoad")')}
+  # IND-04: «Sincronizar Habilidades» is gone; the profile has one button (the system's).
+  names={'system':self.p.evaluate('()=>tx("production.systemLoad")')}
   for c in info['controls']:
    if not c['isButton']:continue
    fit=c['fit']
@@ -629,7 +632,7 @@ class ProductionTests(unittest.TestCase):
    self.assertIsNone(fit['title'],(label,c['key']))
   if info['cols']==3:
    self.assertEqual([r['keys'] for r in info['rows'] if r['keys'][0] not in ('rigM','rigT')],
-    [['index','security','system'],['industry','advanced','skills'],['sccTax','alphaTax','regionTax'],['install','outbound']],(label,'rows'))
+    [['index','security','system'],['industry','advanced','install'],['sccTax','alphaTax','regionTax'],['outbound']],(label,'rows'))
    for row in info['rows']:
     self.assertLessEqual(max(row['bottoms'])-min(row['bottoms']),.5,(label,'row bottoms',row))
   else:
@@ -640,7 +643,7 @@ class ProductionTests(unittest.TestCase):
    # FB-PLAN-03: «Sistema · Instalación · Producir aquí» moved to «Tu lote»; the profile starts with the index.
    self.assertEqual(order[:2],['index','security'],(label,'first row'))
    self.assertLessEqual(abs(byk['outbound']['width']-info['gridW']),1,(label,'outbound spans the last row'))
-   for button,pair in (('skills',['industry','advanced']),('system',['index','security'])):
+   for button,pair in (('system',['index','security']),):
     i=order.index(button);self.assertEqual(order[i-2:i],pair,(label,'pair before button'))
     self.assertGreater(byk[button]['top'],max(byk[k]['bottom'] for k in pair),(label,'button below its pair'))
   return info
@@ -682,13 +685,8 @@ class ProductionTests(unittest.TestCase):
      self.force_profile_width(forced)
      label=(lang,light,forced)
      cols=lambda:self.p.evaluate('()=>getComputedStyle(document.querySelector("#fp-industry-profile .mm-form-grid")).gridTemplateColumns.split(" ").length')
-     self.assertEqual(cols(),3 if forced>580 else 2,(label,'columns before tabbing to skills'))
-     self.p.locator('[data-state="advanced"]').focus();self.p.keyboard.press('Tab')
-     self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-production-skills]")'),label)
-     self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
-     self.p.keyboard.press('Space')
-     self.assertEqual(self.p.locator('#fp-industry-profile [role=status]').inner_text().lower(),self.p.evaluate('()=>tx("production.noSkills")').lower(),label)
      self.assertEqual(cols(),3 if forced>580 else 2,(label,'columns before tabbing to system'))
+     self.assertEqual(self.p.locator('[data-production-skills]').count(),0,(label,'«Sincronizar Habilidades» was retired'))
      self.p.locator('[data-state="index"]').focus();self.p.keyboard.press('Tab')
      self.assertTrue(self.p.evaluate('()=>document.activeElement.matches(".fp-security-output")'),label)
      self.assertNotEqual(self.p.evaluate('()=>getComputedStyle(document.activeElement).outlineStyle'),'none',label)
