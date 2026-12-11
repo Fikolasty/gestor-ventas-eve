@@ -91,6 +91,14 @@ ICE_BY_REGION_REGLA = (
 )
 
 
+SYSTEMS_NOTA = (
+    "Sistemas de k-space (regionID < 11000000) de mapSolarSystems y mapRegions. "
+    "Cada fila: [solarSystemID, nombre en, indice en regions, seguridad]; seguridad h si securityStatus >= 0.45, "
+    "l si > 0 y n en el resto (mismos umbrales que Produccion). El SDE no dice que hielo hay en cada sistema."
+)
+KSPACE_REGION_LIMIT = 11000000
+
+
 class SdeError(Exception):
     pass
 
@@ -181,6 +189,53 @@ def load_sources(zf):
         if d["_key"] in wanted:
             dogma[d["_key"]] = need(d, "dogmaAttributes", f"typeDogma[{d['_key']}]")
     return groups, types, blueprints, materials, attributes, dogma
+
+
+def load_map(zf):
+    """Regiones y sistemas de k-space: solo id, nombre en, region y estado de seguridad."""
+    regions = {}
+    for r in rows(zf, "mapRegions"):
+        key = need(r, "_key", "mapRegions")
+        if key < KSPACE_REGION_LIMIT:
+            regions[key] = need(need(r, "name", f"mapRegions[{key}]"), "en", f"mapRegions[{key}].name")
+    systems = []
+    for s in rows(zf, "mapSolarSystems"):
+        key = need(s, "_key", "mapSolarSystems")
+        region = need(s, "regionID", f"mapSolarSystems[{key}]")
+        if region >= KSPACE_REGION_LIMIT:
+            continue
+        systems.append((key, need(need(s, "name", f"mapSolarSystems[{key}]"), "en", f"mapSolarSystems[{key}].name"),
+                        region, need(s, "securityStatus", f"mapSolarSystems[{key}]")))
+    return regions, systems
+
+
+def security_class(status):
+    # Mismos umbrales que src/js/services/production.js (high >= .45, low > 0, null resto).
+    return "h" if status >= 0.45 else "l" if status > 0 else "n"
+
+
+def build_systems(regions, systems):
+    used = sorted({region for _, _, region, _ in systems})
+    missing = [region for region in used if region not in regions]
+    if missing:
+        raise SdeError(f"sistemas con regionID sin nombre en mapRegions: {missing[:5]}")
+    names = sorted(regions[region] for region in used)
+    index = {region: names.index(regions[region]) for region in used}
+    if len(set(names)) != len(names):
+        raise SdeError("dos regiones de k-space con el mismo nombre")
+    out = []
+    seen_ids, seen_names = set(), set()
+    for key, name, region, status in sorted(systems):
+        if not isinstance(key, int) or key in seen_ids:
+            raise SdeError(f"solarSystemID repetido o no entero: {key}")
+        if not name or name.lower() in seen_names:
+            raise SdeError(f"nombre de sistema vacio o repetido: {name!r}")
+        seen_ids.add(key)
+        seen_names.add(name.lower())
+        out.append([key, name, index[region], security_class(status)])
+    if not out:
+        raise SdeError("mapSolarSystems sin sistemas de k-space")
+    return names, out
 
 
 def mats(items, key_name, where):
@@ -320,12 +375,14 @@ def generate(zip_path, sde):
             raise SdeError(f"latest.jsonl {sde} no coincide con _sde.jsonl del zip {zip_info}")
         sde = zip_info
         groups, types, blueprints, materials, attributes, dogma = load_sources(zf)
+        regions, systems = load_map(zf)
 
     blueprint_rows = build_blueprints(types, blueprints)
     fuel_rows = build_fuel_blocks(groups, types, blueprint_rows)
     ice_rows = build_ice_yields(groups, types, materials)
     skill_rows = build_skills(types, attributes, dogma)
     type_map = build_types(types, collect_type_ids(blueprint_rows, fuel_rows, ice_rows, skill_rows))
+    region_names, system_rows = build_systems(regions, systems)
 
     meta = {"buildNumber": sde["buildNumber"], "releaseDate": sde["releaseDate"]}
     return {
@@ -341,6 +398,7 @@ def generate(zip_path, sde):
             "regiones": [],
         },
         "types.json": {"sde": meta, "types": type_map},
+        "systems.json": {"sde": meta, "nota": SYSTEMS_NOTA, "regions": region_names, "systems": system_rows},
     }
 
 

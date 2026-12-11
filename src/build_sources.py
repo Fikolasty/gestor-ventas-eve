@@ -60,6 +60,7 @@ JS_PARTS = (
     ("/*__MODULE_PLAN_PICKER__*/", ("js", "ui", "plan-picker.js")),
     ("/*__MODULE_JITA__*/", ("js", "ui", "jita.js")),
     ("/*__MODULE_REFRESH__*/", ("js", "app", "refresh.js")),
+    ("/*__MODULE_ICE_MINING__*/", ("js", "domain", "ice-mining.js")),
     ("/*__MODULE_MINING_BRIDGE__*/", ("js", "ui", "mining-bridge.js")),
     ("/*__MODULE_SETTINGS_UI__*/", ("js", "ui", "settings.js")),
     ("/*__MODULE_SKILLS_BRIDGE__*/", ("js", "ui", "skills-bridge.js")),

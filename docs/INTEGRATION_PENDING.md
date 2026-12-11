@@ -370,3 +370,17 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 - [P2] ronda 1 `src/styles/92-settings-general-header.css:113`: El diseño aprobado pide tabla desde 630 px. La captura de 630 px muestra tarjetas y la prueba espera que la tabla aparezca únicamente a 1440 px entre los anchos probados. Los navegadores que carecen de consultas de contenedor reciben la rejilla de nueve columnas también en móvil.
 - [P2] ronda 1 `src/js/services/esi.js:220`: Borrar Caché conserva las promesas `catWait` y `ccpWait`. Si hay una consulta en curso, la siguiente reutiliza esa promesa y la respuesta anterior puede volver a poblar la caché después del borrado.
+
+Riesgo aceptado por el propietario (CAMBIO-5, 2026-12-10): los 4 bloqueantes de la revisión 4-2 quedan sin corregir y se integra main tal cual.
+- [P0] ronda 4-2 `src/js/services/accounts.js:141`: Si EVE responde HTTP 200 tras consumir el refresh y el cuerpo se trunca o agota el plazo, el rechazo de resp.json() deja guardado el refresh consumido. La ficha sigue mostrando acceso y «Reconectar» solo aparece tras otro intento fallido.
+- [P0] ronda 4-2 `src/js/auth/eve-sso.js:91`: Si una ficha importada recibe un refresh rotado, agota el plazo de JWKS y la cuota impide guardar el refresh nuevo, Accounts guarda refresh:null y lanza el error. La pestaña que inició la renovación no recibe un evento storage por su propia escritura y queda mostrando acceso sin «Reconectar».
+- [P1] ronda 4-2 `src/js/auth/eve-sso.js:83`: Con el primer refresco de A retenido en el modo sin Web Locks, cambiar de A a B y volver a A invalida la renovación original. La continuación de B vuelve a leer el activo e instala una sesión de A, pero ninguna activación ejecuta syncAlliance() ni sync(). A aparece conectado con valores manuales y sin detectar su mercado automático.
+- [P1] ronda 4-2 `src/js/services/accounts.js:75`: El respaldo acepta cualquier clave booleana dentro de Ajustes.ui. Una copia con ui.unknown:true supera la validación aunque la aplicación solo lee y escribe ui.light. Al confirmarla, la restauración sustituye los ajustes y elimina los planes ausentes pese a que el archivo incumple el esquema.
+
+## Cadena de agentes · mineria-sistema-hielo
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/js/domain/ice-mining.js:11`: El redondeo previo a Math.ceil altera la fórmula para volúmenes válidos. Con bloques de 1 000 m³, 1 000,0000001 m³ devuelve 1 u en vez de 2 u y 0,0000001 m³ devuelve 0 u en vez de 1 u.
+- [P2] ronda 1 `src/js/domain/ice-mining.js:25`: El formato decide si muestra segundos después de redondearlos. Reproduje que 59,25 s aparecen como «1 min», aunque el diseño pide mostrar en segundos toda duración inferior a un minuto.
+- [P2] ronda 1 `src/mining.css:650`: El campo de sistema declara 36 px, pero la regla de sesión de mayor especificidad fija el alto en 32 px. Su rejilla también coloca la entrada 4 px por debajo del selector de Material, como se ve en las capturas de escritorio de ambos temas.
+- [P2] ronda 2 `src/mining.js:106`: Si un guardado v1 trae iceUnit igual a «u» y un iceAmount ausente, nulo o de tipo texto, la restauración conserva el número predeterminado 100 000 y lo interpreta como unidades. Reproduje que los tres casos terminan en 100 000 000 m³, mil veces el volumen predeterminado.

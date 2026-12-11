@@ -69,7 +69,7 @@ test('C.4a: all single-file injection points remain unambiguous', () => {
   const shell = read('src', 'shell.html');
   const count = (source, marker) => source.split(marker).length - 1;
   [
-    '/*__REFINE__*/', '/*__MINING__*/', '/*__SKILLS__*/',
+    '/*__REFINE__*/', '/*__SDE_MINING__*/', '/*__MINING__*/', '/*__SKILLS__*/',
     '/*__I18N__*/{}', '/*__UI_CATALOG__*/{}'
   ].forEach(marker => assert.equal(count(assembled, marker), 1, marker));
   ['/*__STYLE_SOURCES__*/', '/*__SCRIPT__*/'].forEach(marker =>

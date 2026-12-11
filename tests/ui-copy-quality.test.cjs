@@ -208,3 +208,26 @@ test('privacy footer and Guide name Production jobs in ES and EN',()=>{
  assert.equal(en['Tu inventario no se guarda: al cerrar o recargar se borra. Solo tus Ajustes quedan en este navegador.'],undefined);
  assert.equal(en['Los Ajustes y el tema se guardan en este navegador. El inventario pegado no se conserva al recargar.'],undefined);
 });
+
+test('mineria-sistema-hielo copy is bilingual, Title Case, short and keeps Confirm In Game literal',()=>{
+ const keys=['miningSystem','systemNotFound','iceTimeTitle','iceType','confirmInGame','iceShip','iceBest','iceMiners',
+  'iceVolume','iceUnitGroup','iceEstimatedTime','iceRate','iceProducts','secHigh','secLow','secNull'];
+ const minor=new Set(['·']);
+ for(const key of keys){
+  for(const lang of ['es','en']){
+   const text=messages['lunar.'+key]?.[lang];
+   assert.ok(text?.trim(),`lunar.${key} ${lang}`);
+   assert.ok(!/[.!?]$/.test(text)&&!text.includes('\n'),`lunar.${key} ${lang} must not be a paragraph`);
+   assert.deepEqual(shouting(text),[],`lunar.${key} ${lang} shouts`);
+   assert.doesNotMatch(text,accentedItem,`lunar.${key} ${lang}`);
+   const words=text.replace('{ship}','').split(/\s+/).filter(word=>word&&!minor.has(word));
+   if(key!=='confirmInGame')assert.ok(words.length<=3,`lunar.${key} ${lang} has more than 3 words: ${text}`);
+   for(const word of words)assert.match(word,/^[A-ZÁÉÍÓÚÑ]/u,`lunar.${key} ${lang} is not Title Case: ${text}`);
+  }
+ }
+ assert.equal(messages['lunar.confirmInGame'].es,'Confirmar En El Juego');
+ assert.equal(messages['lunar.confirmInGame'].en,'Confirm In Game');
+ assert.equal(messages['lunar.iceEstimatedTime'].es,'Tiempo Estimado');
+ assert.equal(messages['lunar.iceEstimatedTime'].en,'Estimated Time');
+ for(const lang of ['es','en'])assert.ok(messages['lunar.iceBest'][lang].includes('{ship}'),`iceBest ${lang} {ship}`);
+});

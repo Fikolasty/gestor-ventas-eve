@@ -104,6 +104,16 @@ class OmegaBuildModes(unittest.TestCase):
             self.assertIn(key, catalog)
             self.assertIn('"' + key + '"', self.normal, key)
 
+    def test_mining_sde_catalogs_stay_within_their_size_budget(self):
+        # mineria-sistema-hielo: SDE_SYSTEMS <= 170 KB and index.html grows <= 190 KB over the
+        # base build of that task (commit 6f8670a: 2,578,864 bytes, LF).
+        for html in (self.normal, self.omega):
+            start = html.index("const SDE_SYSTEMS=")
+            end = html.index(";", html.index("]]}", start))
+            self.assertLessEqual(len(html[start:end].encode("utf-8")), 170_000)
+            self.assertEqual(html.count("const SDE_ICE="), 1)
+        self.assertLessEqual(len(self.normal.encode("utf-8")), 2_578_864 + 190_000)
+
     def test_normal_build_keeps_mining_and_sales(self):
         for token in ("function fetchPrice(id,force=false)", "function fetchPriceCore(", "mn-omega-page",
                       "lunar.omegaTitle", "function jitaPurchaseModel(",

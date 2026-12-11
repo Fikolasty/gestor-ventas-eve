@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const dir = path.join(__dirname, '..', 'src', 'data', 'sde');
-const FILES = ['blueprints', 'fuel_blocks', 'ice_yields', 'skills', 'ice_by_region', 'types'];
+const FILES = ['blueprints', 'fuel_blocks', 'ice_yields', 'skills', 'ice_by_region', 'types', 'systems'];
 
 const raw = {};
 const data = {};
@@ -26,7 +26,7 @@ const byName = (en) => {
   return Number(hit[0][0]);
 };
 
-test('SDE-01: los 6 archivos comparten build y fecha del SDE', () => {
+test('SDE-01: los 7 archivos comparten build y fecha del SDE', () => {
   const builds = new Set();
   const dates = new Set();
   for (const name of FILES) {
@@ -162,4 +162,44 @@ test('SDE-05: formato determinista (LF final, sin CR, claves de la raíz ordenad
     const keys = Object.keys(data[name]);
     assert.deepEqual(keys, [...keys].sort(), `${name}: claves de la raíz ordenadas`);
   }
+});
+
+test('SDE-06: sistemas de k-space con ID entero único, región y seguridad', () => {
+  const { regions, systems } = data.systems;
+  assert.equal(data.systems.sde.buildNumber, 3798390);
+  assert.ok(systems.length > 5000, `sistemas: ${systems.length}`);
+  assert.ok(regions.length > 60 && new Set(regions).size === regions.length, 'regiones únicas');
+  const ids = new Set();
+  const names = new Set();
+  let previous = 0;
+  for (const [id, name, region, sec] of systems) {
+    assert.ok(Number.isSafeInteger(id) && id > previous, `ID entero y ascendente: ${id}`);
+    assert.ok(id >= 30000000 && id < 31000000 && id !== 31000000, `k-space: ${id}`);
+    assert.ok(!ids.has(id));
+    ids.add(id);
+    previous = id;
+    assert.ok(typeof name === 'string' && name && !names.has(name.toLowerCase()), `nombre único: ${name}`);
+    names.add(name.toLowerCase());
+    assert.ok(Number.isInteger(region) && regions[region], `región de ${name}`);
+    assert.ok(['h', 'l', 'n'].includes(sec), `seguridad de ${name}`);
+  }
+  assert.ok(![...ids].some((id) => id >= 31000000), 'sin sistemas de wormhole');
+  const row = (n) => systems.find((s) => s[1] === n);
+  assert.deepEqual([regions[row('Jita')[2]], row('Jita')[3]], ['The Forge', 'h']);
+  assert.equal(row('HY-RWO')[3], 'n');
+  assert.equal(row('Tama')[3], 'l');
+});
+
+test('SDE-06: presupuesto de peso del catálogo de sistemas en el build (≤ 170 KB)', () => {
+  // Mismo formato que build.py: {r, d} con IDs como diferencias respecto a la fila anterior.
+  let previous = 0;
+  const d = data.systems.systems.map(([id, ...rest]) => {
+    const row = [id - previous, ...rest];
+    previous = id;
+    return row;
+  });
+  const compact = JSON.stringify({ r: data.systems.regions, d });
+  assert.ok(Buffer.byteLength(compact) <= 170000, `SDE_SYSTEMS ${Buffer.byteLength(compact)} B`);
+  const build = fs.readFileSync(path.join(__dirname, '..', 'build.py'), 'utf8');
+  assert.match(build, /SDE_SYSTEMS_BUDGET = 170_000/);
 });

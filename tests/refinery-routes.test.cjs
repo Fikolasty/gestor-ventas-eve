@@ -22,6 +22,6 @@ test('reprocessing comparison uses one fee, sales taxes on gross and shared rank
 
 test('mining subtracts refinery fee after mineral valuation',()=>{
   const source=read('src/mining.js');
-  assert.match(source,/const fee=refineryFee\(ore,1,products\)/);
+  assert.match(source,/const fee=refineryFee\(ore,1,products[,)]/);
   assert.match(source,/total\*rateNull\(\)-fee/);
 });

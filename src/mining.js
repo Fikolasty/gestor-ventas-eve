@@ -16,13 +16,21 @@ const MineUI=(()=>{
   const DEF={moon:'Monazite',ice:'Krystallos',gas:'Golden Cytoserocin'};
   const SCENARIO_DEFAULTS={mat:'moon',lv:5,imp:0,boost:'',met:'m3',tier:'Faction',shipClass:'barge',base:'buy',cmp:true,iceLoc:'jita',unloadSec:65};
   const S={...SCENARIO_DEFAULTS,costShip:'Covetor',item:{...DEF},
-    att:'base',patt:'base',acc:1,hrs:3,barge:'Retriever',ptier:'T1',plexManual:null,esPlex:15,omegaPlex:500,cmpv:'1',boost2:'',pimp:'1',dmat:'moon',freeSP:1000000,daysAfter:30};
+    att:'base',patt:'base',acc:1,hrs:3,barge:'Retriever',ptier:'T1',plexManual:null,esPlex:15,omegaPlex:500,cmpv:'1',boost2:'',pimp:'1',dmat:'moon',freeSP:1000000,daysAfter:30,
+    miningSystem:null,iceType:null,iceMiners:1,iceAmount:100000,iceUnit:'m3',iceShip:''};
+  // Tiempo de hielo y sistema de minería: catálogos SDE estáticos (build.py), sin red.
+  const ICE_TYPES=iceTypeList(typeof SDE_ICE!=='undefined'?SDE_ICE:null),
+        SYSTEM_CAT=expandSystemCatalog(typeof SDE_SYSTEMS!=='undefined'?SDE_SYSTEMS:null);
+  const ICE_DEFAULT_AMOUNT=100000;
+  const validIceAmount=(amount,unit)=>unit==='u'?Number.isSafeInteger(amount)&&amount>=1&&amount<=1e9
+    :typeof amount==='number'&&Number.isFinite(amount)&&amount>0&&amount<=1e9;
 
   // Solo la configuración del plan minero se persiste, sin inventario ni precios ESI.
   const MINING_PLAN_KEY='marketMoves.miningPlan.v1';
   const savedKeys=['mat','lv','imp','boost','met','tier','shipClass','costShip','att','patt','acc',
     'hrs','daysAfter','barge','ptier','plexManual','esPlex','omegaPlex','cmp','base','boost2',
-    'pimp','dmat','freeSP','iceLoc','unloadSec','item'];
+    'pimp','dmat','freeSP','iceLoc','unloadSec','item',
+    'miningSystem','iceType','iceMiners','iceAmount','iceUnit','iceShip'];
   let saveTimer=0,lastSaved='';
   let omegaCandidateRefresh=null;
   const omegaHistoryQuotes=new Map();
@@ -81,6 +89,10 @@ const MineUI=(()=>{
       if(key==='item'){
         if(v&&typeof v==='object')for(const m of items)if(typeof v[m]==='string'&&v[m].length<100)target.item[m]=v[m];
         exact=exact&&!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(m=>items.includes(m)&&typeof v[m]==='string'&&v[m].length<100);
+      }else if(key==='miningSystem'){
+        // null = sigue a Ajustes; un nombre solo si existe en el catálogo SDE.
+        const found=typeof v==='string'&&v.length<=80?resolveSystem(SYSTEM_CAT,v):null;
+        target.miningSystem=found&&!/^\d+$/.test(v.trim())?found.name:null;
       }else if(typeof current==='number'&&Number.isFinite(v)&&typeof v==='number')target[key]=v;
       else if(current===null&&(v===null||typeof v==='number'&&Number.isFinite(v)))target[key]=v;
       else if(typeof current==='string'&&typeof v==='string'&&v.length<100)target[key]=v;
@@ -100,9 +112,15 @@ const MineUI=(()=>{
     target.acc=Math.max(1,Math.min(1000,target.acc));
     target.hrs=Math.max(.5,Math.min(24,target.hrs));
     target.att=['base','remap','remap3','remap5'].includes(target.att)?target.att:'base';
+    target.iceType=ICE_TYPES.some(ice=>ice.id===target.iceType)?target.iceType:null;
+    target.iceMiners=Number.isSafeInteger(target.iceMiners)&&target.iceMiners>=1&&target.iceMiners<=1000?target.iceMiners:1;
+    target.iceUnit=['m3','u'].includes(target.iceUnit)?target.iceUnit:'m3';
+    if(!validIceAmount(target.iceAmount,target.iceUnit)){target.iceAmount=ICE_DEFAULT_AMOUNT;target.iceUnit='m3';}
+    target.iceShip=target.iceShip===''||SHIPS.includes(target.iceShip)?target.iceShip:'';
     // A value the normalisation replaces was discarded too, also the implant under level III and a cost ship of the
     // other class (REVISION-2-1 P1: the interface never saves either combination).
-    for(const key of ['lv','imp','shipClass','costShip','tier','mat','unloadSec','daysAfter','acc','hrs','att'])if(own(values,key)&&target[key]!==values[key])exact=false;
+    for(const key of ['lv','imp','shipClass','costShip','tier','mat','unloadSec','daysAfter','acc','hrs','att',
+      'miningSystem','iceType','iceMiners','iceAmount','iceUnit','iceShip'])if(own(values,key)&&target[key]!==values[key])exact=false;
     return exact;
   }
   const MINING_DEFAULTS=JSON.stringify(S);
@@ -311,6 +329,8 @@ const MineUI=(()=>{
   // Precios locales enlazados a Settings de Market Moves+. No se cambian C ni sus fórmulas.
   const ICE_PROD_ID={'Heavy Water':16272,'Liquid Ozone':16273,'Strontium Clathrates':16275,
     'Helium Isotopes':16274,'Hydrogen Isotopes':17889,'Oxygen Isotopes':17887,'Nitrogen Isotopes':17888};
+  // OQ-027: productos que cotiza el refinado, ligados al hielo de valoración (los mismos que usa iceUnitPrice).
+  const iceProducts=()=>{const ore=resolveOre(matItem('ice')?.n);return ore?Object.keys(ore.d.out).map(n=>ICE_PROD_ID[n]).filter(Boolean):[];};
   function paintRefineryStatus(){
     if(!root)return;
     const panel=$q('.mn-refinery-status'),mat=matItem(S.mat),
@@ -346,7 +366,7 @@ const MineUI=(()=>{
         if(local==null)return null;
         total+=count*local;
       }
-      const fee=refineryFee(ore,1,products);
+      const fee=refineryFee(ore,1,products,n=>quote(ICE_PROD_ID[n],'sell'));
       return fee==null?null:total*rateNull()-fee;
     }
     return null;
@@ -1626,7 +1646,8 @@ const MineUI=(()=>{
     if(root.dataset.guideView==='compare'&&toolsOpen())paintMax();
     $q('.mn-iii-estimate').hidden=S.lv!==3;
     $q('.mn-imp-estimate').hidden=S.lv===3||S.imp!==4;
-    paintBoost();paintPrice();paintTake();paintKpi();paintAllShips();paintDetail();paintInvestNote();paintTraining();paintYieldMatrix();}
+    paintBoost();paintPrice();paintTake();paintKpi();paintAllShips();paintDetail();paintInvestNote();paintTraining();paintYieldMatrix();
+    paintMiningSystem();paintIceTime();}
   function needPrices(){
     // El material seleccionado es la primera cotización en TODAS las vistas.
     // Antes Rendimiento Nave pedía los fits, no el ore/hielo/gas, por lo que
@@ -1689,6 +1710,182 @@ const MineUI=(()=>{
       nav.append(b);tabs.push(b);panels.append(section);
     });
     activate('visual');
+  }
+  // ---------- Sistema De Minería y Tiempo De Minado (hielo) ----------
+  // El sistema es informativo: el SDE no dice qué hielo hay en cada sistema. Sin llamadas de red.
+  let systemBox=null,iceBox=null,systemDraft=null,systemTyped=false,iceInvalid={miners:false,amount:false},iceOptionsKey='',iceShipKey='';
+  const uiEnglish=()=>document.documentElement.lang==='en';
+  const SEC_KEY={h:'lunar.secHigh',l:'lunar.secLow',n:'lunar.secNull'};
+  const settingsSystem=()=>document.getElementById('cProductionSystem')?.value.trim()||'';
+  // null = sigue a Ajustes (por nombre o ID); Ajustes vacío = Jita, igual que syncProductionSystem.
+  const inheritedSystem=()=>resolveSystem(SYSTEM_CAT,settingsSystem()||'30000142');
+  const activeSystem=()=>S.miningSystem?resolveSystem(SYSTEM_CAT,S.miningSystem):inheritedSystem();
+  function keyed(tag,cls,key){const node=h(tag,cls,tx(key));node.dataset.i18n=key;return node;}
+  function mountMiningSystem(){
+    const box=h('div','mn-system-field no-tr');
+    const label=h('label');label.htmlFor='mnMiningSystem';
+    label.append(keyed('span','','lunar.miningSystem'));
+    const input=h('input');
+    Object.assign(input,{type:'text',id:'mnMiningSystem',maxLength:80,autocomplete:'off',spellcheck:false});
+    input.setAttribute('list','mnSystemList');
+    const list=h('datalist');list.id='mnSystemList';
+    const note=h('output','mn-system-note');note.id='mnMiningSystemNote';note.htmlFor='mnMiningSystem';
+    note.setAttribute('aria-live','polite');
+    input.setAttribute('aria-describedby','mnMiningSystemNote');
+    input.addEventListener('input',()=>{
+      systemTyped=true;
+      list.replaceChildren(...findSystems(SYSTEM_CAT,input.value,12).map(found=>{
+        const option=document.createElement('option');option.value=found.name;option.label=found.region||'';return option;
+      }));
+    });
+    const commit=()=>{
+      // Solo confirma lo que escribió el usuario: el valor heredado que escribe el código no es una selección.
+      if(!systemTyped)return;
+      systemTyped=false;
+      const text=input.value.trim();
+      if(!text){S.miningSystem=null;systemDraft=null;}
+      else{const found=resolveSystem(SYSTEM_CAT,text);
+        if(found){S.miningSystem=found.name;systemDraft=null;}else systemDraft=text;}
+      paint();
+      if(!text)paintMiningSystem(true);
+    };
+    input.addEventListener('change',commit);
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();commit();}});
+    // Sin selección manual, Ajustes manda: un texto inválido pendiente se descarta.
+    document.getElementById('cProductionSystem')?.addEventListener('input',()=>{
+      if(S.miningSystem!=null)return;
+      systemDraft=null;paintMiningSystem();
+    });
+    box.append(label,input,list,note);
+    systemBox={input,note};
+    return box;
+  }
+  function paintMiningSystem(force=false){
+    if(!systemBox)return;
+    const {input,note}=systemBox,found=systemDraft==null?activeSystem():null;
+    const shown=systemDraft??found?.name??(S.miningSystem||settingsSystem());
+    if((force||document.activeElement!==input)&&input.value!==shown)input.value=shown;
+    note.textContent=found?found.name+' · '+tx(SEC_KEY[found.sec]||'lunar.secNull')+' · '+(found.region||''):tx('lunar.systemNotFound');
+    note.classList.toggle('is-missing',!found);
+  }
+  const iceSelected=()=>ICE_TYPES.find(ice=>ice.id===S.iceType)||ICE_TYPES[0]||null;
+  const iceRate=ship=>calcRow(S.boost,S.lv,S.lv===3?0:S.imp,'ice',S.tier,ship)?.eff??null;
+  function iceBestShip(){
+    let best=null,rate=0;
+    for(const ship of selectedShips()){const r=iceRate(ship);if(r>rate){best=ship;rate=r;}}
+    return best;
+  }
+  const iceValidAmount=(value,unit)=>validIceAmount(value,unit);
+  function mountIceTime(){
+    // El hielo de la tarjeta se toma una sola vez del de valoración; después es independiente.
+    if(S.iceType==null)S.iceType=(ICE_TYPES.find(ice=>ice.id===matItem('ice')?.id)||ICE_TYPES[0])?.id??null;
+    const card=h('section','mn-card mn-ice-time no-tr');card.hidden=true;
+    card.setAttribute('aria-labelledby','mnIceTimeTitle');
+    const title=keyed('h3','','lunar.iceTimeTitle');title.id='mnIceTimeTitle';
+    const grid=h('div','mn-ice-grid');
+    const field=(id,key,...control)=>{
+      const box=h('div','mn-ice-field');const label=keyed('label','',key);label.htmlFor=id;
+      box.append(label,...control);return box;
+    };
+    const icon=h('span','mn-ice-icon');const img=h('img','ti');
+    Object.assign(img,{alt:'',width:32,height:32,referrerPolicy:'no-referrer'});icon.append(img);
+    const type=h('select');type.id='mnIceType';
+    const chip=keyed('span','mn-chip','lunar.confirmInGame');
+    const typeRow=h('div','mn-ice-type-row');typeRow.append(icon,type,chip);
+    const ship=h('select');ship.id='mnIceShip';
+    const miners=h('input');Object.assign(miners,{type:'number',id:'mnIceMiners',min:'1',max:'1000',step:'1',inputMode:'numeric'});
+    const amount=h('input');Object.assign(amount,{type:'number',id:'mnIceAmount',min:'0',step:'any',inputMode:'decimal'});
+    const units=h('div','mn-ice-units');units.setAttribute('role','group');
+    units.dataset.i18nAriaLabel='lunar.iceUnitGroup';units.setAttribute('aria-label',tx('lunar.iceUnitGroup'));
+    const unitButtons=[['m3','m³'],['u','u']].map(([unit,text])=>{
+      const button=h('button','',text);button.type='button';button.dataset.unit=unit;units.append(button);return button;
+    });
+    const amountRow=h('div','mn-ice-amount-row');amountRow.append(amount,units);
+    grid.append(field('mnIceType','lunar.iceType',typeRow),field('mnIceShip','lunar.iceShip',ship),
+      field('mnIceMiners','lunar.iceMiners',miners),field('mnIceAmount','lunar.iceVolume',amountRow));
+    const result=h('dl','mn-ice-result');
+    const resultRow=key=>{const row=h('div');const value=h('dd');row.append(keyed('dt','',key),value);result.append(row);return value;};
+    const hours=resultRow('lunar.iceEstimatedTime'),volume=resultRow('lunar.iceVolume'),rate=resultRow('lunar.iceRate');
+    hours.classList.add('mn-ice-hours');hours.setAttribute('aria-live','polite');
+    const products=h('ul','mn-ice-products');
+    card.append(title,grid,result,keyed('h4','mn-ice-products-title','lunar.iceProducts'),products);
+    type.addEventListener('change',()=>{S.iceType=Number(type.value);paint();});
+    ship.addEventListener('change',()=>{S.iceShip=ship.value;paint();});
+    miners.addEventListener('input',()=>{
+      const value=miners.valueAsNumber;
+      iceInvalid.miners=!(Number.isSafeInteger(value)&&value>=1&&value<=1000);
+      if(!iceInvalid.miners)S.iceMiners=value;
+      paint();
+    });
+    amount.addEventListener('input',()=>{
+      const value=amount.valueAsNumber;
+      iceInvalid.amount=!iceValidAmount(value,S.iceUnit);
+      if(!iceInvalid.amount)S.iceAmount=value;
+      paint();
+    });
+    for(const element of [miners,amount])element.addEventListener('blur',()=>paintIceTime());
+    units.addEventListener('click',event=>{
+      const unit=event.target.closest('button[data-unit]')?.dataset.unit;
+      if(!unit||unit===S.iceUnit)return;
+      const ice=iceSelected(),vol=ice?.volume;
+      // Se conserva el objetivo: 100 500 m³ → 101 u → 101 000 m³. Cantidad y unidad cambian juntas:
+      // con una entrada inválida o una conversión fuera de rango no cambia ninguna de las dos.
+      if(iceInvalid.amount||!vol)return;
+      const next=unit==='u'?iceUnitsFor(S.iceAmount,vol):iceVolumeFor(S.iceAmount,vol);
+      if(!iceValidAmount(next,unit))return;
+      S.iceAmount=next;S.iceUnit=unit;amount.value=String(S.iceAmount);
+      paint();
+    });
+    iceBox={card,img,icon,type,ship,miners,amount,unitButtons,hours,volume,rate,products};
+    return card;
+  }
+  const unitText=(value,unit)=>{const span=h('span','mn-ice-num');span.append(document.createTextNode(value+' '),h('small','',unit));return span;};
+  function paintIceTime(){
+    if(!iceBox)return;
+    const box=iceBox;box.card.hidden=S.mat!=='ice';
+    if(box.card.hidden)return;
+    const en=uiEnglish(),ice=iceSelected();
+    const typesKey=(en?'en':'es')+ICE_TYPES.length;
+    if(iceOptionsKey!==typesKey){
+      iceOptionsKey=typesKey;
+      box.type.replaceChildren(...ICE_TYPES.map(item=>new Option(en?item.en:item.es,String(item.id))));
+    }
+    if(ice&&box.type.value!==String(ice.id))box.type.value=String(ice.id);
+    if(ice){box.img.src=typeIconUrl(ice.id,32);box.img.style.visibility='';}
+    const best=iceBestShip(),ships=selectedShips();
+    const shipKey=(en?'en':'es')+'|'+best+'|'+ships.join('|');
+    if(iceShipKey!==shipKey){
+      iceShipKey=shipKey;
+      box.ship.replaceChildren(new Option(tx('lunar.iceBest',{ship:best||'—'}),''),...ships.map(name=>new Option(name,name)));
+    }
+    const shipName=ships.includes(S.iceShip)?S.iceShip:best;
+    box.ship.value=ships.includes(S.iceShip)?S.iceShip:'';
+    if(document.activeElement!==box.miners&&!iceInvalid.miners)box.miners.value=String(S.iceMiners);
+    if(document.activeElement!==box.amount&&!iceInvalid.amount)box.amount.value=String(S.iceAmount);
+    box.amount.step=S.iceUnit==='u'?'1':'any';
+    box.amount.min=S.iceUnit==='u'?'1':'0';
+    box.miners.setAttribute('aria-invalid',String(iceInvalid.miners));
+    box.amount.setAttribute('aria-invalid',String(iceInvalid.amount));
+    for(const button of box.unitButtons)button.setAttribute('aria-pressed',String(button.dataset.unit===S.iceUnit));
+    const vol=ice?.volume,valid=!iceInvalid.miners&&!iceInvalid.amount;
+    const units=!valid||!vol?null:S.iceUnit==='u'?S.iceAmount:iceUnitsFor(S.iceAmount,vol);
+    const volume=iceVolumeFor(units,vol),rate=shipName?iceRate(shipName):null;
+    box.hours.textContent=formatIceDuration(valid?iceMiningHours(units,vol,S.iceMiners,rate):null);
+    box.volume.replaceChildren(...(volume==null?[document.createTextNode('—')]:
+      [unitText(NF0.format(volume),'m³'),document.createTextNode(' · '),unitText(NF0.format(units),'u')]));
+    box.rate.replaceChildren(...(rate==null?[document.createTextNode('—')]:
+      [unitText(NF0.format(rate),'m³/h'),document.createTextNode(' × '+(valid?S.iceMiners:'—'))]));
+    const names=typeof SDE_ICE!=='undefined'?SDE_ICE.names:{};
+    const rows=(units==null?null:iceYieldProducts(ice,units))||[];
+    box.products.replaceChildren(...rows.map(product=>{
+      const li=h('li');const icon=h('span','mn-ice-icon');const img=h('img','ti');
+      Object.assign(img,{alt:'',width:32,height:32,referrerPolicy:'no-referrer',src:typeIconUrl(product.id,32)});
+      icon.append(img);
+      const name=names[product.id];
+      const qty=h('span','mn-ice-qty');qty.append(document.createTextNode(NF0.format(product.qty)+' '),h('small','','u'));
+      li.append(icon,h('span','mn-ice-name',(en?name?.en:name?.es)||name?.en||String(product.id)),qty);
+      return li;
+    }));
   }
   function mountEditorialScenario(){
     const controls=$q('.mn-controls-unified');
@@ -1780,6 +1977,8 @@ const MineUI=(()=>{
     const sessionLayout=h('div','mn-session-layout');
     sessionLayout.append(panel,quotes);
     controls.insertBefore(sessionLayout,groups);
+    basic.prepend(mountMiningSystem());
+    sessionLayout.after(mountIceTime());
     const comparison=h('section','mn-comparison-page');
     const comparisonHeader=h('header','mn-scenario-hero mn-compare-hero');
     const comparisonTitle=h('h2','',tx('lunar.compareTitle')+' ');
@@ -2076,7 +2275,9 @@ const MineUI=(()=>{
     $q('.pl-plexrs').addEventListener('click',()=>{S.plexManual=null;paint();});
     root.addEventListener('click',e=>{const b=e.target.closest('.pl-more');if(!b)return;S.dmat=b.dataset.m;paint();$q('.pl-det').scrollIntoView({behavior:'smooth',block:'start'});});
     root.addEventListener('change',e=>{const s=e.target.closest('.mn-mitem');if(!s)return;S.item[s.dataset.m]=s.value;paint();needPrices();});
-    $q('.mn-item').addEventListener('change',e=>{S.item[S.mat]=e.target.value;paint();loadPrice();});
+    // OQ-027: en refinado, el hielo de valoración nuevo también necesita los precios de sus productos.
+    $q('.mn-item').addEventListener('change',e=>{S.item[S.mat]=e.target.value;paint();loadPrice();
+      if(S.mat==='ice'&&S.iceLoc==='refine')needPrices();});
     $q('.mn-base').addEventListener('change',e=>{S.base=e.target.value;paint();});
     $q('.mn-cmp').addEventListener('change',e=>{S.cmp=e.target.value==='1';paint();loadPrice();});
     window.addEventListener('pagehide',miningSaveNow,{once:true});
