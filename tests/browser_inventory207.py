@@ -537,9 +537,16 @@ class InventoryTests(base.unittest.TestCase):
    summary=self.p.locator(PROFILE+'>summary');summary.focus();self.p.keyboard.press('Enter')
    self.p.wait_for_function('()=>!document.querySelector("#fp-plan .fp-site [data-site-system]").disabled')
    self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("#fp-industry-profile>summary")'),(light,'summary keeps focus after the async catalog load'))
-   # FB-PLAN-03: Sistema → Instalación → Impuesto % → Tipo → Producir aquí (CAMBIO-2: in «Producción prevista», over the profile).
+   # IND-07: Sistema → Cambiar (Estación Hangar) → Estación Producción → (Tipo, only when none was detected) → Impuesto % → Producir aquí.
    self.p.locator(SITE+' [data-site-system]').focus()
-   for _ in range(4):self.p.keyboard.press('Tab')
+   order=[]
+   for _ in range(8):
+    self.p.keyboard.press('Tab')
+    kind=self.p.evaluate('''()=>{const e=document.activeElement;return e.matches("[data-site-change]")?"change":e.matches("[data-site-station]")?"station":
+     e.matches("[data-state=facility]")?"type":e.matches("[data-state=facilityTax]")?"tax":e.matches("[data-produce-here]")?"produce":"other"}''')
+    order.append(kind)
+    if kind=='produce':break
+   self.assertEqual([k for k in order if k!='type'],['change','station','tax','produce'],(light,order))
    self.assertTrue(self.p.evaluate('()=>document.activeElement.matches("[data-produce-here]")'),light)
    self.p.keyboard.press('Space')
    self.p.wait_for_function('()=>ProductionUI.state.index!==null')
