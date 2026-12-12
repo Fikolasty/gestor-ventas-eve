@@ -410,7 +410,7 @@ const ProductionUI=(()=>{
    const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:'';
    const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
    const remove=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
-   // Main's Trabajos closes its zone like an Alt's (label on the left, same 56 px box), followed by an invisible slot as wide as an Alt's ×, so both line up.
+   // Main's Trabajos closes its zone like an Alt's (label left, 56 px box) plus an invisible slot as wide as an Alt's ×.
    // The Alt's Trabajos + × share the same .fp-char-end group (never split, anchored right whatever the font or line break).
    const jobs=charField(c,i,'jobs',t('jobs'),false,limit),end=i?'':`<div class="fp-char-end">${jobs}<span class="fp-char-x" aria-hidden="true"></span></div>`;
    const zone=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)}${implant}${end}</div>`;
