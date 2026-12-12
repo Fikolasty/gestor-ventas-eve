@@ -1163,7 +1163,8 @@ class ProductionNavMaterialsTests(unittest.TestCase):
      self.assertAlmostEqual(m['gap'],8,delta=1,msg=label)
      self.assertTrue(m['onTop'],label);self.assertEqual(m['cut'],0,label)
      self.assertEqual(m['label'],self.p.evaluate('tx("production.menuLabel")'),label)
-     for key in ['menuFuelBlocks','menuComponents','menuSoon']:self.assertIn(self.p.evaluate('k=>tx("production."+k)',key),m['text'],label)
+     for key in ['menuFuelBlocks','menuComponents','menuPlanetary','menuReactions','menuInventions']:self.assertIn(self.p.evaluate('k=>tx("production."+k)',key),m['text'],label)
+     self.assertNotIn('menuSoon',m['text'],label);self.assertEqual(len(m['boxes']),6,label)
      geometry.append(m['boxes'])
      self.p.screenshot(path=str(NAV_OUT/f'fbnav-menu-{lang}-{width}-{"light" if light else "dark"}.png'),clip={'x':0,'y':0,'width':width,'height':320})
     self.assertEqual(geometry[0],geometry[1],(lang,width,'theme geometry'))
@@ -1175,9 +1176,10 @@ class ProductionNavMaterialsTests(unittest.TestCase):
   self.assertEqual(self.menu_state(),[True,'true','tab'])
   self.assertEqual((self.hash(),self.view()),(before,'ventas'),'opening never navigates')
   self.assertEqual(mark(),[None,False],'no product is current outside Production')
-  components=self.p.locator('[data-production-product="components"]')
-  self.assertTrue(components.is_disabled());components.click(force=True)
-  self.assertEqual((self.hash(),self.view(),self.menu_state()[0]),(before,'ventas',True))
+  for product in ['components','planetary','reactions','inventions']:
+   entry=self.p.locator(f'[data-production-product="{product}"]')
+   self.assertTrue(entry.is_disabled(),product);entry.click(force=True)
+   self.assertEqual((self.hash(),self.view(),self.menu_state()[0]),(before,'ventas',True),product)
   self.p.locator('#mmTabProduction').click();self.assertEqual(self.menu_state()[:2],[False,'false'],'a second click closes')
   self.p.keyboard.press('Enter');self.assertEqual(self.menu_state(),[True,'true','tab'])
   self.p.keyboard.press('Tab');self.assertEqual(self.menu_state(),[True,'true','fuel-blocks'])
@@ -1204,6 +1206,14 @@ class ProductionNavMaterialsTests(unittest.TestCase):
   self.assertEqual((self.view(),self.menu_state()[:2]),('ventas',[False,'false']));self.assertEqual(mark(),[None,False])
   self.p.locator('#mmTabVentas').press('ArrowLeft');self.assertEqual((self.view(),self.menu_state()[0]),('production',False))
   self.p.locator('.top-header-action').first.click();self.assertEqual(mark(),[None,False],'Settings is not the Production view')
+
+ def test_big_title_is_fuel_blocks_and_the_tab_is_manufacturing(self):
+  self.show()
+  for lang,tab in [('es','Manufactura'),('en','Manufacturing')]:
+   self.p.evaluate('setLang',lang)
+   self.assertEqual(self.p.evaluate('()=>document.querySelector("#production .fp-heading h2").textContent.trim()'),self.p.evaluate('tx("production.title")'),lang)
+   self.assertEqual(self.p.evaluate('tx("production.title")'),'Fuel Blocks',lang)
+   self.assertEqual(self.p.evaluate('()=>document.querySelector("#mmTabProduction .mm-mod-label").textContent.trim()'),tab,lang)
 
  def test_inner_tabs_are_blue_and_the_global_selection_stays_orange(self):
   self.show()

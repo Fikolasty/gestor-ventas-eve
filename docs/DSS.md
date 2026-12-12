@@ -3642,3 +3642,15 @@ Orden del propietario: principal y Alt con la misma tarjeta. **Sustituye la deci
 - Intacto: ámbar del principal (`data-over`), nota para lectores de pantalla, implantes, renombrar, foco tras repintar (`data-char-fold`, `data-char-same`).
 - Pruebas: `browser_industry_characters.py` (`test_cards_share_columns_at_every_width_and_theme`: tres tarjetas, ES/EN, Dark/Light, 390–1440, y con `letter-spacing:.12em`; compara bordes entre tarjetas, nunca anchos de texto) y `browser_production205.py` (la regla «Trabajos del principal se parte solo si no cabe» desaparece y se reescribe: Trabajos siempre en la fila de Runs; plegado no muestra campos).
 - Estado: candidata local, sin revisión independiente ni publicación.
+
+## Manufactura: nombre de la sección y desplegable — manufactura-menu (2026-12-12, candidata local)
+
+Orden del propietario. Ficha MANUF-MENU-01. Solo textos, 3 botones deshabilitados y una regla CSS que se simplifica; ids, rutas `#produccion/…`, claves `production.*` y almacenamiento no cambian.
+
+- La pestaña global y la barra lateral pasan de «Producción» a **«Manufactura» / «Manufacturing»** (`module.production`); el aria-label del desplegable es «Productos de Manufactura» (`production.menuLabel`); el título grande es **«Fuel Blocks»** (`production.title`), que también nombra las pestañas internas.
+- Desplegable `#mmProductionMenu`: Fuel Blocks (activo, ✔ azul), Componentes, Planetary, Reacciones, Invenciones. Los cuatro últimos son `disabled`, atenuados, sin clic y sin foco; sin texto explicativo (`production.menuSoon` queda en ui.json sin uso).
+- **Decisión anotada (Componentes):** el propietario dijo que «Componentes lleva a lo que ya existe», pero no existe ninguna vista de Componentes; activarlo exige una sección nueva (tamaño M). Queda atenuado como los demás; al existir basta quitar `disabled` y añadir su manejador.
+- **Preparado para Blueprints (hoy no aparece):** añadir `<button type="button" data-production-product="blueprints" disabled>` tras Invenciones y la clave `production.menuBlueprints`; sin tocar CSS ni JS.
+- Fuera de alcance: «Sistema de Producción» en Ajustes y mensajes, ayudas SSO/guía, «Producción prevista» y «Costes de producción».
+- Pruebas: `production-nav-materials.test.cjs`, `ProductionNavMaterialsTests` y `test_b13_…geometry` (navegador), `test_build_omega_modes` (presupuesto de tamaño).
+- Estado: candidata local, sin revisión independiente ni publicación.

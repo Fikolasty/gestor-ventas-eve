@@ -1,4 +1,4 @@
-// FB-NAV-MAT-01: global «Producción» disclosure menu and the vertical Materials layout.
+// FB-NAV-MAT-01 / MANUF-MENU-01: global «Manufactura» disclosure menu and the vertical Materials layout.
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -26,7 +26,7 @@ test('uncertain or missing data is unknown, wins over every other rule and never
 });
 
 const COPY={
-  'production.menuLabel':[],'production.menuFuelBlocks':[],'production.menuComponents':[],'production.menuSoon':[],
+  'production.menuLabel':[],'production.menuFuelBlocks':[],'production.menuComponents':[],'production.menuPlanetary':[],'production.menuReactions':[],'production.menuInventions':[],
   'production.materialsHeading':[],'production.toBuyOrder':[],'production.needed':[],'production.have':[],'production.lack':[],
   'production.lackIsk':['{amount}'],'production.eachUnit':['{price}'],'production.haveShare':['{pct}'],'production.rootKind':['{me}','{te}'],
   'production.produced':[],'production.perJobShort':[],'production.namePending':[],
@@ -93,14 +93,27 @@ test('the Production tab is a disclosure trigger, not an ARIA menu button',()=>{
   assert.doesNotMatch(trigger,/aria-haspopup/);
   assert.match(shell,/class="mm-prod-chevron" aria-hidden="true">⌄</);
 });
-test('the menu offers Fuel Blocks and a disabled Components, outside the tablist',()=>{
+test('the menu lists Fuel Blocks (active) and four disabled products, outside the tablist',()=>{
   const start=shell.indexOf('<div id="mmProductionMenu"');
   assert.ok(start>shell.indexOf('id="mmTabProduction"'));
   const menu=shell.slice(start,shell.indexOf('</div>',start));
   assert.match(menu,/role="group"/);
   assert.match(menu,/\shidden[\s>]/);
+  const buttons=[...menu.matchAll(/<button\b[^>]*data-production-product="([\w-]+)"[^>]*>/g)];
+  assert.deepEqual(buttons.map(m=>m[1]),['fuel-blocks','components','planetary','reactions','inventions']);
+  for(const [tag,id] of buttons)assert.equal(/\sdisabled[\s>]/.test(tag),id!=='fuel-blocks',id);
   assert.match(menu,/<button type="button" data-production-product="fuel-blocks"/);
-  assert.match(menu,/<button type="button" data-production-product="components" disabled/);
+  assert.doesNotMatch(menu,/<small|menuSoon|blueprints|Próximamente/i);
   assert.doesNotMatch(menu,/data-mm-module|role="menu|role="menuitem/);
   assert.match(read('src/js/app/refresh.js'),/headerMain\.append\(\$\('navHome'\),group\);\s*headerMain\.append\(\$\('mmProductionMenu'\)\)/);
+});
+test('the section is «Manufactura» / «Manufacturing» and its big title is «Fuel Blocks»',()=>{
+  assert.deepEqual(messages['module.production'],{es:'Manufactura',en:'Manufacturing'});
+  assert.deepEqual(messages['production.title'],{es:'Fuel Blocks',en:'Fuel Blocks'});
+  assert.deepEqual(messages['production.menuLabel'],{es:'Productos de Manufactura',en:'Manufacturing products'});
+  assert.match(shell,/data-i18n="module\.production">Manufactura</);
+  assert.match(shell,/aria-label="Productos de Manufactura"/);
+  for(const key of ['production.menuFuelBlocks','production.menuComponents','production.menuPlanetary','production.menuReactions','production.menuInventions','production.menuLabel'])
+    for(const locale of ['es','en'])assert.doesNotMatch(messages[key][locale],/Hielo|Ice/i,`${key}.${locale}`);
+  assert.deepEqual(messages['production.menuPlanetary'],{es:'Planetary',en:'Planetary'});
 });

@@ -62,7 +62,7 @@ function selectAppModule(name,writeRoute=true,productionTab=null){
 }
 const mmTabs=[...document.querySelectorAll('#mmTabs [data-mm-module]')];
 mmTabs.forEach((b,i)=>{
-  // «Producción ⌄» is a disclosure: its click only shows the products; choosing one navigates.
+  // «Manufactura ⌄» only opens its list.
   b.addEventListener('click',()=>{
     if(b.dataset.mmModule==='production')setProductionMenu($('mmProductionMenu').hidden);
     else selectAppModule(b.dataset.mmModule);
@@ -74,13 +74,12 @@ mmTabs.forEach((b,i)=>{
   });
 });
 
-// ---------- «Producción ⌄» disclosure: native buttons, no ARIA menu roles ----------
+// ----- «Manufactura ⌄»: native buttons, no ARIA menu -----
 function setProductionMenu(open){
   const menu=$('mmProductionMenu'),tab=$('mmTabProduction');
   menu.hidden=!open;
   tab.setAttribute('aria-expanded',String(open));
   if(!open)return;
-  // Centred 8px under its tab, kept 16px inside the viewport on narrow screens.
   const host=menu.offsetParent,origin=host.getBoundingClientRect(),anchor=tab.getBoundingClientRect(),width=menu.offsetWidth;
   const left=Math.max(16,Math.min(anchor.left+anchor.width/2-width/2,document.documentElement.clientWidth-16-width));
   menu.style.left=(left-origin.left-host.clientLeft)+'px';
@@ -103,7 +102,6 @@ function syncProductionMenu(){
     node.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.preventDefault();dismiss();}});
     node.addEventListener('focusout',e=>{if(!inside(e.relatedTarget))setProductionMenu(false);});
   }
-  // Pressing the menu's own padding or disabled entry must not move the focus (and close it).
   menu.addEventListener('mousedown',e=>e.preventDefault());
   document.addEventListener('pointerdown',e=>{if(!inside(e.target))setProductionMenu(false);});
   window.addEventListener('resize',()=>setProductionMenu(false));

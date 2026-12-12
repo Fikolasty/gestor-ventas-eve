@@ -3068,8 +3068,8 @@
     "en": "Jita Price"
   },
   "production.title": {
-    "es": "Producción de Fuel Blocks",
-    "en": "Fuel Block Production"
+    "es": "Fuel Blocks",
+    "en": "Fuel Blocks"
   },
   "production.sub": {
     "es": "Fuel Blocks",
@@ -3352,8 +3352,8 @@
     "en": "Materials Shipping"
   },
   "production.menuLabel": {
-    "es": "Productos de Producción",
-    "en": "Production products"
+    "es": "Productos de Manufactura",
+    "en": "Manufacturing products"
   },
   "production.menuFuelBlocks": {
     "es": "Fuel Blocks",
@@ -3788,8 +3788,8 @@
     "en": "Copy "
   },
   "module.production": {
-    "es": "Producción",
-    "en": "Production"
+    "es": "Manufactura",
+    "en": "Manufacturing"
   },
   "production.updateShort": {
     "es": "Actualizar",
@@ -6699,5 +6699,17 @@
   "production.indOver": {
     "es": "Slots Insuficientes",
     "en": "Not Enough Slots"
+  },
+  "production.menuPlanetary": {
+    "es": "Planetary",
+    "en": "Planetary"
+  },
+  "production.menuReactions": {
+    "es": "Reacciones",
+    "en": "Reactions"
+  },
+  "production.menuInventions": {
+    "es": "Invenciones",
+    "en": "Inventions"
   }
 }
