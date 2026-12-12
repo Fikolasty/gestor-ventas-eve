@@ -377,9 +377,9 @@ html.light #production .fp-head-btn{background:transparent!important;border-colo
 html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--prod-blue) 10%,transparent)!important}
 #production .fp-head-btn:focus-visible{outline:2px solid var(--prod-blue);outline-offset:2px}
 
-/* FB-PLAN-03 / tarjetas-personaje — one card per character, the same for Main and Alts. Head: Nombre · (fold area) · [chip · «Igual» · ×]
-   anchored right (Main's three gaps are invisible); fields: Runs · ME · TE · Trabajos in four equal columns, then the implant
-   (a folded Alt keeps only Trabajos, in the fourth column). */
+/* FB-PLAN-03 / tarjetas-personaje — one card per character, the same for Main and Alts. Head: Nombre · (fold area) · [«Igual» · ×]
+   anchored right (Main's three gaps are invisible); fields: Runs · ME · TE · Trabajos in four equal columns, then the implant and
+   «Slots Libres» in fixed columns. A folded Alt is only its head (no fields row). */
 #production .fp-chars-title{margin:0 0 8px;color:var(--mut);font-size:13px}
 /* --fp-char-x is the one width of an Alt's × and of Main's invisible slot. */
 #production .fp-chars-list{--fp-char-x:28px;display:grid;gap:10px;container:fp-chars/inline-size}
@@ -404,9 +404,10 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production [data-same-gap]{visibility:hidden}
 #production .fp-char-fields{display:grid;grid-template-columns:repeat(4,minmax(0,72px));align-items:end;gap:8px 12px}
 #production .fp-char-fields>.fp-cf{min-width:0}
-#production .fp-char-fields .fp-implant{grid-column:1/-1;justify-self:start;height:36px;min-width:0;white-space:normal}
-#production .fp-char-row[data-folded] .fp-cf[data-cf=jobs]{grid-column:4}
-/* chip · «Igual» · × : one group at the right edge of whichever head line it lands on. */
+/* Narrow card: the implant (columns 1–2) and the chip (columns 3–4) share the line under the boxes. */
+#production .fp-char-fields .fp-implant{grid-column:1/span 2;justify-self:start;height:36px;min-width:0;white-space:normal}
+#production .fp-char-fields>.fp-slots,#production .fp-char-fields>.fp-slots-grant{grid-column:3/span 2;justify-self:start;align-self:end;max-width:100%;margin-bottom:3px}
+/* «Igual» · × : one group at the right edge of whichever head line it lands on. */
 #production .fp-char-end{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto;min-width:0}
 #production .fp-char-x{flex:none;width:var(--fp-char-x)}
 #production .fp-cf{display:flex;flex-direction:column;gap:4px;margin:0;font-size:12px}
@@ -422,10 +423,10 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
  #production .fp-char-head{flex-wrap:nowrap}
  #production .fp-char-head>.fp-char-name{flex-basis:0}
 }
-/* Card >= 480 px: the implant takes the fifth column, level with the boxes; narrower, it goes to its own line. */
-@container fp-chars (min-width:480px){
- #production .fp-char-fields{grid-template-columns:repeat(4,minmax(0,72px)) minmax(0,1fr)}
- #production .fp-char-fields .fp-implant{grid-column:auto}
+/* Card >= 560 px: implant (flexible) and chip (fixed 132 px) take columns 5 and 6, level with the boxes; the chip's left edge is the same in every card. */
+@container fp-chars (min-width:560px){
+ #production .fp-char-fields{grid-template-columns:repeat(4,minmax(0,72px)) minmax(0,1fr) 132px;column-gap:10px}
+ #production .fp-char-fields .fp-implant,#production .fp-char-fields>.fp-slots,#production .fp-char-fields>.fp-slots-grant{grid-column:auto}
 }
 /* REVISION-2-1: a v:1 plan cut to 11 per character waits for confirmation. */
 #production .fp-plan-cut{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13px;line-height:1.4;color:var(--txt)}
@@ -658,8 +659,8 @@ html.light #production .fp-steps-banner[data-tone=loss]{background:transparent}
 #production .fp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #production .fp-slots{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;height:30px;padding:0 10px;border:1px solid var(--prod-blue);border-radius:8px;background:color-mix(in srgb,var(--prod-blue) 9%,var(--surface-card));color:var(--prod-blue-text);font:600 12px/1 var(--f-ui);white-space:nowrap;font-variant-numeric:tabular-nums}
 #production .fp-slots[data-slots-gap]{visibility:hidden}
-/* REVISION-2-1 P1: «Dar Permiso» of a linked row takes the chip's place and height inside the right group. */
-#production .fp-char-end>.fp-slots-grant{flex:none;align-self:center;height:30px;min-height:30px}
+/* REVISION-2-1 P1: «Dar Permiso» of a linked row takes the chip's place and height in the fields row. */
+#production .fp-char-fields>.fp-slots-grant{flex:none;height:30px;min-height:30px}
 #production .fp-implant:has(input:disabled){color:var(--mut);cursor:default}
 #production .fp-cf-box[data-over]{border-color:var(--thrust)}
 #production .fp-cf-box[data-over]:focus-within{border-color:var(--thrust);outline:2px solid var(--thrust);outline-offset:1px}

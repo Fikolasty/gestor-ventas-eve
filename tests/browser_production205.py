@@ -1556,7 +1556,7 @@ class ProductionJobsTests(unittest.TestCase):
      self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),label)
      info=page.evaluate('''()=>[...document.querySelectorAll('.fp-char-row')].map(r=>{
        const box=e=>e.getBoundingClientRect(),row=box(r),f=box(r.querySelector('.fp-char-fields'));
-       const parts=[...r.querySelectorAll('.fp-char-name,.fp-same,.fp-slots,.fp-char-remove')].map(box);
+       const parts=[...r.querySelectorAll('.fp-char-name,.fp-same,.fp-char-remove')].map(box);
        const apart=(a,b)=>a.right<=b.left+.5||b.right<=a.left+.5||a.bottom<=b.top+.5||b.bottom<=a.top+.5;
        return {inside:parts.every(b=>b.left>=row.left-.5&&b.right<=row.right+.5),
         clear:parts.every(b=>apart(b,f))&&parts.every((a,i)=>parts.every((b,k)=>i===k||apart(a,b))),
@@ -1618,7 +1618,7 @@ class ProductionJobsTests(unittest.TestCase):
   page.locator('[data-char-add]').click()
   fold=lambda:page.locator('[data-char-fold="1"]')
   fields=lambda:page.locator('[data-char-field][data-char="1"]').count()
-  self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',1),'«Igual» starts folded: only Trabajos')
+  self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',0),'«Igual» starts folded: only the head, no field')
   fold().focus();page.keyboard.press('Enter')
   self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('true',4))
   self.assertTrue(page.evaluate('()=>document.activeElement.matches("[data-char-fold=\'1\']")'),'the focus stays on the fold area')
@@ -1627,16 +1627,17 @@ class ProductionJobsTests(unittest.TestCase):
   page.locator('[data-char-implant="1"]').uncheck()
   self.assertEqual(page.evaluate('ProductionUI.state.chars.map(c=>!!c.implante)'),[True,False],'«Igual» never copies the implant')
   fold().focus();page.keyboard.press('Space')
-  self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',1))
+  self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',0))
   self.assertEqual(page.locator('[data-char-implant="1"]').count(),0,'the implant is inside the folded zone')
-  # tarjetas-personaje: folded, the zone holds only Trabajos (the row is marked); unchecking «Igual» unfolds to four fields + the implant, checking folds again.
+  # tarjetas-personaje: folded, the card is only its head (no fields row, no Trabajos, no chip); unchecking «Igual» unfolds to four fields + the implant
+  # + the chip in the fields row, checking folds again.
   zone=lambda:page.locator('[data-char-row="1"] .fp-char-fields [data-char-field]').count()
-  self.assertEqual((zone(),page.locator('[data-char-row="1"][data-folded]').count()),(1,1))
-  self.assertEqual(page.locator('[data-char-row="1"] .fp-char-fields [data-char-field="jobs"]').count(),1)
+  rowfold=lambda:(page.locator('[data-char-row="1"][data-folded]').count(),page.locator('[data-char-row="1"] .fp-char-fields').count())
+  self.assertEqual((zone(),rowfold()),(0,(1,0)))
   page.locator('[data-char-same="1"]').uncheck()
-  self.assertEqual((zone(),page.locator('[data-char-row="1"][data-folded]').count(),page.locator('[data-char-row="1"] .fp-char-fields .fp-implant').count()),(4,0,1))
+  self.assertEqual((zone(),rowfold(),page.locator('[data-char-row="1"] .fp-char-fields .fp-implant').count(),page.locator('[data-char-row="1"] .fp-char-fields .fp-slots').count()),(4,(0,1),1,1))
   page.locator('[data-char-same="1"]').check()
-  self.assertEqual((zone(),page.locator('[data-char-row="1"][data-folded]').count(),page.locator('[data-char-implant="1"]').count()),(1,1,0))
+  self.assertEqual((zone(),rowfold(),page.locator('[data-char-implant="1"]').count()),(0,(1,0),0))
   self.reload(page)
   self.assertEqual(page.evaluate('[ProductionUI.state.repeat,ProductionUI.state.chars.map(c=>!!c.implante)]'),[3,[True,False]])
   self.assertEqual(page.locator('[data-plan-repeat]').input_value(),'3')

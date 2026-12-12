@@ -286,12 +286,12 @@ class IndustryTests(unittest.TestCase):
   self.assertEqual(self.count(A,'implants'),0)
  def test_geometry_of_the_batch_panel_and_the_site_column(self):
   self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],
-   plan_text=plan({'name':NAMES[A],'implante':True},{'name':NAMES[B],'same':True,'jobs':4},{'same':True,'jobs':3}),route='#produccion/plan')
+   plan_text=plan({'name':NAMES[A],'implante':True},{'name':NAMES[B],'jobs':4},{'jobs':3}),route='#produccion/plan')
   p=self.page;self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11');self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
   rights=[self.box('.fp-cf[data-cf="jobs"] .fp-cf-box',i)['right'] for i in range(3)]
   self.assertLessEqual(max(rights)-min(rights),1,rights)
   lefts=[self.box('.fp-cf[data-cf="jobs"]',i)['left'] for i in range(3)]
-  self.assertLessEqual(max(lefts)-min(lefts),1,('Trabajos shares its column in Main, an open Alt and a folded Alt',lefts))
+  self.assertLessEqual(max(lefts)-min(lefts),1,('Trabajos shares its column in Main and every open Alt',lefts))
   heights=p.evaluate("()=>[...document.querySelectorAll('#fp-plan .fp-cf-box')].map(e=>e.getBoundingClientRect().height)")
   self.assertTrue(all(abs(h-36)<=.6 for h in heights),heights)
   # The unlinked row keeps the hidden gap of the chip, so Trabajos stays in its column.
@@ -305,63 +305,63 @@ class IndustryTests(unittest.TestCase):
   # With no installation detected the same box holds the type selector.
   self.assertEqual(p.locator('.fp-site-row[data-site-row="production"] .fp-site-box [data-state="facility"]').count(),1)
  def test_cards_share_columns_at_every_width_and_theme(self):
-  # tarjetas-personaje (TP-01/02/03): Main and Alts share one card. The head is Nombre · (fold area) · [chip · «Igual» · ×] with the group
-  # anchored right (Main carries invisible gaps for «Igual» and ×); the fields are Runs · ME · TE · Trabajos in four equal columns, label above,
-  # then the implant. A folded Alt keeps only Trabajos, in the fourth column. Edges are compared between cards, never absolute text widths.
+  # tarjetas-personaje (TP-01/02/03): Main and Alts share one card. Head: Nombre · (fold area) · [«Igual» · ×] anchored right (Main carries
+  # invisible gaps). Fields: Runs · ME · TE · Trabajos in four equal columns, label above, then the implant and «Slots Libres» in fixed
+  # columns. A folded Alt («Igual» checked) is only its head: no fields row, no Trabajos, no chip. Edges are compared between cards, never text widths.
   self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],
    plan_text=plan({'name':NAMES[A],'implante':True},{'name':NAMES[B],'implante':True,'jobs':4},{'same':True,'jobs':3}),route='#produccion/plan')
   p=self.page;self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
   measure="""()=>{const m=e=>{if(!e)return null;const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,left:b.left,right:b.right,width:b.width,height:b.height,mid:(b.top+b.bottom)/2}};
-   const list=document.querySelector('.fp-chars-list'),rows=[0,1,2].map(i=>{const row=document.querySelector(`[data-char-row="${i}"]`),cs=getComputedStyle(row),h=row.querySelector('.fp-char-head'),end=h.querySelector('.fp-char-end')||h;
-    const field=k=>{const f=row.querySelector(`.fp-char-fields .fp-cf[data-cf="${k}"]`);return f?{cf:m(f),label:m(f.firstElementChild),box:m(f.querySelector('.fp-cf-box')),align:getComputedStyle(f.querySelector('input')).textAlign}:null};
-    return {row:m(row),pad:parseFloat(cs.paddingRight)+parseFloat(cs.borderRightWidth),folded:row.hasAttribute('data-folded'),
-     parts:[...h.querySelectorAll('.fp-char-name,.fp-char-fold,.fp-char-end,.fp-char-end>*')].map(e=>m(e)),
-     name:m(h.querySelector('.fp-char-name')),fold:m(h.querySelector('.fp-char-fold')),endBox:m(end),chip:m(end.querySelector('.fp-slots,[data-ind-grant]')),
-     same:m(end.querySelector('.fp-same')),x:m(end.querySelector('.fp-char-remove,.fp-char-x')),
-     hidden:{same:!!end.querySelector('[data-same-gap]'),x:!!end.querySelector('.fp-char-x')},
-     fields:{runs:field('runs'),me:field('me'),te:field('te'),jobs:field('jobs')},implant:m(row.querySelector('.fp-char-fields .fp-implant')),
-     count:row.querySelectorAll('[data-char-field]').length,inHead:h.querySelectorAll('[data-char-field]').length}});
+   const list=document.querySelector('.fp-chars-list'),rows=[0,1,2].map(i=>{const row=document.querySelector(`[data-char-row="${i}"]`),cs=getComputedStyle(row),h=row.querySelector('.fp-char-head'),end=h.querySelector('.fp-char-end')||h,z=row.querySelector('.fp-char-fields');
+    const field=k=>{const f=z&&z.querySelector(`.fp-cf[data-cf="${k}"]`);return f?{cf:m(f),label:m(f.firstElementChild),box:m(f.querySelector('.fp-cf-box')),align:getComputedStyle(f.querySelector('input')).textAlign}:null};
+    return {row:m(row),pad:parseFloat(cs.paddingRight)+parseFloat(cs.borderRightWidth),folded:row.hasAttribute('data-folded'),zone:!!z,
+     parts:[...row.querySelectorAll('.fp-char-name,.fp-char-fold,.fp-char-end,.fp-char-end>*,.fp-char-fields>*')].map(e=>m(e)),
+     name:m(h.querySelector('.fp-char-name')),endBox:m(end),inHead:{chip:!!h.querySelector('.fp-slots,[data-ind-grant]'),fields:h.querySelectorAll('[data-char-field]').length},
+     chip:m(z&&z.querySelector('.fp-slots,[data-ind-grant]')),same:m(end.querySelector('.fp-same')),x:m(end.querySelector('.fp-char-remove,.fp-char-x')),
+     hidden:{same:!!end.querySelector('[data-same-gap]'),x:!!end.querySelector('.fp-char-x'),fold:!!h.querySelector('[data-fold-gap]')},
+     fields:{runs:field('runs'),me:field('me'),te:field('te'),jobs:field('jobs')},implant:m(z&&z.querySelector('.fp-implant')),
+     count:row.querySelectorAll('[data-char-field]').length}});
    return {list:list.clientWidth,scroll:document.documentElement.scrollWidth,inner:innerWidth,rows}}"""
   def same(values,tol,msg):self.assertLessEqual(max(values)-min(values),tol,(msg,values))
   def check(where):
    g=p.evaluate(measure);main,alt,fold=g['rows']
    self.assertLessEqual(g['scroll'],g['inner']+1,(where,'no horizontal scroll'))
    self.assertEqual((main['folded'],alt['folded'],fold['folded']),(False,False,True),where)
-   self.assertEqual((main['hidden'],alt['hidden']),({'same':True,'x':True},{'same':False,'x':False}),(where,'Main carries invisible gaps'))
+   self.assertEqual((main['hidden'],alt['hidden']),({'same':True,'x':True,'fold':True},{'same':False,'x':False,'fold':False}),(where,'Main carries invisible gaps'))
    for row in g['rows']:
     for part in row['parts']:self.assertTrue(part['left']>=row['row']['left']-1 and part['right']<=row['row']['right']+1,(where,'inside its row',part,row['row']))
-    self.assertEqual(row['inHead'],0,(where,'Trabajos is a field, not part of the head'))
+    self.assertEqual(row['inHead'],{'chip':False,'fields':0},(where,'neither the chip nor Trabajos belong to the head'))
     self.assertLessEqual(abs(row['x']['right']-(row['row']['right']-row['pad'])),1,(where,'× at the right edge'))
     self.assertLessEqual(row['same']['right'],row['x']['left']+.5,(where,'«Igual» left of ×'))
     self.assertLessEqual(abs(row['same']['mid']-row['x']['mid']),1,(where,'«Igual» and × on one line'))
-    self.assertLessEqual(abs(row['chip']['mid']-row['same']['mid']),1,(where,'chip and «Igual» on one line'))
-    self.assertLessEqual(row['chip']['right'],row['same']['left']+.5,(where,'chip left of «Igual»'))
     for k,f in row['fields'].items():
      if f is None:continue
      self.assertLessEqual(f['label']['bottom'],f['box']['top']+.5,(where,k,'label above its box'))
      self.assertLessEqual(abs(f['label']['left']-f['box']['left']),1,(where,k,'label and box share the left edge'))
      self.assertAlmostEqual(f['box']['height'],36,delta=.6,msg=(where,k,'36 px high'))
      self.assertEqual(f['align'],'right',(where,k))
-   for part in ('chip','same','x'):same([r[part]['right'] for r in g['rows']],1,(where,part,'right edges line up in the three cards'))
+   for part in ('same','x'):same([r[part]['right'] for r in g['rows']],1,(where,part,'right edges line up in the three cards'))
    for r in (main,alt):
     same([r['fields'][k]['box']['width'] for k in ('runs','me','te','jobs')],1,(where,'four equal boxes'))
-    self.assertIsNotNone(r['implant'],(where,'implant shown when unfolded'))
+    self.assertIsNotNone(r['implant'],(where,'implant shown when unfolded'));self.assertIsNotNone(r['chip'],(where,'chip in the fields row'))
     self.assertEqual(r['count'],4,(where,'four fields'))
+   same([main['fields']['runs']['box']['width'],alt['fields']['runs']['box']['width']],1,(where,'equal boxes between cards'))
    for k in ('runs','me','te','jobs'):same([main['fields'][k]['cf']['left'],alt['fields'][k]['cf']['left']],1,(where,k,'same column in Main and Alt'))
    same([main['implant']['left'],alt['implant']['left']],1,(where,'implant column'))
-   same([main['fields'][k]['box']['width'] for k in ('runs',)]+[alt['fields'][k]['box']['width'] for k in ('runs',)],1,(where,'equal boxes between cards'))
-   self.assertEqual((fold['count'],fold['implant'],[k for k,f in fold['fields'].items() if f]),(1,None,['jobs']),(where,'folded Alt: only Trabajos'))
-   same([main['fields']['jobs']['cf']['left'],fold['fields']['jobs']['cf']['left']],1,(where,'folded Trabajos in the fourth column'))
-   same([main['fields']['jobs']['box']['right'],fold['fields']['jobs']['box']['right']],1,(where,'folded Trabajos box'))
+   same([main['chip']['left'],alt['chip']['left']],1,(where,'«Slots Libres» column'))
+   self.assertEqual((fold['zone'],fold['count'],fold['implant'],fold['chip']),(False,0,None,None),(where,'folded Alt: only the head'))
+   self.assertTrue(all(v is None for v in fold['fields'].values()),(where,'folded Alt shows no field'))
    if g['list']>=560:
     for r in g['rows']:
-     for part in ('chip','same','x'):self.assertLessEqual(abs(r[part]['mid']-r['name']['mid']),1,(where,part,'one line with the name',g['list']))
+     for part in ('same','x'):self.assertLessEqual(abs(r[part]['mid']-r['name']['mid']),1,(where,part,'one line with the name',g['list']))
    for r in (main,alt):
     boxes=[r['fields'][k]['box'] for k in ('runs','me','te','jobs')]
-    if g['list']>=480:
+    self.assertLessEqual(abs(r['chip']['mid']-r['implant']['mid']),1.5,(where,'implant and chip on one line'))
+    self.assertLessEqual(r['implant']['right'],r['chip']['left']+.5,(where,'chip right of the implant'))
+    if g['list']>=560:
      self.assertLessEqual(abs(r['implant']['top']-boxes[0]['top']),1,(where,'implant on the boxes line',g['list']))
      self.assertGreaterEqual(r['implant']['left'],boxes[3]['right']-.5,(where,'implant after Trabajos'))
-    else:self.assertGreaterEqual(r['implant']['top'],max(b['bottom'] for b in boxes)-.5,(where,'implant on its own line',g['list']))
+    else:self.assertGreaterEqual(r['implant']['top'],max(b['bottom'] for b in boxes)-.5,(where,'implant and chip on their own line',g['list']))
    return g
   for lang in ('es','en'):
    for light in (False,True):
@@ -372,7 +372,7 @@ class IndustryTests(unittest.TestCase):
      if width<=1024:self.assertLess(g['list'],560,(lang,light,width,'a narrow card keeps the wrapping rule'))
   # A wider text (as a fallback font would give) leaves the columns where they are: edges are compared, never text widths.
   self.set_view('es',False,1440);self.tab('plan')
-  p.add_style_tag(content='#production .fp-char-head{letter-spacing:.12em}');p.wait_for_timeout(300)
+  p.add_style_tag(content='#production .fp-char-row{letter-spacing:.12em}');p.wait_for_timeout(300)
   g=check(('es',False,1440,'letter-spacing'));self.assertGreaterEqual(g['list'],560)
  def test_manual_levels_warn_only_when_a_row_uses_them(self):
   # REVISION-1-2 P1: with every row linked to its own levels, a manual Industry 0 neither invalidates the batch nor warns.
@@ -407,18 +407,18 @@ class IndustryTests(unittest.TestCase):
   p=self.page;self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
   other=self.context.new_page();other.goto('https://mm.test/index.html',wait_until='domcontentloaded')
   other.evaluate("([k,b,s])=>{const d=JSON.parse(localStorage.getItem(k));d.chars[b].scopes=d.chars[b].scopes.filter(x=>x!==s);localStorage.setItem(k,JSON.stringify(d))}",[KEY,str(B),JOBS])
-  grant=f'[data-char-row="1"] .fp-char-head [data-ind-grant="{B}"][data-ind-kind="jobs"]'
+  grant=f'[data-char-row="1"] .fp-char-fields [data-ind-grant="{B}"][data-ind-kind="jobs"]'
   p.wait_for_selector(grant)
   self.assertEqual(self.text(grant),'Dar Permiso')
   self.assertEqual(p.locator('[data-char-row="1"] .fp-slots').count(),0,'the button takes the place of the chip')
   self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
   rights=[self.box('.fp-cf[data-cf="jobs"] .fp-cf-box',i)['right'] for i in range(2)]
   self.assertLessEqual(max(rights)-min(rights),1,rights)
-  g=p.evaluate(f"""()=>{{const h=document.querySelector('[data-char-row="1"] .fp-char-head'),m=e=>{{const b=e.getBoundingClientRect();return {{mid:(b.top+b.bottom)/2,right:b.right,left:b.left,height:b.height}}}};
-   return {{grant:m(h.querySelector('.fp-char-end [data-ind-grant]')),same:m(h.querySelector('.fp-char-end .fp-same')),chip:m(document.querySelector('[data-char-row="0"] .fp-char-end .fp-slots'))}}}}""")
-  # «Dar Permiso» sits where the chip would: inside the right group, left of «Igual», on its line, with the chip's right edge in Main's card.
-  self.assertLessEqual(abs(g['grant']['mid']-g['same']['mid']),1,g);self.assertLessEqual(g['grant']['right'],g['same']['left'],g)
-  self.assertLessEqual(abs(g['grant']['right']-g['chip']['right']),1,g)
+  g=p.evaluate(f"""()=>{{const m=e=>{{const b=e.getBoundingClientRect();return {{mid:(b.top+b.bottom)/2,right:b.right,left:b.left,height:b.height}}}};
+   return {{head:!!document.querySelector('[data-char-row="1"] .fp-char-head [data-ind-grant]'),grant:m(document.querySelector('[data-char-row="1"] .fp-char-fields [data-ind-grant]')),implant:m(document.querySelector('[data-char-row="1"] .fp-char-fields .fp-implant')),chip:m(document.querySelector('[data-char-row="0"] .fp-char-fields .fp-slots'))}}}}""")
+  # «Dar Permiso» takes the chip's place: in the fields row, right of the implant, on its line, in the chip's column of Main's card.
+  self.assertFalse(g['head'],g);self.assertLessEqual(abs(g['grant']['mid']-g['implant']['mid']),1.5,g);self.assertLessEqual(g['implant']['right'],g['grant']['left'],g)
+  self.assertLessEqual(abs(g['grant']['left']-g['chip']['left']),1,g)
   self.assertAlmostEqual(g['grant']['height'],30,delta=.6)
   p.locator(grant).click();p.wait_for_function("()=>sessionStorage.getItem('mm.eve.pkce')")
   self.assertEqual(set(parse_qs(urlparse(self.authorize[-1]).query)['scope'][0].split()),set(BASE+[IMPLANTS]+[JOBS]),'B gets back Trabajos')
@@ -429,7 +429,7 @@ class IndustryTests(unittest.TestCase):
   # (fuel, manual levels, installation cost) and its own tab; only the Inventario consent resumes an import.
   self.refreshes['rb']=(B,BASE)
   self.seed([record(A,'ra',FULL),record(B,'rb',BASE)],plan_text=self.linked_plan(),route='#produccion/plan')
-  p=self.page;grant=f'[data-char-row="1"] .fp-char-head [data-ind-grant="{B}"][data-ind-kind="jobs"]'
+  p=self.page;grant=f'[data-char-row="1"] .fp-char-fields [data-ind-grant="{B}"][data-ind-kind="jobs"]'
   p.wait_for_selector(grant);self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
   entries="(s=>[s.fuel,s.industry,s.advanced,s.install])(ProductionUI.state)"
   p.evaluate("()=>{const s=ProductionUI.state;s.fuel=4051;s.industry=3;s.advanced=2;s.install=12345678;ProductionUI.render()}")
@@ -488,7 +488,7 @@ class IndustryTests(unittest.TestCase):
   self.assertEqual(p.evaluate("ProductionUI.state.tab"),'plan')
   self.assertTrue(p.evaluate("()=>document.activeElement.matches('[data-over] input')"),'the first marked box has the focus')
  def test_two_rows_of_one_character_add_up_and_zero_free_blocks(self):
-  self.seed([record(A,'ra',FULL)],plan_text=plan({'name':NAMES[A],'jobs':1},{'name':NAMES[A],'jobs':2,'same':True}),route='#produccion/plan')
+  self.seed([record(A,'ra',FULL)],plan_text=plan({'name':NAMES[A],'jobs':1},{'name':NAMES[A],'jobs':2}),route='#produccion/plan')
   p=self.page;self.wait_text('[data-char-row="0"] .fp-slots','Slots Libres 2 / 11')
   self.assertEqual(p.locator('.fp-cf-box[data-over]').count(),2,'both rows of the character carry the mark')
   self.jobs[A]=[job(1) for _ in range(11)]

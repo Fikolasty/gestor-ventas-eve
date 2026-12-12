@@ -396,9 +396,9 @@ const ProductionUI=(()=>{
  // between «Igual» and Trabajos flips it. The flip lives in memory only and is dropped when «Igual» changes.
  let charFold=new Map();
  const charFolded=(c,i)=>i>0&&(charFold.get(i)??!!c.same);
- // tarjetas-personaje: Main and Alts share one card. Head: Nombre · (fold area) · [chip · «Igual» · ×], the group anchored right (Main
- // carries invisible gaps for the fold area, «Igual» and ×, so every edge falls where an Alt's does). Fields: Runs · ME · TE · Trabajos
- // in four equal columns, then the implant (always the character's own); a folded Alt keeps only Trabajos, in the fourth column.
+ // tarjetas-personaje: Main and Alts share one card. Head: Nombre · (fold area) · [«Igual» · ×], the group anchored right (Main carries
+ // invisible gaps for the fold area, «Igual» and ×, so every edge falls where an Alt's does). Fields: Runs · ME · TE · Trabajos in four equal
+ // columns, then the implant (always the character's own) and «Slots Libres» in fixed columns. A folded Alt is only its head: no fields row.
  function renderChars(){
   // One link resolution for the whole paint: every row below reads the character it resolved here.
   const linked=linkRows(),extras=rowExtras(state.chars,linked),known=industryApi()?.chars()??[];
@@ -413,8 +413,8 @@ const ProductionUI=(()=>{
    const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'<span class="fp-char-fold" data-fold-gap aria-hidden="true"></span>';
    const last=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'<span class="fp-char-x" aria-hidden="true"></span>';
    const jobs=charField(c,i,'jobs',t('jobs'),false,limit);
-   const fields=folded?jobs:charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)+jobs+implant;
-   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${gap}<div class="fp-char-end">${chip}${same}${last}</div></div><div class="fp-char-fields">${fields}</div></div>`;
+   const fields=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)+jobs+implant+chip}</div>`;
+   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${gap}<div class="fp-char-end">${same}${last}</div></div>${fields}</div>`;
   }).join('');
   const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
   const names=`<datalist id="fp-char-names">${known.map(c=>`<option value="${escape(c.name)}"></option>`).join('')}</datalist>`;
