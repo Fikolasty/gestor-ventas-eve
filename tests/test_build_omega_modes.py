@@ -114,8 +114,7 @@ class OmegaBuildModes(unittest.TestCase):
             self.assertEqual(html.count("const SDE_ICE="), 1)
         # Integration with cuenta-base-esi: its own growth over the same base (56,895 bytes, LF) is not part
         # of this budget.
-        # tarjetas-chip-holgura: +20,000 bytes of headroom for the later UI work (the base was 312 bytes under this limit).
-        self.assertLessEqual(len(self.normal.encode("utf-8")), 2_578_864 + 190_000 + 56_895 + 20_000)
+        self.assertLessEqual(len(self.normal.encode("utf-8")), 2_578_864 + 190_000 + 56_895)
 
     def test_normal_build_keeps_mining_and_sales(self):
         for token in ("function fetchPrice(id,force=false)", "function fetchPriceCore(", "mn-omega-page",
