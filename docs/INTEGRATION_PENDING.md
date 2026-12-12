@@ -403,3 +403,8 @@ Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
 
 Defecto pendiente, no relacionado con esta tarea; no se corrige aquí.
 - [P2] carrera de Ajustes entre pestañas tras importación deshecha: `tests/browser_accounts_esi.py` `AccountsTests.test_a_rolled_back_import_never_rewrites_a_settings_save_already_done_in_the_other_page`, aserción en la línea 622, síntoma `AssertionError: '70' != '71'` («the page with nothing pending never writes its older Settings again»). Falla en la batería completa local, también en la base `5d1392f`; sola es intermitente en Windows (2 de 4); en GitHub pasa. Causa diagnosticada en la tarea `estabilizar-prueba-cuentas`: `src/js/services/accounts.js:324` borra `mm.eve.accounts.v1` al deshacer la importación y `src/js/services/eve-sso.js:435` hace `reconcile` en la página congelada → `restoreManual` → `stSave` guarda los Ajustes viejos. Arreglo de la app pendiente: tarea C no abierta por decisión del propietario. El propietario dio la orden ACEPTA FALLO para esta única prueba en el gate T-chromium.
+
+## Cadena de agentes · tarjetas-personaje
+
+Mejora pendiente, aceptada por el propietario para publicar; no se corrige en la tarea.
+- [P2] Planeación → Tu Lote, `src/styles/95-production.css` y `src/js/ui/production.js`: con un Alt plegado («Igual» marcado) la tarjeta muestra solo la cabecera, así que el aviso ámbar de «sin slots libres» no se ve hasta desplegarla. Mejora pendiente: mostrar un punto ámbar en la cabecera plegada.
