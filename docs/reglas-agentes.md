@@ -17,6 +17,7 @@
 - Campos en la misma fila comparten alto (36 px) y columnas; los elementos repetidos (filas de personajes, de materiales) alinean sus columnas entre sí, usando un espacio invisible donde otra fila tenga un botón.
 - Controles secundarios (Cambiar, Ajustes) van en un panel o menú de Detalle, no flotando sobre diagramas. Las vistas tipo grafo se mantienen limpias.
 - Un botón o chip nunca se estira al ancho de su contenedor.
+- Los anchos de columnas con texto usan max-content o minmax, nunca px fijos justos.
 
 ## 4. MATERIALES
 - Cada vez que aparece un material en una lista, tarjeta o tabla lleva su icono (32 px) a la izquierda, de https://images.evetech.net/types/{typeId}/icon?size=32 con un cuadro redondeado neutro de respaldo si falla. En frases corridas no.

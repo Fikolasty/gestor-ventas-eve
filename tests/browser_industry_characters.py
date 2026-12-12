@@ -34,6 +34,11 @@ def job(activity,status='active',runs=100,hours=5):
 def plan(*chars):
  return json.dumps({'v':2,'repeat':1,'chars':[{'jobs':10,'runs':200,'me':10,'te':20,**c} for c in chars]})
 
+# Every text of a character card; returns the first element whose text overflows its box (the failure then names it). .fp-sr is hidden on purpose.
+CUT_JS=("(()=>{const bad=[...document.querySelectorAll('#production .fp-ind-gtext,#production .fp-slots,#production .fp-slots-grant,#production .fp-char-name,#production .fp-cf>span:first-child,#production .fp-implant,#production .fp-same')]"
+  ".filter(e=>e.getClientRects().length&&!e.closest('.fp-sr')&&!e.matches('[data-slots-gap],[data-same-gap]')).find(e=>{const r=document.createRange();r.selectNodeContents(e);const c=getComputedStyle(e);return e.scrollWidth>e.clientWidth+1||r.getBoundingClientRect().width>e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)+1});"
+  "return bad?bad.className+' | '+bad.textContent.trim().slice(0,40)+' | '+bad.scrollWidth+'>'+bad.clientWidth+' (box '+Math.round(bad.getBoundingClientRect().width)+')':''})()")
+
 class IndustryTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
@@ -537,10 +542,26 @@ class IndustryTests(unittest.TestCase):
       self.set_view(lang,light,width);self.tab(tab);p.wait_for_timeout(120)
       info=p.evaluate("()=>({page:document.documentElement.scrollWidth<=innerWidth+1,"
        "cards:[...document.querySelectorAll('#production .fp-ind-card,#production .fp-char-row,#production .fp-site-row')].filter(e=>e.getClientRects().length).every(e=>{const b=e.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1}),"
-       "cut:[...document.querySelectorAll('#production .fp-ind-gtext,#production .fp-slots')].filter(e=>e.getClientRects().length).some(e=>e.scrollWidth>e.clientWidth+1)})")
+       "cut:"+CUT_JS+"})")
       self.assertTrue(info['page'],(tab,lang,light,width,'page scroll'))
       self.assertTrue(info['cards'],(tab,lang,light,width,'card outside the screen'))
-      self.assertFalse(info['cut'],(tab,lang,light,width,'text cut'))
+      self.assertEqual(info['cut'],'',(tab,lang,light,width,'text cut'))
+  # 15 % stress: wider letters on the whole card, so the result does not depend on the machine's fallback font. First prove the stress is real.
+  self.set_view('es',False,1440);self.tab('plan');p.wait_for_timeout(200)
+  grow=p.evaluate("()=>{const e=document.querySelector('#production [data-char-row=\"1\"] .fp-slots');const a=e.scrollWidth;"
+   "const s=document.createElement('style');s.id='stress-probe';s.textContent='#production .fp-char-row *{letter-spacing:.09em!important}';document.head.append(s);"
+   "const b=e.scrollWidth;s.remove();return b/a}")
+  self.assertGreaterEqual(grow,1.15,('stress is not a real 15 % growth',grow))
+  p.add_style_tag(content='#production .fp-char-row *{letter-spacing:.09em!important}')
+  for lang in ('es','en'):
+   for width in (390,630,980,1024,1440):
+    self.set_view(lang,False,width);self.tab('plan');p.wait_for_timeout(120)
+    info=p.evaluate("()=>({page:document.documentElement.scrollWidth<=innerWidth+1,"
+     "cards:[...document.querySelectorAll('#production .fp-char-row')].filter(e=>e.getClientRects().length).every(e=>{const b=e.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1}),"
+     "cut:"+CUT_JS+"})")
+    self.assertTrue(info['page'],('stress',lang,width,'page scroll'))
+    self.assertTrue(info['cards'],('stress',lang,width,'card outside the screen'))
+    self.assertEqual(info['cut'],'',('stress',lang,width,'text cut'))
   # The same state at 1440, Dark and Light, es.
   for tab in ('plan','industry'):
    for light in (False,True):
