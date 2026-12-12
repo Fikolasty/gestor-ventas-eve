@@ -400,11 +400,10 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production .fp-char-remove{flex:none;width:var(--fp-char-x);height:28px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--prod-blue);opacity:.7;font-size:20px;line-height:1;cursor:pointer}
 #production .fp-char-remove:hover{background:none;color:var(--prod-blue-text);opacity:1}
 #production .fp-char-remove:focus-visible{outline:2px solid var(--prod-blue);outline-offset:-2px;opacity:1}
-/* An Alt's Trabajos sits on the row line, compact: its label beside the field. CAMBIO-3: Main's sits at the right of its zone
-   painted like Runs (label above, 72 px), then a slot of --fp-char-x with the head's 8 px gap, so its right edge is the Alts' one. */
-#production .fp-char-head .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
-#production .fp-char-head .fp-cf-box{width:56px}
-#production .fp-char-fields .fp-char-end .fp-cf{flex:none;width:72px}
+/* Trabajos is the same everywhere (alineacion-trabajos-principal): in Main's zone and on an Alt's line it is the .fp-char-end group, the
+   label on the left of a 56×36 box. Main's group ends with the invisible slot of --fp-char-x and the head's 8 px gap, so its right edge is the Alts'. */
+#production .fp-char-end .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
+#production .fp-char-end .fp-cf-box{width:56px}
 #production .fp-char-fields{display:grid;grid-template-columns:repeat(3,72px) auto;align-items:end;gap:8px 12px}
 /* Main's zone also holds Trabajos (.fp-char-end): a wrapping line, so the layout itself sends the group to the next line only when it does not fit. */
 #production .fp-char-fields:has(.fp-char-end){display:flex;flex-wrap:wrap}
@@ -423,6 +422,12 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
 #production .fp-cf-box input:disabled{color:var(--mut)}
 #production .fp-cf-box:has(input:disabled){opacity:.7}
 #production .fp-cf-pct{flex:none;margin-left:2px;color:var(--mut);font-size:13px}
+/* A wide card (>= 560 px): the Alt's line Nombre · «Igual» · chip · Trabajos · × never breaks, whatever the font; the name gives up width
+   and wraps its words. A narrower card keeps the wrapping line: Trabajos + × go down together and stay at the right. */
+@container fp-chars (min-width:560px){
+ #production .fp-char-head{flex-wrap:nowrap}
+ #production .fp-char-head>.fp-char-name{flex-basis:0}
+}
 /* A narrow card: Runs · ME · TE share the width and the implant goes to its own line; nothing is cut. */
 @container fp-chars (max-width:419px){
  #production .fp-char-fields{grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -303,27 +303,47 @@ class IndustryTests(unittest.TestCase):
   # With no installation detected the same box holds the type selector.
   self.assertEqual(p.locator('.fp-site-row[data-site-row="production"] .fp-site-box [data-state="facility"]').count(),1)
  def test_alt_head_keeps_trabajos_and_x_on_its_line_at_every_width_and_theme(self):
-  # REVISION-1-2 P2: the Alt line is Nombre · «Igual» · chip · Trabajos · ×; the name gives up width before Trabajos and ×
-  # leave the line. Where the card is too narrow for one line, Trabajos and × still move together and stay at the right edge.
+  # alineacion-trabajos-principal (ATP-01/02): the Alt line is Nombre · «Igual» · chip · Trabajos · ×, and Main's Trabajos is the Alts' one
+  # (label on the left, 56×36 box, right edge on theirs). The rule does not depend on the font: where the card is >= 560 px the line cannot
+  # break (the name gives up width instead); in a narrower card Trabajos + × move together and stay at the right edge.
   self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/plan')
   p=self.page;self.wait_text('[data-char-row="1"] .fp-slots','Slots Libres 4 / 4')
-  p.add_style_tag(content='body,button,input,select,output{font-family:Arial,sans-serif!important}')
+  measure="""()=>{const m=e=>{const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,left:b.left,right:b.right,width:b.width,height:b.height,mid:(b.top+b.bottom)/2}};
+   const list=document.querySelector('.fp-chars-list'),rows=[0,1].map(i=>{const row=document.querySelector(`[data-char-row="${i}"]`),cs=getComputedStyle(row),h=row.querySelector('.fp-char-head');
+    const box=row.querySelector('[data-cf="jobs"] .fp-cf-box'),lab=row.querySelector('[data-cf="jobs"]>span');
+    return {row:m(row),pad:parseFloat(cs.paddingRight)+parseFloat(cs.borderRightWidth),jobs:m(box),label:m(lab),align:getComputedStyle(box.querySelector('input')).textAlign,
+     parts:[...h.querySelectorAll('.fp-char-name,.fp-same,.fp-slots,.fp-char-end,.fp-char-remove')].map(e=>m(e)),
+     name:m(h.querySelector('.fp-char-name')),same:i?m(h.querySelector('.fp-same')):null,chip:m(h.querySelector('.fp-slots')),x:i?m(h.querySelector('.fp-char-remove')):null}});
+   return {list:list.clientWidth,scroll:document.documentElement.scrollWidth,inner:innerWidth,rows}}"""
+  def check(where):
+   g=p.evaluate(measure);main,alt=g['rows']
+   self.assertLessEqual(g['scroll'],g['inner']+1,(where,'no horizontal scroll'))
+   for row in g['rows']:
+    for part in row['parts']:self.assertTrue(part['left']>=row['row']['left']-1 and part['right']<=row['row']['right']+1,(where,'inside its row',part,row['row']))
+    self.assertLessEqual(row['label']['right'],row['jobs']['left']+.5,(where,'the label ends before its box'))
+    self.assertLessEqual(abs(row['label']['mid']-row['jobs']['mid']),1,(where,'the label is centred on its box'))
+    self.assertAlmostEqual(row['jobs']['height'],36,delta=.6,msg=(where,'36 px high'))
+    self.assertEqual(row['align'],'right',where)
+   self.assertLessEqual(abs(main['jobs']['right']-alt['jobs']['right']),1,(where,'Trabajos edges line up',main['jobs'],alt['jobs']))
+   self.assertLessEqual(abs(main['jobs']['width']-alt['jobs']['width']),1,(where,'equal boxes'))
+   self.assertAlmostEqual(alt['jobs']['width'],56,delta=1,msg=(where,'56 px box'))
+   self.assertLessEqual(abs(alt['jobs']['mid']-alt['x']['mid']),1,(where,'Trabajos and × on one line'))
+   self.assertAlmostEqual(alt['x']['right'],alt['row']['right']-alt['pad'],delta=1,msg=(where,'× at the right edge'))
+   if abs(alt['chip']['mid']-alt['jobs']['mid'])<=1:self.assertLessEqual(alt['chip']['right'],alt['jobs']['left'],(where,'the chip never covers Trabajos'))
+   if g['list']>=560:
+    for part in ('same','chip','jobs','x'):self.assertLessEqual(abs(alt[part]['mid']-alt['name']['mid']),1,(where,part,'one line with the name',g['list']))
+   return g
   for lang in ('es','en'):
    for light in (False,True):
     for width in (390,630,980,1024,1440):
-     self.set_view(lang,light,width);self.tab('plan');p.wait_for_timeout(120)
-     g=p.evaluate("""()=>{const row=document.querySelector('[data-char-row="1"]'),h=row.querySelector('.fp-char-head');
-      const m=e=>{const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,left:b.left,right:b.right,mid:(b.top+b.bottom)/2}};
-      const pad=parseFloat(getComputedStyle(row).paddingRight)+parseFloat(getComputedStyle(row).borderRightWidth);
-      return {row:m(row),pad,name:m(h.querySelector('.fp-char-name')),same:m(h.querySelector('.fp-same')),chip:m(h.querySelector('.fp-slots')),
-       jobs:m(h.querySelector('.fp-char-end .fp-cf-box')),x:m(h.querySelector('.fp-char-remove'))}}""")
-     where=(lang,light,width)
-     self.assertLessEqual(abs(g['jobs']['mid']-g['x']['mid']),1,(where,'Trabajos and × on one line'))
-     self.assertAlmostEqual(g['x']['right'],g['row']['right']-g['pad'],delta=1,msg=(where,'× at the right edge'))
-     if abs(g['chip']['mid']-g['jobs']['mid'])<=1:self.assertLessEqual(g['chip']['right'],g['jobs']['left'],(where,'the chip never covers Trabajos'))
-     if width in (630,1440):
-      for part in ('same','chip','jobs','x'):
-       self.assertLessEqual(abs(g[part]['mid']-g['name']['mid']),1,(where,part,'one line with the name'))
+     self.set_view(lang,light,width);self.tab('plan');p.wait_for_timeout(300)
+     g=check((lang,light,width))
+     if width==1440:self.assertGreaterEqual(g['list'],560,(lang,light,'a wide card takes the one-line rule'))
+     if width<=1024:self.assertLess(g['list'],560,(lang,light,width,'a narrow card keeps the wrapping rule'))
+  # A wider text (as a fallback font would give) still leaves the line whole in a wide card: the name is the one that gives way.
+  self.set_view('es',False,1440);self.tab('plan')
+  p.add_style_tag(content='#production .fp-char-head{letter-spacing:.12em}');p.wait_for_timeout(300)
+  g=check(('es',False,1440,'letter-spacing'));self.assertGreaterEqual(g['list'],560)
  def test_manual_levels_warn_only_when_a_row_uses_them(self):
   # REVISION-1-2 P1: with every row linked to its own levels, a manual Industry 0 neither invalidates the batch nor warns.
   self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/plan')

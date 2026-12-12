@@ -3621,3 +3621,13 @@ Pedido explícito del propietario; solo layout de Planeación. Ninguna fórmula,
 
 **Estado:** candidata local. Tarea C (toca `auth/`, `services/` y `domain/`): revisión de Codex obligatoria (sin sustituto), prueba manual del propietario con ESI real y publicación solo con «APRUEBA industria-personajes probado». No es LIVE.
 
+
+## Producción: Trabajos idéntico en todas las filas de personajes — alineacion-trabajos-principal (2026-12-11, candidata local)
+
+Orden más reciente del propietario: «Trabajos» del principal se ve igual que el de los Alt. Sustituye la decisión «trabajos-main-fila-runs-me / CAMBIO-3» (Trabajos del principal pintado como Runs, etiqueta encima, 72 px). Solo CSS de la fila de personajes de Planeación → Tu Lote y sus pruebas; textos, datos, lógica y marcado no cambian.
+
+- Trabajos, en el principal y en los Alt, es el grupo `.fp-char-end`: etiqueta a la izquierda (misma línea, 12 px, mismo color) y casilla de 56×36, número a la derecha. Los bordes derechos coinciden con el hueco invisible `.fp-char-x` de 28 px y el espacio de 8 px que ya existían. La casilla del principal sigue alineada por abajo con Runs · ME · TE.
+- La línea del Alt (Nombre · Igual · Slots Libres · Trabajos · ×) no depende de la fuente: en una tarjeta de 560 px o más (`@container fp-chars`) no puede partirse y el nombre cede ancho; en una tarjeta estrecha se mantiene el `flex-wrap` y Trabajos + × bajan juntos, con × en el borde derecho.
+- **Decisión anotada (contradicción física):** el propietario pidió una sola línea también a 980 y 1024 px, pero a esos anchos Tu Lote ocupa media columna (`.fp-grid` 1fr 1fr desde 761 px; tarjeta de 387/407 px, unos 361 px útiles) y Igual + Slots Libres + Trabajos + × ya ocupan unos 370 px sin el nombre; hoy esas filas ya bajan de línea a 980/1024. Cambiarlo exige tocar la rejilla de toda Planeación, fuera de alcance. A 980 y 1024 se aplica la regla estrecha; la línea única queda para tarjetas ≥ 560 px (hoy 1440). Si el propietario la quiere a 980/1024, es otra tarea.
+- Pruebas: `browser_industry_characters.py` (mismo nombre por trazabilidad, ahora por regla, ES/EN, Dark/Light, 390–1440, con `letter-spacing:.12em`) y `browser_production205.py` (casilla del principal = la del Alt, «misma fila» por el borde inferior de las casillas). Registro en OQ-041.
+- Estado: candidata local, sin revisión independiente ni publicación. Economía, ESI/SSO y persistencia sin cambios.
