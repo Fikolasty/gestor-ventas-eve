@@ -376,7 +376,7 @@ const ProductionUI=(()=>{
   const warn=limit&&key==='jobs',note=warn?`<span class="fp-sr" id="fp-over-${i}">${escape(t('indFree',{free:num(limit.free)}))}</span>`:'';
   return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"${warn?' data-over':''}><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}"${warn?` aria-invalid="true" aria-describedby="fp-over-${i}"`:''} ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span>${note}</label>`;
  }
- // «Slots Libres X / Y» of a linked row; the gap stays (hidden) when the row has no data, so Trabajos keeps its column.
+ // «Slots Libres X / Y» of a linked row; the gap stays (hidden) when the row has no data, so the right group keeps its edge.
  // REVISION-2-1 P1 (IND-03): where Trabajos is not granted (or the record is Sin Acceso) the row offers «Dar Permiso» in the
  // place of the chip, with the same consent by id as the Industria card (Sin Acceso only reconnects).
  const slotsChip=(view,name)=>['denied','noAccess'].includes(view?.jobs?.status)?
@@ -396,8 +396,9 @@ const ProductionUI=(()=>{
  // between «Igual» and Trabajos flips it. The flip lives in memory only and is dropped when «Igual» changes.
  let charFold=new Map();
  const charFolded=(c,i)=>i>0&&(charFold.get(i)??!!c.same);
- // CAMBIO-2: the row line is Nombre · «Igual» · (fold area) · Trabajos · × (CAMBIO-3, Main: only Nombre); below it, the
- // zone Runs · ME · TE · «Implante −4%» (always shown for Main, then its Trabajos on the right). The implant is always the character's own.
+ // tarjetas-personaje: Main and Alts share one card. Head: Nombre · (fold area) · [chip · «Igual» · ×], the group anchored right (Main
+ // carries invisible gaps for the fold area, «Igual» and ×, so every edge falls where an Alt's does). Fields: Runs · ME · TE · Trabajos
+ // in four equal columns, then the implant (always the character's own); a folded Alt keeps only Trabajos, in the fourth column.
  function renderChars(){
   // One link resolution for the whole paint: every row below reads the character it resolved here.
   const linked=linkRows(),extras=rowExtras(state.chars,linked),known=industryApi()?.chars()??[];
@@ -407,14 +408,13 @@ const ProductionUI=(()=>{
    const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" list="fp-char-names" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
     `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
    const implant=implantBox(c,i,linked[i],extras[i]),chip=slotsChip(linked[i],name);
-   const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:'';
-   const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
-   const remove=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
-   // Main's Trabajos closes its zone like an Alt's (label left, 56 px box) plus an invisible slot as wide as an Alt's ×.
-   // The Alt's Trabajos + × share the same .fp-char-end group (never split, anchored right whatever the font or line break).
-   const jobs=charField(c,i,'jobs',t('jobs'),false,limit),end=i?'':`<div class="fp-char-end">${jobs}<span class="fp-char-x" aria-hidden="true"></span></div>`;
-   const zone=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)}${implant}${end}</div>`;
-   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${same}${gap}${chip}${i?`<div class="fp-char-end">${jobs}${remove}</div>`:''}</div>${zone}</div>`;
+   const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:
+    `<span class="fp-same" data-same-gap aria-hidden="true"><span class="fp-same-box"></span><span>${t('charSame')}</span></span>`;
+   const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'<span class="fp-char-fold" data-fold-gap aria-hidden="true"></span>';
+   const last=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'<span class="fp-char-x" aria-hidden="true"></span>';
+   const jobs=charField(c,i,'jobs',t('jobs'),false,limit);
+   const fields=folded?jobs:charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)+jobs+implant;
+   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${gap}<div class="fp-char-end">${chip}${same}${last}</div></div><div class="fp-char-fields">${fields}</div></div>`;
   }).join('');
   const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
   const names=`<datalist id="fp-char-names">${known.map(c=>`<option value="${escape(c.name)}"></option>`).join('')}</datalist>`;

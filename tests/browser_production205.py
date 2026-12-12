@@ -1556,7 +1556,7 @@ class ProductionJobsTests(unittest.TestCase):
      self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),label)
      info=page.evaluate('''()=>[...document.querySelectorAll('.fp-char-row')].map(r=>{
        const box=e=>e.getBoundingClientRect(),row=box(r),f=box(r.querySelector('.fp-char-fields'));
-       const parts=[...r.querySelectorAll('.fp-char-name,.fp-same,.fp-char-head .fp-cf,.fp-char-remove')].map(box);
+       const parts=[...r.querySelectorAll('.fp-char-name,.fp-same,.fp-slots,.fp-char-remove')].map(box);
        const apart=(a,b)=>a.right<=b.left+.5||b.right<=a.left+.5||a.bottom<=b.top+.5||b.bottom<=a.top+.5;
        return {inside:parts.every(b=>b.left>=row.left-.5&&b.right<=row.right+.5),
         clear:parts.every(b=>apart(b,f))&&parts.every((a,i)=>parts.every((b,k)=>i===k||apart(a,b))),
@@ -1565,30 +1565,21 @@ class ProductionJobsTests(unittest.TestCase):
      for k,row in enumerate(info):
       self.assertTrue(row['inside'] and row['clear'],(label,k,row))
       self.assertGreaterEqual(row['name'],40,(label,k,'the name keeps room to be read'))
-     # alineacion-trabajos-principal: Main's Trabajos is the Alts' one (label on the left, same 56×36 box), its right edge on theirs,
-     # and it sits in the Runs · ME · TE · implant zone, its box bottom-aligned with Runs.
-     jobs=page.evaluate('''()=>{const r=e=>e.getBoundingClientRect(),box=(k,i)=>document.querySelector(`[data-char-field="${k}"][data-char="${i}"]`).closest('.fp-cf-box');
-      const lab=box('jobs',0).closest('.fp-cf').firstElementChild,jb=r(box('jobs',0)),lb=r(lab);
-      return {head:!!document.querySelector('[data-char-row="0"] .fp-char-head [data-char-field]'),
-       zone:!!document.querySelector('[data-char-row="0"] .fp-char-fields [data-char-field="jobs"]'),
-       right:[0,1].map(i=>r(box('jobs',i)).right),
-       bottom:['jobs','runs'].map(k=>r(box(k,0)).bottom),
-       w:[0,1].map(i=>r(box('jobs',i)).width),h:[0,1].map(i=>r(box('jobs',i)).height),
-       label:{beforeBox:lb.right<=jb.left+.5,mid:Math.abs((lb.top+lb.bottom)/2-(jb.top+jb.bottom)/2),width:lb.width},
-       fit:(z=>{const s=getComputedStyle(z),kids=[...z.children];return {room:z.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight),
-        need:kids.reduce((n,e)=>n+e.getBoundingClientRect().width,0)+parseFloat(s.columnGap)*(kids.length-1)}})(document.querySelector('[data-char-row="0"] .fp-char-fields'))}}''')
-     self.assertEqual((jobs['head'],jobs['zone']),(False,True),label)
-     if width in (390,630,980,1440):self.assertLessEqual(abs(jobs['right'][0]-jobs['right'][1]),1,(label,'Main Trabajos lines up with the Alts',jobs['right']))
-     self.assertLessEqual(abs(jobs['w'][0]-jobs['w'][1]),1,(label,'Main Trabajos box = the Alt box',jobs['w']))
-     self.assertAlmostEqual(jobs['w'][0],56,delta=1,msg=(label,'56 px box',jobs['w']))
+     # tarjetas-personaje: Trabajos is the fourth field of the zone for Main and Alts alike (label above, same box as Runs, same row as Runs
+     # whatever the width), and Main and the open Alt share the column of every field.
+     jobs=page.evaluate('''()=>{const r=e=>e.getBoundingClientRect(),cf=(k,i)=>document.querySelector(`[data-char-row="${i}"] .fp-char-fields .fp-cf[data-cf="${k}"]`),box=(k,i)=>cf(k,i)?.querySelector('.fp-cf-box');
+      const lb=r(cf('jobs',0).firstElementChild),jb=r(box('jobs',0));
+      return {head:!!document.querySelector('.fp-char-head [data-char-field]'),zone:[0,1].map(i=>!!cf('jobs',i)),
+       left:['runs','me','te','jobs'].map(k=>[0,1].map(i=>r(cf(k,i)).left)),
+       top:['jobs','runs'].map(k=>r(box(k,0)).top),
+       w:[r(box('jobs',0)).width,r(box('runs',0)).width,r(box('jobs',1)).width],h:[0,1].map(i=>r(box('jobs',i)).height),
+       label:{above:lb.bottom<=jb.top+.5,left:Math.abs(lb.left-jb.left)}}}''')
+     self.assertEqual((jobs['head'],jobs['zone']),(False,[True,True]),label)
+     for k,pair in zip(['runs','me','te','jobs'],jobs['left']):self.assertLessEqual(abs(pair[0]-pair[1]),1,(label,k,'Main and Alt share the column',pair))
+     self.assertLessEqual(abs(jobs['top'][0]-jobs['top'][1]),1,(label,'Trabajos on the Runs row',jobs['top']))
+     self.assertLessEqual(max(jobs['w'])-min(jobs['w']),1,(label,'Trabajos box = the Runs box',jobs['w']))
      self.assertTrue(all(abs(h-36)<=.6 for h in jobs['h']),(label,'36 px high',jobs['h']))
-     self.assertTrue(jobs['label']['beforeBox'] and jobs['label']['mid']<=1,(label,'the label is on the left, centred on its box',jobs['label']))
-     # The layout alone decides the line, by content and not by a fixed width: Main's Trabajos shares the Runs row when its zone is
-     # as wide as all the zone's children plus gaps, and takes the next line otherwise (boxes bottom-aligned on a shared line).
-     fits=jobs['fit']['room']>=jobs['fit']['need'];same_row=abs(jobs['bottom'][0]-jobs['bottom'][1])<=2
-     self.assertEqual(same_row,fits,(label,'Main Trabajos wraps only when it does not fit',jobs['fit'],jobs['bottom']))
-     if width==1440:self.assertTrue(fits,(label,'Main Trabajos on the Runs row',jobs['fit']))
-     if width in (390,980):self.assertFalse(fits,(label,'Main Trabajos on its own line',jobs['fit']))
+     self.assertTrue(jobs['label']['above'] and jobs['label']['left']<=1,(label,'the label sits above its box',jobs['label']))
      if width<=980:self.assertTrue(all(row['stacked'] for row in info),(label,'two lines'))
   page.evaluate('()=>{setLang("es");document.documentElement.classList.remove("light");ProductionUI.render()}')
 
@@ -1638,6 +1629,14 @@ class ProductionJobsTests(unittest.TestCase):
   fold().focus();page.keyboard.press('Space')
   self.assertEqual((fold().get_attribute('aria-expanded'),fields()),('false',1))
   self.assertEqual(page.locator('[data-char-implant="1"]').count(),0,'the implant is inside the folded zone')
+  # tarjetas-personaje: folded, the zone holds only Trabajos (the row is marked); unchecking «Igual» unfolds to four fields + the implant, checking folds again.
+  zone=lambda:page.locator('[data-char-row="1"] .fp-char-fields [data-char-field]').count()
+  self.assertEqual((zone(),page.locator('[data-char-row="1"][data-folded]').count()),(1,1))
+  self.assertEqual(page.locator('[data-char-row="1"] .fp-char-fields [data-char-field="jobs"]').count(),1)
+  page.locator('[data-char-same="1"]').uncheck()
+  self.assertEqual((zone(),page.locator('[data-char-row="1"][data-folded]').count(),page.locator('[data-char-row="1"] .fp-char-fields .fp-implant').count()),(4,0,1))
+  page.locator('[data-char-same="1"]').check()
+  self.assertEqual((zone(),page.locator('[data-char-row="1"][data-folded]').count(),page.locator('[data-char-implant="1"]').count()),(1,1,0))
   self.reload(page)
   self.assertEqual(page.evaluate('[ProductionUI.state.repeat,ProductionUI.state.chars.map(c=>!!c.implante)]'),[3,[True,False]])
   self.assertEqual(page.locator('[data-plan-repeat]').input_value(),'3')
