@@ -7145,10 +7145,11 @@ html.light #production .fp-head-btn{background:transparent!important;border-colo
 html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--prod-blue) 10%,transparent)!important}
 #production .fp-head-btn:focus-visible{outline:2px solid var(--prod-blue);outline-offset:2px}
 
-/* FB-PLAN-03 / CAMBIO-2 — one row per character: the line Nombre · «Igual» · (fold area) · Trabajos · × and, under it,
-   the zone Runs · ME · TE · «Implante −4%» (folded for an Alt while «Igual» is checked). */
+/* FB-PLAN-03 / tarjetas-personaje — one card per character, the same for Main and Alts. Head: Nombre · (fold area) · [«Igual» · ×]
+   anchored right (Main's three gaps are invisible); fields: Runs · ME · TE · Trabajos, then the implant and «Slots Libres»
+   in a tail box. A folded Alt is only its head. */
 #production .fp-chars-title{margin:0 0 8px;color:var(--mut);font-size:13px}
-/* CAMBIO-3: --fp-char-x is the one width of an Alt's × and of Main's invisible slot after its Trabajos. */
+/* --fp-char-x is the one width of an Alt's × and of Main's invisible slot. */
 #production .fp-chars-list{--fp-char-x:28px;display:grid;gap:10px;container:fp-chars/inline-size}
 #production .fp-char-row{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--surface-card)}
 #production .fp-char-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;min-height:36px}
@@ -7159,7 +7160,7 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production .fp-char-rename{flex:1 1 160px;min-width:0;width:auto;height:36px;min-height:36px;margin:0;padding:0 8px;font-size:14px}
 #production .fp-same,#production .fp-implant{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;color:var(--txt);font-size:13px;white-space:nowrap;cursor:pointer}
 #production .fp-same input,#production .fp-implant input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--prod-blue)}
-/* The empty area between «Igual» and Trabajos folds the zone: transparent, no icon, keyboard reachable. */
+/* The area between the name and the right group folds the zone: transparent, no icon, keyboard reachable (Main has an invisible gap). */
 #production .fp-char-fold{flex:1 1 24px;align-self:stretch;min-width:24px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none}
 #production .fp-char-fold{cursor:pointer}
 #production .fp-char-fold:hover{background:none}
@@ -7167,19 +7168,17 @@ html.light #production .fp-head-btn:hover{background:color-mix(in srgb,var(--pro
 #production .fp-char-remove{flex:none;width:var(--fp-char-x);height:28px;min-height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--prod-blue);opacity:.7;font-size:20px;line-height:1;cursor:pointer}
 #production .fp-char-remove:hover{background:none;color:var(--prod-blue-text);opacity:1}
 #production .fp-char-remove:focus-visible{outline:2px solid var(--prod-blue);outline-offset:-2px;opacity:1}
-/* Trabajos: same shape for Main and Alts (label left, 56×36 box). */
-#production .fp-char-end .fp-cf{flex:none;flex-direction:row;align-items:center;gap:6px}
-#production .fp-char-end .fp-cf-box{width:56px}
-#production .fp-char-fields{display:grid;grid-template-columns:repeat(3,72px) auto;align-items:end;gap:8px 12px}
-/* Main's zone also holds Trabajos (.fp-char-end): a wrapping line, so the layout itself sends the group to the next line only when it does not fit. */
-#production .fp-char-fields:has(.fp-char-end){display:flex;flex-wrap:wrap}
-#production .fp-char-fields:has(.fp-char-end)>.fp-cf{flex:none;width:72px}
-#production .fp-char-fields .fp-implant{align-self:center;margin-top:18px}
-#production .fp-char-end{display:flex;align-items:center;gap:8px;justify-self:end;min-width:0}
-#production .fp-char-fields .fp-char-end{align-items:flex-end;flex:none;margin-left:auto}
+#production .fp-same-box{flex:none;width:16px;height:16px}
+#production [data-same-gap]{visibility:hidden}
+#production .fp-char-fields{display:grid;grid-template-columns:repeat(4,minmax(0,72px));align-items:end;gap:8px 12px}
+#production .fp-char-fields>.fp-cf{min-width:0}
+/* Narrow card: implant and chip share the line under the boxes. */
+#production .fp-char-tail{grid-column:1/-1;display:grid;grid-template-columns:minmax(min-content,1fr) minmax(max-content,calc(50% - 6px));align-items:end;column-gap:12px}
+#production .fp-char-tail>.fp-implant{grid-area:1/1;justify-self:start;height:36px;min-width:0;white-space:normal}
+#production .fp-char-tail>.fp-slots,#production .fp-char-tail>.fp-slots-grant{grid-area:1/2;justify-self:start;align-self:end;margin-bottom:3px}
+/* «Igual» · × : one group at the right edge of whichever head line it lands on. */
+#production .fp-char-end{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto;min-width:0}
 #production .fp-char-x{flex:none;width:var(--fp-char-x)}
-/* Alt: Trabajos + × are one indivisible group at the right edge of whichever line it lands on (same 8 px gap as Main's). */
-#production .fp-char-head .fp-char-end{flex:none;margin-left:auto}
 #production .fp-cf{display:flex;flex-direction:column;gap:4px;margin:0;font-size:12px}
 #production .fp-cf-box{display:flex;align-items:center;height:36px;box-sizing:border-box;padding:0 8px;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:rgba(0,0,0,.35)}
 html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(31,30,29,.133)}
@@ -7193,11 +7192,10 @@ html.light #production .fp-cf-box{background:rgba(0,0,0,.055);border-color:rgba(
  #production .fp-char-head{flex-wrap:nowrap}
  #production .fp-char-head>.fp-char-name{flex-basis:0}
 }
-/* A narrow card: Runs · ME · TE share the width and the implant goes to its own line; nothing is cut. */
-@container fp-chars (max-width:419px){
- #production .fp-char-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
- #production .fp-char-fields .fp-implant{grid-column:1/-1;margin-top:0}
- #production .fp-char-fields:has(.fp-char-end) .fp-implant{flex:0 0 100%}
+/* Card >= 560 px: the tail box takes column 5; the chip's left edge is the same in every card. */
+@container fp-chars (min-width:560px){
+ #production .fp-char-fields{grid-template-columns:repeat(4,minmax(0,72px)) minmax(min-content,1fr);column-gap:10px}
+ #production .fp-char-tail{grid-column:auto;grid-template-columns:minmax(min-content,1fr) max-content;column-gap:10px}
 }
 /* REVISION-2-1: a v:1 plan cut to 11 per character waits for confirmation. */
 #production .fp-plan-cut{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13px;line-height:1.4;color:var(--txt)}
@@ -7428,11 +7426,12 @@ html.light #production .fp-steps-banner[data-tone=loss]{background:transparent}
 /* IND-01..IND-09 — Industria por personaje: the Industria tab (one card per record), the «Slots Libres» chip and the amber limit
    in Planeación, and the 84×30 column of «Producción prevista». Tokens only, so Dark and Light share the geometry. */
 #production .fp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-#production .fp-slots{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;height:30px;padding:0 10px;border:1px solid var(--prod-blue);border-radius:8px;background:color-mix(in srgb,var(--prod-blue) 9%,var(--surface-card));color:var(--prod-blue-text);font:600 12px/1 var(--f-ui);white-space:nowrap;font-variant-numeric:tabular-nums}
+#production .fp-slots,#production .fp-char-tail::after{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;height:30px;padding:0 10px;border:1px solid var(--prod-blue);border-radius:8px;background:color-mix(in srgb,var(--prod-blue) 9%,var(--surface-card));color:var(--prod-blue-text);font:600 12px/1 var(--f-ui);white-space:nowrap;font-variant-numeric:tabular-nums}
 #production .fp-slots[data-slots-gap]{visibility:hidden}
-#production .fp-char-head>.fp-slots{margin-left:auto}
-/* REVISION-2-1 P1: «Dar Permiso» of a linked row takes the chip's place and height, so Trabajos keeps its column. */
-#production .fp-char-head>.fp-slots-grant{flex:none;align-self:center;margin-left:auto;height:30px;min-height:30px}
+/* Invisible longest chip text: sizes the chip column in the real font. */
+#production .fp-char-tail::after{content:attr(data-slots-sizer);grid-area:1/2;visibility:hidden;height:0}
+/* REVISION-2-1 P1: «Dar Permiso» takes the chip's place and height. */
+#production .fp-char-tail>.fp-slots-grant{flex:none;height:30px;min-height:30px}
 #production .fp-implant:has(input:disabled){color:var(--mut);cursor:default}
 #production .fp-cf-box[data-over]{border-color:var(--thrust)}
 #production .fp-cf-box[data-over]:focus-within{border-color:var(--thrust);outline:2px solid var(--thrust);outline-offset:1px}
@@ -21506,7 +21505,7 @@ const ProductionUI=(()=>{
   const warn=limit&&key==='jobs',note=warn?`<span class="fp-sr" id="fp-over-${i}">${escape(t('indFree',{free:num(limit.free)}))}</span>`:'';
   return `<label class="fp-cf" data-cf="${key}"><span>${label}</span><span class="fp-cf-box"${warn?' data-over':''}><input data-char-field="${key}" data-char="${i}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${value}" aria-label="${escape(label+' · '+charName(c,i))}"${warn?` aria-invalid="true" aria-describedby="fp-over-${i}"`:''} ${off?'disabled':''}>${pct?'<span class="fp-cf-pct" aria-hidden="true">%</span>':''}</span>${note}</label>`;
  }
- // «Slots Libres X / Y» of a linked row; the gap stays (hidden) when the row has no data, so Trabajos keeps its column.
+ // «Slots Libres X / Y» of a linked row; the gap stays (hidden) when the row has no data, so the right group keeps its edge.
  // REVISION-2-1 P1 (IND-03): where Trabajos is not granted (or the record is Sin Acceso) the row offers «Dar Permiso» in the
  // place of the chip, with the same consent by id as the Industria card (Sin Acceso only reconnects).
  const slotsChip=(view,name)=>['denied','noAccess'].includes(view?.jobs?.status)?
@@ -21526,8 +21525,9 @@ const ProductionUI=(()=>{
  // between «Igual» and Trabajos flips it. The flip lives in memory only and is dropped when «Igual» changes.
  let charFold=new Map();
  const charFolded=(c,i)=>i>0&&(charFold.get(i)??!!c.same);
- // CAMBIO-2: the row line is Nombre · «Igual» · (fold area) · Trabajos · × (CAMBIO-3, Main: only Nombre); below it, the
- // zone Runs · ME · TE · «Implante −4%» (always shown for Main, then its Trabajos on the right). The implant is always the character's own.
+ // tarjetas-personaje: Main and Alts share one card. Head: Nombre · (fold area) · [«Igual» · ×], the group anchored right (Main carries
+ // invisible gaps for the fold area, «Igual» and ×, so every edge falls where an Alt's does). Fields: Runs · ME · TE · Trabajos in four equal
+ // columns, then the implant (always the character's own) and «Slots Libres» in a tail box (chip column sized by data-slots-sizer). A folded Alt is only its head: no fields row.
  function renderChars(){
   // One link resolution for the whole paint: every row below reads the character it resolved here.
   const linked=linkRows(),extras=rowExtras(state.chars,linked),known=industryApi()?.chars()??[];
@@ -21537,14 +21537,13 @@ const ProductionUI=(()=>{
    const title=charRename===i?`<input class="fp-char-rename" data-char-rename="${i}" type="text" list="fp-char-names" maxlength="40" autocomplete="off" spellcheck="false" value="${escape(c.name||'')}" placeholder="${escape(name)}" aria-label="${escape(t('charRename')+' · '+name)}">`:
     `<button type="button" class="fp-char-name" data-char-name="${i}" title="${escape(t('charRename'))}">${escape(name)}</button>`;
    const implant=implantBox(c,i,linked[i],extras[i]),chip=slotsChip(linked[i],name);
-   const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:'';
-   const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'';
-   const remove=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'';
-   // Main's Trabajos closes its zone like an Alt's (label left, 56 px box) plus an invisible slot as wide as an Alt's ×.
-   // The Alt's Trabajos + × share the same .fp-char-end group (never split, anchored right whatever the font or line break).
-   const jobs=charField(c,i,'jobs',t('jobs'),false,limit),end=i?'':`<div class="fp-char-end">${jobs}<span class="fp-char-x" aria-hidden="true"></span></div>`;
-   const zone=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)}${implant}${end}</div>`;
-   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${same}${gap}${chip}${i?`<div class="fp-char-end">${jobs}${remove}</div>`:''}</div>${zone}</div>`;
+   const same=i?`<label class="fp-same"><input type="checkbox" data-char-same="${i}" ${c.same?'checked':''}><span>${t('charSame')}</span></label>`:
+    `<span class="fp-same" data-same-gap aria-hidden="true"><span class="fp-same-box"></span><span>${t('charSame')}</span></span>`;
+   const gap=i?`<button type="button" class="fp-char-fold" data-char-fold="${i}" aria-expanded="${!folded}" aria-label="${escape(t('charFold',{name}))}"></button>`:'<span class="fp-char-fold" data-fold-gap aria-hidden="true"></span>';
+   const last=i?`<button type="button" class="fp-char-remove" data-char-remove="${i}" aria-label="${escape(t('charRemove',{name}))}">×</button>`:'<span class="fp-char-x" aria-hidden="true"></span>';
+   const jobs=charField(c,i,'jobs',t('jobs'),false,limit);
+   const fields=folded?'':`<div class="fp-char-fields">${charField(c,i,'runs','Runs')+charField(c,i,'me','ME',true)+charField(c,i,'te','TE',true)+jobs}<div class="fp-char-tail" data-slots-sizer="${escape(t('indSlotsFree',{free:'00',max:'00'}))}">${implant+chip}</div></div>`;
+   return `<div class="fp-char-row" data-char-row="${i}"${folded?' data-folded':''}><div class="fp-char-head">${title}${gap}<div class="fp-char-end">${same}${last}</div></div>${fields}</div>`;
   }).join('');
   const cut=planCut?`<div class="fp-plan-cut" role="status"><p>${escape(t('planCut',{from:num(planCut.from),to:num(planCut.to)}))}</p><button type="button" class="ghost small" data-plan-cut-confirm>${t('planCutConfirm')}</button></div>`:'';
   const names=`<datalist id="fp-char-names">${known.map(c=>`<option value="${escape(c.name)}"></option>`).join('')}</datalist>`;
