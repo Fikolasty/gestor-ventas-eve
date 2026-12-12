@@ -398,8 +398,7 @@ const ProductionUI=(()=>{
  const charFolded=(c,i)=>i>0&&(charFold.get(i)??!!c.same);
  // tarjetas-personaje: Main and Alts share one card. Head: Nombre · (fold area) · [«Igual» · ×], the group anchored right (Main carries
  // invisible gaps for the fold area, «Igual» and ×, so every edge falls where an Alt's does). Fields: Runs · ME · TE · Trabajos in four equal
- // columns, then the implant (always the character's own) and «Slots Libres» in one tail box (.fp-char-tail): its chip column is as wide as the
- // longest chip text in the real font (data-slots-sizer), the same in every card. A folded Alt is only its head: no fields row.
+ // columns, then the implant (always the character's own) and «Slots Libres» in a tail box (chip column sized by data-slots-sizer). A folded Alt is only its head: no fields row.
  function renderChars(){
   // One link resolution for the whole paint: every row below reads the character it resolved here.
   const linked=linkRows(),extras=rowExtras(state.chars,linked),known=industryApi()?.chars()??[];
