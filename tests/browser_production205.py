@@ -1175,6 +1175,12 @@ class ProductionNavMaterialsTests(unittest.TestCase):
        self.p.locator(selector).first.click()
        self.assertEqual(self.view(),name)
        info=self.p.evaluate(SIDE_JS);self.assertEqual((info['navShown'],info['selShown']),(False,False),(label,name))
+     # Sales in both themes at 390/980/1440: no menu or selector, and the picture is kept for the pixel review.
+     if width in (390,980,1440):
+      self.p.locator('#mmTabVentas').click()
+      self.assertEqual(self.view(),'ventas',label)
+      info=self.p.evaluate(SIDE_JS);self.assertEqual((info['navShown'],info['selShown'],info['page']),(False,False,True),(label,'ventas'))
+      self.p.screenshot(path=str(SIDE_OUT/f'manuf-side-ventas-{lang}-{width}-{label[2]}.png'),clip={'x':0,'y':0,'width':width,'height':700})
      self.p.locator('#mmTabProduction').click()
      self.assertEqual((self.view(),self.hash()),('production','#produccion/materiales'),label)
      info=self.p.evaluate(SIDE_JS)
