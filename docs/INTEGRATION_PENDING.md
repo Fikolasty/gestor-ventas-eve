@@ -408,3 +408,8 @@ Defecto pendiente, no relacionado con esta tarea; no se corrige aquí.
 
 Mejora pendiente, aceptada por el propietario para publicar; no se corrige en la tarea.
 - [P2] Planeación → Tu Lote, `src/styles/95-production.css` y `src/js/ui/production.js`: con un Alt plegado («Igual» marcado) la tarjeta muestra solo la cabecera, así que el aviso ámbar de «sin slots libres» no se ve hasta desplegarla. Mejora pendiente: mostrar un punto ámbar en la cabecera plegada.
+
+## Cadena de agentes · menu-manufactura-lateral
+
+Hallazgos no bloqueantes de la revisión Codex; no se corrigen en la tarea.
+- [P2] ronda 1 `src/styles/50-navigation.css:94`: Al pasar el puntero por el engranaje o la Guía, el icono conserva `--txt` en ambos temas. Al retirar el fondo de hover se perdió la respuesta visual que el diseño pedía mantener mediante un cambio de color. La prueba compara fondo, borde y sombra, pero omite el color.
