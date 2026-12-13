@@ -313,7 +313,6 @@ $('themeLight').addEventListener('change',e=>{document.documentElement.classList
   const header=document.querySelector('header.top');
   const headerMain=document.createElement('div');headerMain.className='mm-ho-main';
   headerMain.append($('navHome'),group);
-  headerMain.append($('mmProductionMenu')); // right after the tabs: Tab order, and positioned against .mm-ho-main
   // Sales is a single workspace, not a second global-navigation row.
   // Re-parent original controls, preserving their IDs, listeners and state.
   const retiredControls=el('div','mm-retired-trade-controls');retiredControls.hidden=true;retiredControls.append($('businessSwitch'),$('importControls'));bar.append(retiredControls);

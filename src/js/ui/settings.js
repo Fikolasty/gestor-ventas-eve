@@ -34,8 +34,6 @@ function selectAppModule(name,writeRoute=true,productionTab=null){
   if(name==='ventas'||name==='jita')activateJitaContext(name==='jita');
   // C.5b: navigation changes the visible workspace, never the Sales inventory.
   document.body.dataset.mmView=name;
-  setProductionMenu(false);
-  syncProductionMenu();
   $('production').hidden=name!=='production';
   if(name==='production')window.mmProductionShown?.(productionTab);
   document.body.classList.toggle('mm-mining',name==='mining');
@@ -62,11 +60,7 @@ function selectAppModule(name,writeRoute=true,productionTab=null){
 }
 const mmTabs=[...document.querySelectorAll('#mmTabs [data-mm-module]')];
 mmTabs.forEach((b,i)=>{
-  // «Manufactura ⌄» only opens its list.
-  b.addEventListener('click',()=>{
-    if(b.dataset.mmModule==='production')setProductionMenu($('mmProductionMenu').hidden);
-    else selectAppModule(b.dataset.mmModule);
-  });
+  b.addEventListener('click',()=>selectAppModule(b.dataset.mmModule));
   b.addEventListener('keydown',e=>{
     const n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:null;if(n==null)return;
     e.preventDefault();const next=mmTabs[(n+mmTabs.length)%mmTabs.length];
@@ -74,38 +68,8 @@ mmTabs.forEach((b,i)=>{
   });
 });
 
-// ----- «Manufactura ⌄»: native buttons, no ARIA menu -----
-function setProductionMenu(open){
-  const menu=$('mmProductionMenu'),tab=$('mmTabProduction');
-  menu.hidden=!open;
-  tab.setAttribute('aria-expanded',String(open));
-  if(!open)return;
-  const host=menu.offsetParent,origin=host.getBoundingClientRect(),anchor=tab.getBoundingClientRect(),width=menu.offsetWidth;
-  const left=Math.max(16,Math.min(anchor.left+anchor.width/2-width/2,document.documentElement.clientWidth-16-width));
-  menu.style.left=(left-origin.left-host.clientLeft)+'px';
-  menu.style.top=(anchor.bottom+8-origin.top-host.clientTop)+'px';
-}
-function syncProductionMenu(){
-  const item=document.querySelector('[data-production-product="fuel-blocks"]'),current=document.body.dataset.mmView==='production';
-  if(current)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
-  item.querySelector('.mm-prod-check').hidden=!current;
-}
-{
-  const menu=$('mmProductionMenu'),tab=$('mmTabProduction'),item=menu.querySelector('[data-production-product="fuel-blocks"]');
-  const inside=node=>tab.contains(node)||menu.contains(node);
-  const dismiss=()=>{setProductionMenu(false);tab.focus();};
-  item.addEventListener('click',()=>{selectAppModule('production');tab.focus();});
-  tab.addEventListener('keydown',e=>{
-    if(e.key==='ArrowDown'){e.preventDefault();setProductionMenu(true);item.focus();}
-  });
-  for(const node of [tab,menu]){
-    node.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.preventDefault();dismiss();}});
-    node.addEventListener('focusout',e=>{if(!inside(e.relatedTarget))setProductionMenu(false);});
-  }
-  menu.addEventListener('mousedown',e=>e.preventDefault());
-  document.addEventListener('pointerdown',e=>{if(!inside(e.target))setProductionMenu(false);});
-  window.addEventListener('resize',()=>setProductionMenu(false));
-}
+// Side menu of Manufacturing (MANUF-SIDE-01): shown by CSS from body[data-mm-view=production]. Fuel Blocks is the only screen.
+$('mmProductionMenu').querySelector('[data-production-product="fuel-blocks"]').addEventListener('click',()=>selectAppModule('production'));
 
 // The main module tabs and Settings/Guide are mutually exclusive workspaces.
 document.body.dataset.mmView='ventas';
@@ -117,7 +81,6 @@ function mmSyncWorkspaceTabs(){
     b.tabIndex=active?0:-1;
     b.classList.toggle('on',active);
   });
-  syncProductionMenu();
 }
 // v1.0.53: se abren desde el menú lateral, los botones de Antes de empezar y se cierran con su X.
 // force=true abre (o solo desplaza si ya está abierto); force=false cierra; sin force alterna.

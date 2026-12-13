@@ -92,17 +92,10 @@
     <button type="button" class="mm-mod on" data-mm-module="ventas" role="tab" aria-controls="salesBody" aria-selected="true" id="mmTabVentas" title="Ventas" aria-label="Ventas"><span class="mm-mod-label">Ventas</span></button>
     <button type="button" class="mm-mod" data-mm-module="jita" role="tab" aria-controls="salesBody" aria-selected="false" id="mmTabJita"><span class="mm-mod-label">Jita</span></button>
     <button type="button" class="mm-mod" data-mm-module="mining" role="tab" aria-controls="mining" aria-selected="false" id="mmTabMining" title="Guías" aria-label="Guías" data-i18n-title="lunar.label0" data-i18n-aria-label="lunar.label0"><span class="mm-mining-icon" aria-hidden="true"><img class="mm-eve-hulk-icon" src="__HULK_ICON__" alt="" width="28" height="26"></span><span class="mm-mod-label" data-i18n="lunar.label0">Guías</span></button>
-    <button type="button" class="mm-mod" data-mm-module="production" role="tab" aria-controls="production mmProductionMenu" aria-expanded="false" aria-selected="false" id="mmTabProduction"><span class="mm-mod-label" data-i18n="module.production">Manufactura</span><span class="mm-prod-chevron" aria-hidden="true">⌄</span></button>
+    <button type="button" class="mm-mod" data-mm-module="production" role="tab" aria-controls="production" aria-selected="false" id="mmTabProduction"><span class="mm-mod-label" data-i18n="module.production">Manufactura</span></button>
     <!-- PI temporalmente fuera de navegación; conservar para reactivar más adelante.
     <button type="button" class="mm-mod" data-mm-module="pi" role="tab" aria-controls="pi" aria-selected="false" id="mmTabPi">Industria Planetaria · PI</button>
     -->
-    </div>
-    <div id="mmProductionMenu" class="mm-prod-menu" role="group" aria-label="Productos de Manufactura" data-i18n-aria-label="production.menuLabel" hidden>
-      <button type="button" data-production-product="fuel-blocks"><span data-i18n="production.menuFuelBlocks">Fuel Blocks</span><span class="mm-prod-check" aria-hidden="true" hidden>✔</span></button>
-      <button type="button" data-production-product="components" disabled><span data-i18n="production.menuComponents">Componentes</span></button>
-      <button type="button" data-production-product="planetary" disabled><span data-i18n="production.menuPlanetary">Planetary</span></button>
-      <button type="button" data-production-product="reactions" disabled><span data-i18n="production.menuReactions">Reacciones</span></button>
-      <button type="button" data-production-product="inventions" disabled><span data-i18n="production.menuInventions">Invenciones</span></button>
     </div>
   </nav>
   <!-- v104: introducción + recordatorio visible a la derecha. Los botones comparten
@@ -297,7 +290,25 @@ Mining Drone I x5</pre><button type="button" id="copy-vrd" data-i18n="lunar.labe
   </div>
 </section>
 
-<section id="production" hidden aria-label="Fuel Blocks"></section>
+<div class="mm-mfg">
+    <nav id="mmProductionMenu" class="mm-mfg-nav" aria-label="Productos de Manufactura" data-i18n-aria-label="production.menuLabel">
+      <button type="button" data-production-product="fuel-blocks" aria-current="page"><span data-i18n="production.menuFuelBlocks">Fuel Blocks</span></button>
+      <button type="button" data-production-product="components" disabled aria-disabled="true"><span data-i18n="production.menuComponents">Componentes</span></button>
+      <button type="button" data-production-product="planetary" disabled aria-disabled="true"><span data-i18n="production.menuPlanetary">Planetary</span></button>
+      <button type="button" data-production-product="reactions" disabled aria-disabled="true"><span data-i18n="production.menuReactions">Reacciones</span></button>
+      <button type="button" data-production-product="inventions" disabled aria-disabled="true"><span data-i18n="production.menuInventions">Invenciones</span></button>
+      <button type="button" data-production-product="blueprints" disabled aria-disabled="true"><span data-i18n="production.menuBlueprints">Blueprints</span></button>
+    </nav>
+    <select id="mmProductionSelect" class="mm-mfg-select" aria-label="Productos de Manufactura" data-i18n-aria-label="production.menuLabel">
+        <option value="fuel-blocks" data-i18n="production.menuFuelBlocks">Fuel Blocks</option>
+        <option value="components" disabled data-i18n="production.menuComponents">Componentes</option>
+        <option value="planetary" disabled data-i18n="production.menuPlanetary">Planetary</option>
+        <option value="reactions" disabled data-i18n="production.menuReactions">Reacciones</option>
+        <option value="inventions" disabled data-i18n="production.menuInventions">Invenciones</option>
+        <option value="blueprints" disabled data-i18n="production.menuBlueprints">Blueprints</option>
+    </select>
+    <section id="production" hidden aria-label="Fuel Blocks"></section>
+</div>
 <main id="salesBody">
   <section class="panel loading" id="loading" hidden role="status" aria-live="polite">
     <span class="spin" aria-hidden="true"></span>

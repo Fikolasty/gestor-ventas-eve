@@ -25,7 +25,6 @@ class ProductionChecklistTests(unittest.TestCase):
  def prepare(self,page):
   self.p,previous=page,getattr(self,'p',None)
   self.p.locator('#mmTabProduction').click()
-  self.p.locator('[data-production-product="fuel-blocks"]').click()
   # Same synthetic quotes as browser_production205.py, plus a sale price for the block.
   self.p.evaluate('''()=>{const s=ProductionUI.state;s.install=100;s.industry=1;
    FUEL_RECIPES.flatMap(f=>[f,...f.materials]).forEach(t=>{S.api[t.name.toLowerCase()]={id:t.id,topBuy:10,topSell:20,queriedAt:1700000000000};});

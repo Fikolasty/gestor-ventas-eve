@@ -24,12 +24,13 @@ html.light body .top.mm-ho-root .mm-profile-row #evePilotName{
  color:var(--txt)!important;
 }
 html.light body .top.mm-ho-root .mm-top-actions>.top-header-action,
-html.light body .top.mm-ho-root .mm-top-actions>.top-guide-action,
+html.light body .top.mm-ho-root .mm-top-actions>.top-guide-action{color:var(--txt)!important}
 html.light body .top.mm-ho-root .mm-top-actions .mm-theme,
 html.light body .top.mm-ho-root .mm-profile-row .eve-identity-button{
  color:var(--txt)!important;
  background:rgba(87,66,49,.055)!important;border-color:var(--edge)!important;
 }
+html.light body .top.mm-ho-root .mm-top-actions>:is(.top-header-action,.top-guide-action){background:transparent!important;border-color:transparent!important}
 /* B.17: the approved two-column utility row uses existing warm Light tokens. */
 html.light .hero #salesUtilityRow>#importControls:not([hidden]){
  background:var(--surface-card)!important;border-color:var(--edge)!important;
@@ -121,11 +122,11 @@ html.light body .top.mm-ho-root .mm-ho-main .mm-home{
    .mm-modgroup, so match that specificity rather than adding a new palette. */
 html.light body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod{
   border:0!important;border-radius:4px!important;
-  background:var(--surface-card)!important;box-shadow:0 2px 5px #00000018!important
+  background:transparent!important;box-shadow:none!important;color:var(--mut)!important
 }
+html.light body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod:hover,
 html.light body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod[aria-selected="true"]{
-  border:0!important;background:color-mix(in srgb,var(--clay) 10%,var(--surface-card))!important;
-  box-shadow:0 2px 5px #00000018!important;color:var(--txt)!important
+  border:0!important;background:transparent!important;box-shadow:none!important;color:var(--txt)!important
 }
 
 /* v180: the pilot section keeps the same insets and edges as Dark. */

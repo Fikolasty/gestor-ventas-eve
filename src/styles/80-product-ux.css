@@ -2683,7 +2683,7 @@ body .top.mm-ho-root>.mm-top-actions>.top-guide-action{
 }
 body[data-mm-view="settings"] .top.mm-ho-root .top-header-action,
 body[data-mm-view="help"] .top.mm-ho-root .top-guide-action{
-  background:rgba(217,119,87,.12)!important;box-shadow:inset 0 -2px 0 var(--clay)!important;
+  box-shadow:inset 0 -2px 0 var(--clay)!important;
   color:var(--txt)!important
 }
 body .top.mm-ho-root .mm-profile-row .eve-identity-button{

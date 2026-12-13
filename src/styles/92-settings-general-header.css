@@ -27,12 +27,12 @@ body.mm-settings-compact #settings.mm-general-layout .c5c-tools #stReset{width:3
 @media(max-width:750px){#settings.mm-general-layout .mm-general-pair,#settings.mm-general-layout .mm-general-help{grid-template-columns:minmax(0,1fr)}#settings.mm-general-layout #mm-settings-panel-0 .mm-general-language{min-height:150px}}
 
 
-body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod{position:relative!important;border-radius:4px!important;background:var(--surface-card)!important;box-shadow:0 2px 5px #00000018!important}
-body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod[aria-selected=true]{background:color-mix(in srgb,var(--clay) 10%,var(--surface-card))!important;box-shadow:0 2px 5px #00000018!important}
+body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod{position:relative!important;border-radius:4px!important;background:transparent!important;box-shadow:none!important;color:var(--mut)!important}
+body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod:hover,body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod[aria-selected=true]{background:transparent!important;box-shadow:none!important;color:var(--txt)!important}
 body .top.mm-ho-root #mmTabs>.mm-ho-main .mm-modgroup .mm-mod[aria-selected=true]::after{content:''!important;display:block!important;position:absolute;left:6px;right:6px;bottom:0;height:2px;border-radius:0;background:var(--clay);opacity:1!important;transform:none!important}
-body .top.mm-ho-root>.mm-top-actions>.top-header-action,body .top.mm-ho-root>.mm-top-actions>.top-guide-action{position:relative;width:44px!important;min-width:44px!important;height:44px!important;padding:5px!important;border-radius:4px!important;box-shadow:0 2px 5px #00000010!important}
+body .top.mm-ho-root>.mm-top-actions>.top-header-action,body .top.mm-ho-root>.mm-top-actions>.top-guide-action{position:relative;width:44px!important;min-width:44px!important;height:44px!important;padding:5px!important;border-radius:4px!important}
 body .top.mm-ho-root .mm-top-actions :is(.top-header-action,.top-guide-action) .ic{width:18px!important;height:18px!important;flex-basis:18px!important}
-body .top.mm-ho-root>.mm-top-actions>.top-header-action[aria-pressed=true],body .top.mm-ho-root>.mm-top-actions>.top-guide-action[aria-pressed=true]{box-shadow:0 2px 5px #00000018!important}
+body .top.mm-ho-root :is(#mmTabs .mm-mod,.top-header-action,.top-guide-action):focus-visible{outline:2px solid var(--ion);outline-offset:2px}
 body .top.mm-ho-root>.mm-top-actions>.top-header-action[aria-pressed=true]::after,body .top.mm-ho-root>.mm-top-actions>.top-guide-action[aria-pressed=true]::after{content:'';position:absolute;left:6px;right:6px;bottom:0;height:2px;background:var(--clay);border-radius:0}
 body .mm-header-clock time{font-weight:600!important;font-variant-numeric:tabular-nums}
 body .mm-clock-divider{color:var(--line2)}

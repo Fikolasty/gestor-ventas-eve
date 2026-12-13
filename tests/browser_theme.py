@@ -158,17 +158,20 @@ class ThemeBrowserTests(unittest.TestCase):
                     self.page.evaluate('(v)=>document.documentElement.classList.toggle("light",v)',light)
                     styles=self.page.evaluate("""() => {
                         const specs=['#mmTabs>.mm-ho-main','#mmTabs>.mm-ho-main .mm-modgroup',
-                          '#mmTabVentas','#mmTabJita','#mmTabMining','#mmTabProduction'];
+                          '#mmTabVentas','#mmTabJita','#mmTabMining','#mmTabProduction','.top-header-action','.top-guide-action'];
                         return specs.map(sel=>{const e=document.querySelector(sel),s=getComputedStyle(e),r=e.getBoundingClientRect();
                           return {background:s.backgroundColor,borderWidth:s.borderTopWidth,
                             radius:parseFloat(s.borderTopLeftRadius),
                             left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};});
                     }""")
-                    self.assertEqual(len(styles),6)
+                    self.assertEqual(len(styles),8)
                     for group in styles[:2]:
                         self.assertEqual(group['background'],'rgba(0, 0, 0, 0)',(width,language,light,group))
                         self.assertEqual(group['borderWidth'],'0px',(width,language,light,group))
                     for tab in styles[2:]:
+                        # MANUF-SIDE-01: the bar is flat; tabs, gear and Guide have no fill in either theme.
+                        self.assertEqual(tab['background'],'rgba(0, 0, 0, 0)',(width,language,light,tab))
+                    for tab in styles[2:6]:
                         self.assertEqual(tab['borderWidth'],'0px', (width,language,light,tab))
                         self.assertEqual(tab['radius'],4)
                         self.assertGreaterEqual(tab['height'],34)

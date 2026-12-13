@@ -11,9 +11,8 @@ def _png64():
  return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',64,64,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
 PNG64=_png64()
 def open_production(page):
- # «Producción ⌄» is a disclosure (FB-NAV-MAT-01): open it, then choose Fuel Blocks.
+ # MANUF-SIDE-01: «Manufactura» is a plain tab; one click opens Fuel Blocks.
  page.locator('#mmTabProduction').click()
- page.locator('[data-production-product="fuel-blocks"]').click()
 # Materials composition (FB-NAV-MAT-01): grid shape, shared axis and no text cut or leaving its card.
 FIT_JS='''()=>{
  const card=document.querySelector('.fp-material-card'),visible=e=>e.getClientRects().length;
@@ -76,6 +75,15 @@ HEAD_JS='''()=>{
   cut:[...head.querySelectorAll('*')].filter(e=>e.getClientRects().length&&e.clientWidth&&e.scrollWidth>e.clientWidth+1).map(e=>e.tagName+'.'+e.className)};
 }'''
 NAV_OUT=ROOT/'.qa-audit/production-nav-materials-r1'
+SIDE_OUT=ROOT/'tests'/'artifacts'/'manuf-side'
+# Side menu / compact select: what is shown, where it sits relative to the screen and its inner tabs, and whether anything is cut.
+SIDE_JS='''()=>{const nav=document.querySelector('#mmProductionMenu'),sel=document.querySelector('#mmProductionSelect'),prod=document.querySelector('#production'),tabs=document.querySelector('#production .fp-tabs');
+ const shown=e=>e.getClientRects().length>0,box=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+ return {navShown:shown(nav),selShown:shown(sel),nav:box(nav),sel:box(sel),prod:box(prod),tabs:tabs?box(tabs):box(prod),
+  cut:[...nav.querySelectorAll('button')].filter(b=>b.getClientRects().length&&b.scrollWidth>b.clientWidth+1).length,page:document.documentElement.scrollWidth<=innerWidth+1};}'''
+SIDE_BOXES_JS='''()=>{const r=e=>{const x=e.getBoundingClientRect();return [Math.round(x.left),Math.round(x.top),Math.round(x.width),Math.round(x.height)];};
+ return [document.querySelector('#mmProductionSelect'),...document.querySelectorAll('#mmProductionMenu button'),document.querySelector('#production')].map(r);}'''
+PANEL_JS='''()=>{const e=document.querySelector('.fp-material-card'),c=getComputedStyle(e);return e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight);}'''
 PROFILE_JS='''()=>{
  const profile=document.querySelector('#fp-industry-profile'),grid=profile.querySelector('.mm-form-grid'),g=grid.getBoundingClientRect();
  const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
@@ -1121,7 +1129,7 @@ PER_JOB=138240               # Default plan: 200 runs, TE 20, Industry I, NPC st
 # window.__fail names the Storage methods that throw for the job key only.
 FAIL_JS='''for(const name of ['getItem','setItem','removeItem']){const real=Storage.prototype[name];
  Storage.prototype[name]=function(key,...rest){if(key==='mm.production.jobs.v1'&&(window.__fail||[]).includes(name))throw new DOMException('fixture','QuotaExceededError');return real.call(this,key,...rest);};}'''
-# ---------- FB-NAV-MAT-01: «Producción ⌄», blue tabs and the vertical Materials layout ----------
+# ---------- FB-NAV-MAT-01 / MANUF-SIDE-01: «Manufactura» button, side menu, blue tabs and the vertical Materials layout ----------
 class ProductionNavMaterialsTests(unittest.TestCase):
  setUpClass=ProductionTests.__dict__['setUpClass']
  tearDownClass=ProductionTests.__dict__['tearDownClass']
@@ -1132,80 +1140,161 @@ class ProductionNavMaterialsTests(unittest.TestCase):
  fixture=ProductionTests.fixture
  set_pref=ProductionTests.set_pref
  wait_system=ProductionTests.wait_system
- def menu_state(self):
-  return self.p.evaluate("""()=>{const menu=document.querySelector('#mmProductionMenu'),tab=document.querySelector('#mmTabProduction'),a=document.activeElement;
-   return [!menu.hidden,tab.getAttribute('aria-expanded'),a===tab?'tab':a.dataset.productionProduct??a.id];}""")
  def hash(self):return self.p.evaluate('location.hash')
  def view(self):return self.p.evaluate('document.body.dataset.mmView')
+ def tokens(self,*names):
+  # Resolved colour of each custom property, read through a probe so the test never hard-codes a theme value it does not state.
+  return self.p.evaluate("""names=>names.map(name=>{const probe=document.createElement('span');probe.style.color=`var(${name})`;document.body.append(probe);
+   const value=getComputedStyle(probe).color;probe.remove();return value;})""",list(names))
 
- def test_menu_geometry_follows_its_tab_in_every_width_language_and_theme(self):
-  self.assertTrue(self.p.evaluate('document.querySelector("#mmProductionMenu").parentElement.classList.contains("mm-ho-main")'))
-  NAV_OUT.mkdir(parents=True,exist_ok=True)
+ def test_side_menu_only_in_manufacturing_flat_tabs_and_compact_select(self):
+  SIDE_OUT.mkdir(parents=True,exist_ok=True)
+  self.p.route('https://images.evetech.net/types/*/icon*',lambda r:r.fulfill(body=PNG64,content_type='image/png'))
+  self.show();self.fixture()
+  tabs={'ventas':'#mmTabVentas','jita':'#mmTabJita','mining':'#mmTabMining'}
   for lang in ['es','en']:
    self.p.evaluate('setLang',lang)
-   for width in [1440,1024,630,390]:
-    self.p.set_viewport_size({'width':width,'height':900})
-    # A resize closes the list; wait for that event before opening it again.
-    self.p.evaluate('()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
+   # The tab says «Manufactura» / «Manufacturing» and has no chevron.
+   self.assertEqual(self.p.evaluate('()=>document.querySelector("#mmTabProduction").textContent.trim()'),'Manufactura' if lang=='es' else 'Manufacturing')
+   self.assertEqual(self.p.locator('.mm-prod-chevron').count(),0)
+   self.assertEqual(self.p.locator('#mmTabProduction').get_attribute('aria-controls'),'production')
+   self.assertIsNone(self.p.locator('#mmTabProduction').get_attribute('aria-expanded'))
+   for width in [1440,1100,1024,980,630,390]:
+    self.p.set_viewport_size({'width':width,'height':1100})
     geometry=[]
     for light in [False,True]:
-     self.p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
-     if self.p.locator('#mmProductionMenu').is_hidden():self.p.locator('#mmTabProduction').click()
-     m=self.p.evaluate("""()=>{const menu=document.querySelector('#mmProductionMenu'),a=document.querySelector('#mmTabProduction').getBoundingClientRect(),r=menu.getBoundingClientRect();
-      return {offset:Math.abs((r.left+r.right)/2-(a.left+a.right)/2),gap:r.top-a.bottom,left:r.left,right:document.documentElement.clientWidth-r.right,
-       onTop:[...menu.querySelectorAll('button')].every(b=>{const x=b.getBoundingClientRect(),hit=document.elementFromPoint(x.left+x.width/2,x.top+x.height/2);return hit===b||b.contains(hit)||b.disabled&&hit===menu;}),
-       cut:[menu,...menu.querySelectorAll('*')].filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+1).length,
-       boxes:[menu,...menu.querySelectorAll('button')].map(e=>{const x=e.getBoundingClientRect();return [Math.round(x.left),Math.round(x.top),Math.round(x.width),Math.round(x.height)];}),
-       text:menu.innerText.replace(/\\s+/g,' ').trim(),label:menu.getAttribute('aria-label')};}""")
-     label=(lang,width,light,m)
-     if width>=1024:self.assertLessEqual(m['offset'],1,label)
-     self.assertGreaterEqual(min(m['left'],m['right']),16,label)
-     self.assertAlmostEqual(m['gap'],8,delta=1,msg=label)
-     self.assertTrue(m['onTop'],label);self.assertEqual(m['cut'],0,label)
-     self.assertEqual(m['label'],self.p.evaluate('tx("production.menuLabel")'),label)
-     for key in ['menuFuelBlocks','menuComponents','menuPlanetary','menuReactions','menuInventions']:self.assertIn(self.p.evaluate('k=>tx("production."+k)',key),m['text'],label)
-     self.assertNotIn('menuSoon',m['text'],label);self.assertEqual(len(m['boxes']),6,label)
-     geometry.append(m['boxes'])
-     self.p.screenshot(path=str(NAV_OUT/f'fbnav-menu-{lang}-{width}-{"light" if light else "dark"}.png'),clip={'x':0,'y':0,'width':width,'height':320})
-    self.assertEqual(geometry[0],geometry[1],(lang,width,'theme geometry'))
+     label=(lang,width,'light' if light else 'dark')
+     self.p.evaluate('x=>{document.documentElement.classList.toggle("light",x);ProductionUI.setTab("materials")}',light)
+     # Hidden outside Manufacturing: Sales, Jita, Guides, Settings and Guide never show the menu or the selector.
+     if not light:
+      for name,selector in tabs.items():
+       self.p.locator(selector).click()
+       self.assertEqual(self.view(),name)
+       info=self.p.evaluate(SIDE_JS);self.assertEqual((info['navShown'],info['selShown']),(False,False),(label,name))
+      for selector,name in [('.top-header-action','settings'),('.top-guide-action','help')]:
+       self.p.locator(selector).first.click()
+       self.assertEqual(self.view(),name)
+       info=self.p.evaluate(SIDE_JS);self.assertEqual((info['navShown'],info['selShown']),(False,False),(label,name))
+     self.p.locator('#mmTabProduction').click()
+     self.assertEqual((self.view(),self.hash()),('production','#produccion/materiales'),label)
+     info=self.p.evaluate(SIDE_JS)
+     self.assertTrue(info['page'],(label,'horizontal scroll'))
+     self.assertEqual(info['cut'],0,(label,'menu text cut'))
+     if width>=1100:
+      self.assertEqual((info['navShown'],info['selShown']),(True,False),label)
+      self.assertLessEqual(info['nav']['right'],info['prod']['left']+.5,(label,'menu left of the screen'))
+      self.assertGreaterEqual(info['nav']['width'],180,label)
+      self.assertLess(abs(info['nav']['top']-info['prod']['top']),40,(label,'menu starts at the top of the screen'))
+      # The Materials panel keeps its approved three columns with the column beside it.
+      fit=self.p.evaluate(FIT_JS)
+      self.assertEqual((fit['cut'],fit['outside'],fit['page'],fit['lefts'],len(set(fit['tops']))),([],[],True,3,1),(label,'three columns'))
+      self.assertGreaterEqual(self.p.evaluate(PANEL_JS),720,(label,'real panel width'))
+     else:
+      self.assertEqual((info['navShown'],info['selShown']),(False,True),label)
+      self.assertLessEqual(info['sel']['bottom'],info['tabs']['top']+.5,(label,'select above the inner tabs'))
+      self.assertGreaterEqual(info['sel']['height'],36,label)
+      self.assertLessEqual(info['sel']['right'],width,label)
+      if width>=980:
+       fit=self.p.evaluate(FIT_JS)
+       self.assertEqual((fit['cut'],fit['outside'],fit['lefts'],len(set(fit['tops']))),([],[],3,1),(label,'Materials keeps three columns'))
+     # One list of products, in the same order, in the menu and in the select.
+     products=self.p.evaluate("""()=>({nav:[...document.querySelectorAll('#mmProductionMenu button')].map(b=>[b.dataset.productionProduct,b.textContent.trim(),b.disabled,b.getAttribute('aria-disabled'),b.getAttribute('aria-current')]),
+      select:[...document.querySelectorAll('#mmProductionSelect option')].map(o=>[o.value,o.textContent.trim(),o.disabled])})""")
+     ids=['fuel-blocks','components','planetary','reactions','inventions','blueprints']
+     self.assertEqual([x[0] for x in products['nav']],ids,label);self.assertEqual([x[0] for x in products['select']],ids,label)
+     self.assertEqual([x[1] for x in products['nav']],[x[1] for x in products['select']],label)
+     self.assertEqual([x[1] for x in products['nav']],[self.p.evaluate('k=>tx("production."+k)',k) for k in ['menuFuelBlocks','menuComponents','menuPlanetary','menuReactions','menuInventions','menuBlueprints']],label)
+     self.assertEqual([x[2] for x in products['nav']],[False]+[True]*5,label);self.assertEqual([x[2] for x in products['select']],[False]+[True]*5,label)
+     self.assertEqual([x[3] for x in products['nav']],[None]+['true']*5,label);self.assertEqual([x[4] for x in products['nav']],['page']+[None]*5,label)
+     self.assertEqual(self.p.evaluate('()=>document.querySelector("#mmProductionSelect").value'),'fuel-blocks',label)
+     self.assertEqual(self.p.locator('#mmProductionMenu').get_attribute('aria-label'),self.p.evaluate('tx("production.menuLabel")'),label)
+     self.assertEqual(self.p.locator('#mmProductionSelect').get_attribute('aria-label'),self.p.evaluate('tx("production.menuLabel")'),label)
+     geometry.append(self.p.evaluate(SIDE_BOXES_JS))
+     self.p.screenshot(path=str(SIDE_OUT/f'manuf-side-{lang}-{width}-{label[2]}.png'),clip={'x':0,'y':0,'width':width,'height':700})
+    self.assertEqual(geometry[0],geometry[1],(lang,width,'same geometry in both themes'))
+  # Retorno: the route restores Manufacturing with the menu showing and Fuel Blocks active.
+  self.p.set_viewport_size({'width':1440,'height':1100})
+  self.p.locator('#mmTabVentas').click();self.p.evaluate("()=>{location.hash='#produccion/materiales'}")
+  self.p.wait_for_function('()=>document.body.dataset.mmView==="production"')
+  info=self.p.evaluate(SIDE_JS);self.assertEqual((info['navShown'],self.hash()),(True,'#produccion/materiales'))
+  self.assertEqual(self.p.locator('[data-production-product="fuel-blocks"]').get_attribute('aria-current'),'page')
 
- def test_menu_keyboard_mouse_and_current_product(self):
-  mark=lambda:self.p.evaluate("""()=>{const b=document.querySelector('[data-production-product="fuel-blocks"]');return [b.getAttribute('aria-current'),!b.querySelector('.mm-prod-check').hidden];}""")
-  before=self.hash()
-  self.p.locator('#mmTabProduction').click()
-  self.assertEqual(self.menu_state(),[True,'true','tab'])
-  self.assertEqual((self.hash(),self.view()),(before,'ventas'),'opening never navigates')
-  self.assertEqual(mark(),[None,False],'no product is current outside Production')
-  for product in ['components','planetary','reactions','inventions']:
-   entry=self.p.locator(f'[data-production-product="{product}"]')
-   self.assertTrue(entry.is_disabled(),product);entry.click(force=True)
-   self.assertEqual((self.hash(),self.view(),self.menu_state()[0]),(before,'ventas',True),product)
-  self.p.locator('#mmTabProduction').click();self.assertEqual(self.menu_state()[:2],[False,'false'],'a second click closes')
-  self.p.keyboard.press('Enter');self.assertEqual(self.menu_state(),[True,'true','tab'])
-  self.p.keyboard.press('Tab');self.assertEqual(self.menu_state(),[True,'true','fuel-blocks'])
-  self.p.keyboard.press('Enter')
-  self.assertEqual((self.hash(),self.view(),self.menu_state()),('#produccion/plan','production',[False,'false','tab']))
-  self.assertEqual(mark(),['page',True])
-  self.p.keyboard.press('Space');self.assertEqual(self.menu_state(),[True,'true','tab'])
-  self.p.keyboard.press('ArrowDown');self.assertEqual(self.menu_state(),[True,'true','fuel-blocks'])
-  self.p.keyboard.press('Escape');self.assertEqual(self.menu_state(),[False,'false','tab'])
-  self.p.keyboard.press('Enter');self.p.keyboard.press('Escape');self.assertEqual(self.menu_state(),[False,'false','tab'],'Escape on the trigger')
-  self.p.keyboard.press('Enter');self.p.keyboard.press('Tab');self.p.keyboard.press('Tab')
-  self.assertEqual(self.menu_state()[:2],[False,'false'],'leaving the pair closes it')
-  self.p.locator('#mmTabProduction').click();self.p.locator('#production .fp-heading').click()
-  self.assertEqual(self.menu_state()[:2],[False,'false'],'a click outside closes it')
-  self.p.locator('#mmTabProduction').click();self.p.set_viewport_size({'width':1200,'height':900})
-  self.p.wait_for_function('()=>document.querySelector("#mmProductionMenu").hidden')
-  # The inner tab survives choosing the product again.
-  self.p.locator('#fp-tab-materials').click();self.p.locator('#mmTabMining').click();self.assertEqual(mark(),[None,False])
-  self.show();self.assertEqual(self.hash(),'#produccion/materiales')
-  # Arrows on the tablist keep activating the module itself, with the list closed.
-  self.p.locator('#mmTabMining').click();self.p.locator('#mmTabMining').press('ArrowRight')
-  self.assertEqual((self.view(),self.menu_state()),('production',[False,'false','tab']));self.assertEqual(mark(),['page',True])
-  self.p.locator('#mmTabProduction').click();self.p.keyboard.press('ArrowRight')
-  self.assertEqual((self.view(),self.menu_state()[:2]),('ventas',[False,'false']));self.assertEqual(mark(),[None,False])
-  self.p.locator('#mmTabVentas').press('ArrowLeft');self.assertEqual((self.view(),self.menu_state()[0]),('production',False))
-  self.p.locator('.top-header-action').first.click();self.assertEqual(mark(),[None,False],'Settings is not the Production view')
+ def test_side_menu_active_item_and_disabled_items_do_nothing(self):
+  self.show()
+  for light in [False,True]:
+   self.p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+   nav,blue=self.tokens('--prod-nav-bg','--prod-blue'),None
+   active=self.p.locator('[data-production-product="fuel-blocks"]')
+   style=active.evaluate("e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.borderLeftColor,s.borderLeftWidth]}")
+   self.assertEqual(style,[nav[0],nav[1],'3px'],light)
+   if not light:self.assertEqual(nav[0],'rgb(20, 32, 45)')
+   else:self.assertEqual(nav[0],self.tokens('--prod-blue-bg')[0])
+   text=self.tokens('--prod-blue-text')[0]
+   self.assertEqual(active.evaluate('e=>getComputedStyle(e).color'),text,light)
+   for product in ['components','planetary','reactions','inventions','blueprints']:
+    entry=self.p.locator(f'[data-production-product="{product}"]')
+    self.assertTrue(entry.is_disabled(),product)
+    self.assertEqual(entry.evaluate('e=>[getComputedStyle(e).opacity,getComputedStyle(e).cursor,getComputedStyle(e).backgroundColor]'),['0.5','default','rgba(0, 0, 0, 0)'],product)
+    before=(self.hash(),self.view());entry.click(force=True)
+    self.assertEqual((self.hash(),self.view()),before,product)
+   # The current product leaves the screen alone: same route, same inner tab.
+   self.p.evaluate('()=>ProductionUI.setTab("materials")');active.click()
+   self.assertEqual((self.view(),self.hash()),('production','#produccion/materiales'))
+  self.assertEqual(self.p.locator('#mmProductionMenu small,#mmProductionMenu [role=menu]').count(),0)
+
+ def test_top_bar_is_flat_with_orange_underline_and_visible_keyboard_focus(self):
+  SIDE_OUT.mkdir(parents=True,exist_ok=True)
+  self.show()
+  underline={False:'rgb(217, 119, 87)',True:'rgb(182, 83, 52)'}
+  for lang in ['es','en']:
+   self.p.evaluate('setLang',lang)
+   for width in [1440,630,390]:
+    self.p.set_viewport_size({'width':width,'height':900})
+    for light in [False,True]:
+     label=(lang,width,'light' if light else 'dark')
+     self.p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+     txt,mut,clay=self.tokens('--txt','--mut','--clay')
+     self.assertEqual(clay,underline[light],label)
+     self.p.locator('#mmTabProduction').click();self.p.mouse.move(0,0)
+     flat=lambda e:e.evaluate("e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.boxShadow,s.color,getComputedStyle(e,'::after').backgroundColor]}")
+     for selector in ['#mmTabVentas','#mmTabJita','#mmTabMining','#mmTabProduction']:
+      tab=self.p.locator(selector);active=selector=='#mmTabProduction'
+      rest=flat(tab)
+      self.assertEqual(rest[:2],['rgba(0, 0, 0, 0)','none'],(label,selector,'rest'))
+      self.assertEqual(rest[2],txt if active else mut,(label,selector,'colour'))
+      if active:self.assertEqual(rest[3],clay,(label,selector,'underline'))
+      tab.hover()
+      hover=flat(tab)
+      self.assertEqual(hover[:2],['rgba(0, 0, 0, 0)','none'],(label,selector,'hover'))
+      self.assertEqual(hover[2],txt,(label,selector,'hover colour'))
+      self.p.mouse.move(0,0)
+     for selector,view in [('.top-header-action','settings'),('.top-guide-action','help')]:
+      button=self.p.locator(selector).first
+      look=lambda:button.evaluate("e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.borderTopColor,s.boxShadow]}")
+      self.assertEqual(look(),['rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)','none'],(label,selector,'rest'))
+      button.hover();self.assertEqual(look(),['rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)','none'],(label,selector,'hover'))
+      button.click();self.assertEqual(self.view(),view);self.p.mouse.move(0,0)
+      opened=look()
+      self.assertEqual((opened[0],opened[1]),('rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)'),(label,selector,'open'))
+      self.assertIn(clay,opened[2],(label,selector,'open underline'))
+      self.assertEqual(button.evaluate("e=>getComputedStyle(e,'::after').backgroundColor"),clay,(label,selector,'open ::after'))
+      self.p.locator('#mmTabProduction').click()
+     if width==1440:self.p.screenshot(path=str(SIDE_OUT/f'manuf-bar-{lang}-{label[2]}.png'),clip={'x':0,'y':0,'width':width,'height':160})
+  # Keyboard: Tab reaches the tab, the gear, the Guide and (with the column) Fuel Blocks, each with a visible outline.
+  self.p.set_viewport_size({'width':1440,'height':900})
+  for light in [False,True]:
+   self.p.evaluate('x=>document.documentElement.classList.toggle("light",x)',light)
+   self.p.locator('#mmTabProduction').click();self.p.locator('#navHome').focus()
+   seen={}
+   for _ in range(60):
+    self.p.keyboard.press('Tab')
+    found=self.p.evaluate("""()=>{const e=document.activeElement,s=getComputedStyle(e);
+     const key=e.id==='mmTabProduction'?'tab':e.matches('.top-header-action')?'gear':e.matches('.top-guide-action')?'guide':e.dataset.productionProduct==='fuel-blocks'?'fuel':null;
+     return key&&[key,s.outlineStyle,s.outlineWidth];}""")
+    if found:seen[found[0]]=found[1:]
+   self.assertEqual(sorted(seen),['fuel','gear','guide','tab'],light)
+   for key,(style,width) in seen.items():
+    self.assertNotEqual(style,'none',(light,key));self.assertEqual(width,'2px',(light,key))
 
  def test_big_title_is_fuel_blocks_and_the_tab_is_manufacturing(self):
   self.show()

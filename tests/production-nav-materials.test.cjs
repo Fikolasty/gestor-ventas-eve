@@ -1,4 +1,4 @@
-// FB-NAV-MAT-01 / MANUF-MENU-01: global «Manufactura» disclosure menu and the vertical Materials layout.
+// FB-NAV-MAT-01 / MANUF-MENU-01: global «Manufactura» button, MANUF-SIDE-01 side menu and the vertical Materials layout.
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -26,7 +26,7 @@ test('uncertain or missing data is unknown, wins over every other rule and never
 });
 
 const COPY={
-  'production.menuLabel':[],'production.menuFuelBlocks':[],'production.menuComponents':[],'production.menuPlanetary':[],'production.menuReactions':[],'production.menuInventions':[],
+  'production.menuLabel':[],'production.menuFuelBlocks':[],'production.menuComponents':[],'production.menuPlanetary':[],'production.menuReactions':[],'production.menuInventions':[],'production.menuBlueprints':[],
   'production.materialsHeading':[],'production.toBuyOrder':[],'production.needed':[],'production.have':[],'production.lack':[],
   'production.lackIsk':['{amount}'],'production.eachUnit':['{price}'],'production.haveShare':['{pct}'],'production.rootKind':['{me}','{te}'],
   'production.produced':[],'production.perJobShort':[],'production.namePending':[],
@@ -85,27 +85,67 @@ test('authorize/retry sits in the header, left of Update prices, and still submi
   assert.match(html,/!pilot\?\.assets\|\|importError==='inventoryFailed'\?/);
 });
 
-test('the Production tab is a disclosure trigger, not an ARIA menu button',()=>{
+test('the Production tab is a plain button like Sales, Jita and Guides: no chevron, no disclosure',()=>{
   const trigger=shell.match(/<button[^>]*id="mmTabProduction"[^>]*>/)?.[0]??'';
   assert.match(trigger,/role="tab"/);
-  assert.match(trigger,/aria-controls="production mmProductionMenu"/);
-  assert.match(trigger,/aria-expanded="false"/);
-  assert.doesNotMatch(trigger,/aria-haspopup/);
-  assert.match(shell,/class="mm-prod-chevron" aria-hidden="true">⌄</);
+  assert.match(trigger,/aria-controls="production"/);
+  assert.doesNotMatch(trigger,/aria-expanded|aria-haspopup|mmProductionMenu/);
+  assert.doesNotMatch(shell,/mm-prod-chevron/);
+  const tab=shell.slice(shell.indexOf('id="mmTabProduction"'),shell.indexOf('</button>',shell.indexOf('id="mmTabProduction"')));
+  assert.match(tab,/data-i18n="module\.production">Manufactura</);
 });
-test('the menu lists Fuel Blocks (active) and four disabled products, outside the tablist',()=>{
-  const start=shell.indexOf('<div id="mmProductionMenu"');
-  assert.ok(start>shell.indexOf('id="mmTabProduction"'));
-  const menu=shell.slice(start,shell.indexOf('</div>',start));
-  assert.match(menu,/role="group"/);
-  assert.match(menu,/\shidden[\s>]/);
+const PRODUCTS=['fuel-blocks','components','planetary','reactions','inventions','blueprints'];
+const KEYS=['production.menuFuelBlocks','production.menuComponents','production.menuPlanetary','production.menuReactions','production.menuInventions','production.menuBlueprints'];
+const sideMenu=()=>{
+  const start=shell.indexOf('<nav id="mmProductionMenu"');
+  assert.ok(start>0,'nav#mmProductionMenu');
+  return shell.slice(start,shell.indexOf('</nav>',start));
+};
+test('the side menu sits in .mm-mfg right before #production, outside the header and the tablist',()=>{
+  const wrap=shell.indexOf('<div class="mm-mfg">'),nav=shell.indexOf('<nav id="mmProductionMenu"'),section=shell.indexOf('<section id="production"');
+  assert.ok(wrap>0&&wrap<nav&&nav<section,'order wrapper, nav, section');
+  const tabs=shell.indexOf('id="mmTabs"');assert.ok(tabs>0&&nav>shell.indexOf('</nav>',tabs),'outside the top tab bar');
+  assert.ok(section<shell.indexOf('<main id="salesBody">'));
+  assert.ok(shell.indexOf('</section>',section)<shell.indexOf('</div>',section),'section closes inside the wrapper');
+  assert.match(shell,/<nav id="mmProductionMenu" class="mm-mfg-nav" aria-label="Productos de Manufactura" data-i18n-aria-label="production\.menuLabel">/);
+});
+test('the side menu lists six products in order: Fuel Blocks active, five disabled and dimmed',()=>{
+  const menu=sideMenu();
   const buttons=[...menu.matchAll(/<button\b[^>]*data-production-product="([\w-]+)"[^>]*>/g)];
-  assert.deepEqual(buttons.map(m=>m[1]),['fuel-blocks','components','planetary','reactions','inventions']);
-  for(const [tag,id] of buttons)assert.equal(/\sdisabled[\s>]/.test(tag),id!=='fuel-blocks',id);
-  assert.match(menu,/<button type="button" data-production-product="fuel-blocks"/);
-  assert.doesNotMatch(menu,/<small|menuSoon|blueprints|Próximamente/i);
-  assert.doesNotMatch(menu,/data-mm-module|role="menu|role="menuitem/);
-  assert.match(read('src/js/app/refresh.js'),/headerMain\.append\(\$\('navHome'\),group\);\s*headerMain\.append\(\$\('mmProductionMenu'\)\)/);
+  assert.deepEqual(buttons.map(m=>m[1]),PRODUCTS);
+  for(const [tag,id] of buttons){
+    assert.equal(/\sdisabled[\s>]/.test(tag),id!=='fuel-blocks',id);
+    assert.equal(/aria-disabled="true"/.test(tag),id!=='fuel-blocks',id);
+    assert.equal(/aria-current="page"/.test(tag),id==='fuel-blocks',id);
+  }
+  assert.deepEqual([...menu.matchAll(/data-i18n="(production\.menu\w+)"/g)].map(m=>m[1]),KEYS);
+  assert.doesNotMatch(menu,/<small|menuSoon|Próximamente|Coming soon|mm-prod-check|✔|role="menu|role="group|data-mm-module/i);
+});
+test('the compact select repeats the same six products, only Fuel Blocks enabled',()=>{
+  const start=shell.indexOf('<select id="mmProductionSelect"');
+  assert.ok(start>shell.indexOf('<nav id="mmProductionMenu"'));
+  const select=shell.slice(start,shell.indexOf('</select>',start));
+  assert.match(select,/class="mm-mfg-select"/);
+  assert.match(select,/data-i18n-aria-label="production\.menuLabel"/);
+  const options=[...select.matchAll(/<option\b([^>]*)data-i18n="(production\.menu\w+)"[^>]*>|<option\b([^>]*)>/g)];
+  assert.deepEqual([...select.matchAll(/data-i18n="(production\.menu\w+)"/g)].map(m=>m[1]),KEYS);
+  const tags=[...select.matchAll(/<option\b[^>]*>/g)].map(m=>m[0]);
+  assert.equal(tags.length,6);
+  tags.forEach((tag,i)=>assert.equal(/\sdisabled[\s>]/.test(tag),i!==0,tag));
+  assert.match(tags[0],/value="fuel-blocks"/);
+  assert.ok(options.length>=6);
+});
+test('Blueprints exists in ES and EN and the menu copy keeps its case rules',()=>{
+  assert.deepEqual(messages['production.menuBlueprints'],{es:'Blueprints',en:'Blueprints'});
+  assert.match(read('src/styles/95-production.css'),/body:not\(\[data-mm-view=production\]\)\s*\.mm-mfg\{display:none\}/);
+  assert.match(read('src/styles/95-production.css'),/@media\(max-width:1099px\)\{[^]*\.mm-mfg-nav\{display:none\}[^]*\.mm-mfg-select\{display:block/);
+});
+test('the old floating menu is gone: no JS to open, position or sync it, and refresh.js does not move it',()=>{
+  const settings=read('src/js/ui/settings.js'),refresh=read('src/js/app/refresh.js');
+  assert.doesNotMatch(refresh,/mmProductionMenu/);
+  assert.doesNotMatch(settings,/setProductionMenu|syncProductionMenu|mm-prod-check/);
+  assert.doesNotMatch(read('src/styles/50-navigation.css'),/mm-prod-menu|mm-prod-chevron/);
+  assert.doesNotMatch(read('src/styles/themes/light-components.css'),/mm-prod-menu/);
 });
 test('the section is «Manufactura» / «Manufacturing» and its big title is «Fuel Blocks»',()=>{
   assert.deepEqual(messages['module.production'],{es:'Manufactura',en:'Manufacturing'});

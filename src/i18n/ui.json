@@ -6711,5 +6711,9 @@
   "production.menuInventions": {
     "es": "Invenciones",
     "en": "Inventions"
+  },
+  "production.menuBlueprints": {
+    "es": "Blueprints",
+    "en": "Blueprints"
   }
 }
