@@ -373,12 +373,16 @@ class IndustryTests(unittest.TestCase):
     for width in (390,630,980,1024,1440):
      self.set_view(lang,light,width);self.tab('plan');p.wait_for_timeout(300)
      g=check((lang,light,width))
-     if width==1440:self.assertGreaterEqual(g['list'],560,(lang,light,'a wide card takes the one-line rule'))
+     # MANUF-SIDE-01: the side menu takes 200 px, so at 1440 the card keeps the wrapping rule; the one-line rule is checked below without the column.
+     if width>=1100:self.assertLess(g['list'],560,(lang,light,width,'with the side menu the card keeps the wrapping rule'))
      if width<=1024:self.assertLess(g['list'],560,(lang,light,width,'a narrow card keeps the wrapping rule'))
   # A wider text (as a fallback font would give) leaves the columns where they are: edges are compared, never text widths.
   self.set_view('es',False,1440);self.tab('plan')
   p.add_style_tag(content='#production .fp-char-row{letter-spacing:.12em}');p.wait_for_timeout(300)
-  g=check(('es',False,1440,'letter-spacing'));self.assertGreaterEqual(g['list'],560)
+  g=check(('es',False,1440,'letter-spacing'));self.assertLess(g['list'],560)
+  # Without the column the wide card takes the one-line rule (same checks).
+  p.add_style_tag(content='.mm-mfg{grid-template-columns:minmax(0,1fr)!important}.mm-mfg-nav{display:none!important}');p.wait_for_timeout(300)
+  g=check(('es',False,1440,'no column'));self.assertGreaterEqual(g['list'],560)
  def test_manual_levels_warn_only_when_a_row_uses_them(self):
   # REVISION-1-2 P1: with every row linked to its own levels, a manual Industry 0 neither invalidates the batch nor warns.
   self.seed([record(A,'ra',FULL),record(B,'rb',FULL)],plan_text=self.linked_plan(),route='#produccion/plan')
